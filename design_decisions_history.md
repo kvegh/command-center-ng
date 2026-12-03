@@ -3364,3 +3364,27 @@ The current repository work adds analysis and its README link only. Cleanup
 proposals are not approved implementation decisions or a replacement for Beads.
 Application version remains **1.47.5**; the branch label is not a released beta.
 Documentation implementation: `19479d277b78255d3812b21fa6d574a44527e4f7`.
+
+
+## 2026-12-03 — Pair completed Claude questions with their recorded answers
+
+Recorded 2026-12-03, 13:48 CET; exact user-message time unknown. The user reported
+that completed question-card results appeared as one unreadable paragraph and
+requested clearer formatting for later chat analysis. Show recognised Claude
+results as numbered question-and-answer blocks, retaining Markdown and line
+breaks. Keep the exact original native response in expandable details and retain
+the existing original message for copying.
+
+Use the existing native transcript and original questions to recognise the two
+supported response formats. Ambiguous, incomplete, failed or unknown results
+remain literal rather than receiving guessed answer pairings. This fixes the
+presentation without rewriting native history, creating another store, changing
+request controls or treating a recorded answer as task completion or approval.
+The existing separated Codex reply display remains unchanged.
+
+Apply the same correction to stable `main` and cleanup `2.0.0-beta`, as required
+by the user's two-branch maintenance direction. This records a source correction;
+it does not establish a deployed update or browser acceptance.
+
+Cleanup-branch implementation: `e8a3c958eaebce8471b3a48c258a5d16a8d32f44` (1.47.6).
+Equivalent stable implementation: `d1fd1be63e0952fabf5ab3d42264afa4221ef59b`.

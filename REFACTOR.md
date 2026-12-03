@@ -295,8 +295,9 @@ configuration. Do not point the running installation at this branch merely to
 try it. Any separate runtime/testing arrangement or deployment remains subject
 to existing scope, architectural consultation and permissions.
 
-The branch name is a development label. This documentation-only branch starts
-from application version **1.47.5**; it is not a released **2.0.0** beta. Update
+The branch name is a development label. It was created from application version
+**1.47.5** with documentation only. Shared maintenance fixes can subsequently be
+carried onto it; the branch name does not establish a released **2.0.0** beta. Update
 authoritative numeric version metadata together with authorized code work under
 the project's existing versioning rules. Claim a release or successful deployment
 only from its actual publication and acceptance evidence.
