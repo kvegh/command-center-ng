@@ -3382,3 +3382,21 @@ cost of maintaining and checking both versions. Cleanup remains on its own
 branch. No retirement date, wholesale merge, new architecture or deployment is
 selected. This records the user's maintenance decision and documentation only;
 there is no application implementation commit for this decision.
+
+
+## 2026-12-03 — Keep existing production on 1.x and use 2.x for new VMs
+
+Recorded 2026-12-03, 22:47 CET; exact user-message times unknown. The user selected
+1.x for continued deployments to the existing production installation and 2.x
+for new CCNG deployments on other VMs. Keep existing production on `main`; use
+`2.0.0-beta` as the current 2.x development branch for those new deployments.
+This allows gradual use of cleanup work while retaining the stable production
+line. Continue applying all new fixes to both branches.
+
+Record the actual built version separately from its source branch. At this
+decision both branches contain application version **1.47.6**; the development
+branch name does not establish a released 2.0.0 artifact or runtime acceptance.
+This chooses future deployment lines, not new VM targets, provisioning actions,
+installation runs or production migration. Keep real target settings in private
+deployment configuration. No application implementation commit applies to this
+documentation-only decision.
