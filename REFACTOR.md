@@ -287,6 +287,11 @@ branches; verify both before declaring a correction complete. Apply an equivalen
 fix when cleanup changes the implementation. Transition gradually to 2.x while
 maintaining 1.x until the user decides to retire it.
 
+The existing production installation continues to deploy 1.x from `main`. New
+CCNG deployments on other VMs use the current 2.x branch. Keep branch selection
+separate from the actual application version and runtime acceptance; selecting
+a line does not itself provision a VM or perform an installation.
+
 The benefit is a reviewable place for cleanup while the working release remains
 available. The cost is keeping two lines consistent; a long-running, wholesale
 rewrite would make that cost and regression risk much higher. Reassess changes

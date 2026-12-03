@@ -348,7 +348,9 @@ with the native Claude/Google configuration; no new login is created.
 Maintain all new fixes on both `main` (stable 1.x) and `2.0.0-beta` (2.x cleanup)
 while transitioning gradually to 2.x. Check both branches before declaring a fix
 complete. Keep cleanup changes on the cleanup branch; retiring 1.x remains a
-separate future decision.
+separate future decision. The existing production installation stays on 1.x from
+`main`; new CCNG deployments on other VMs use the 2.x branch. Record the actual
+built version as well as the selected branch; a branch name is not a release.
 
 For completed question/answer history and the original native response, see
 [Questions and approvals](docs/usage.md#questions-and-approvals).
