@@ -3365,3 +3365,20 @@ by the user's two-branch maintenance direction. This records a source correction
 it does not establish a deployed update or browser acceptance.
 
 Implementation: `d1fd1be63e0952fabf5ab3d42264afa4221ef59b` (1.47.6).
+
+
+## 2026-12-03 — Maintain every new fix on both branches during transition
+
+Recorded 2026-12-03, 22:46 CET; exact user-message time unknown. The user explicitly
+requires all new fixes in stable `main` and cleanup `2.0.0-beta`, with a gradual
+transition to 2.x completely. Treat both branches as maintained until the user
+retires the stable line; verify coverage on both before declaring a fix complete.
+Where cleanup has changed the code, apply an equivalent correction appropriate
+to that branch rather than assuming an unchanged patch fits.
+
+This supersedes weaker guidance to consider carrying only selected fixes across.
+Keeping fixes aligned avoids losing corrections during the transition, at the
+cost of maintaining and checking both versions. Cleanup remains on its own
+branch. No retirement date, wholesale merge, new architecture or deployment is
+selected. This records the user's maintenance decision and documentation only;
+there is no application implementation commit for this decision.
