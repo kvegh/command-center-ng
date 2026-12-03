@@ -29,6 +29,7 @@ import { TaskNotifyToggle, type TaskNotificationEvent } from './task-notificatio
 import { TaskNotificationEngine } from './task-notifications';
 import { requestDesktopNotifications, showTaskDesktopNotification } from './desktop-notifications';
 import { MemoizedMarkdown as Markdown } from './markdown';
+import { QuestionTranscript } from './question-transcript';
 import { BranchSummaryReview } from './branch-summary-review';
 import { BranchHandoff, BranchHandoffTab, branchDraftLocked, handoffActive, handoffDestination, type BranchHandoffState, type HandoffCompletion } from './branch-handoff';
 import { NativeRequestCard } from './native-request-card';
@@ -121,12 +122,8 @@ function Brand() { return <div className="brand" role="img" aria-label="Command 
 function Badge({ status }: { status: NativeWorkerStatus }) { return <span className={`status ${status === 'failed' ? 'error' : status}`}><span className="status-dot" />{labels[status]}</span>; }
 function Text({ value, preserveHtmlText = false }: { value: string; preserveHtmlText?: boolean }) { return <Markdown value={value} preserveHtmlText={preserveHtmlText} />; }
 function MessageText({ message }: { message: Message }) {
-  if (message.type === 'activity' && message.nativeQuestionTranscript?.result !== undefined) return <section aria-label="Question and response">
-    <p><strong>{message.state === 'failed' ? 'Question response failed' : 'Question & response'}</strong></p>
-    {message.nativeQuestionTranscript.questions.map((question, index) => <blockquote key={index}>{question}</blockquote>)}
-    <p className="field-note">Native response</p>
-    {message.nativeQuestionTranscript.result ? <Text value={message.nativeQuestionTranscript.result} preserveHtmlText /> : <p className="field-note">Claude returned no response text.</p>}
-  </section>;
+  if (message.type === 'activity' && message.nativeQuestionTranscript?.result !== undefined) return <QuestionTranscript
+    questions={message.nativeQuestionTranscript.questions} result={message.nativeQuestionTranscript.result} failed={message.state === 'failed'} />;
   if (message.type === 'user' && message.nativeQuestionReplies?.length) return <>
     {message.nativeQuestionReplies.map((reply, index) => <div key={index}><blockquote>{reply.question}</blockquote><Text value={reply.answer} preserveHtmlText /></div>)}
     {message.nativeQuestionRepliesTruncated && <p className="field-note">Some reply details were shortened for display. Copy this keeps the original native message.</p>}

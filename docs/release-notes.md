@@ -7,6 +7,12 @@ For design rationale, alternatives and implementation references, see the
 [decision history](../design_decisions_history.md). Earlier detailed release
 text remains available in the [archived README](https://github.com/kvegh/command-center-ng/blob/12ce91bd35a2a4f0b7446af63d1977605c5a1c21/README.md).
 
+## 1.47.6 — Make question answers readable in chat history
+
+Show recognised completed Claude question results as numbered question-and-answer
+blocks instead of one combined paragraph. Keep the original native response
+available for inspection and copying; unrecognised results remain visible.
+
 ## 1.47.5 — Keep long chat tabs closable
 
 Limit desktop hover expansion to the visible worker strip. Very long titles

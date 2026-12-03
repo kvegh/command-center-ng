@@ -307,6 +307,13 @@ kbd { font-family: inherit; }
 .error-banner { background: #32202b; color: #f0a0ab; border: 1px solid #61404b; }
 .error-text { color: #ff9d9d; font-size: 12px; line-height: 1.6; }
 
+/* Keep completed question/answer exchanges readable at desktop and phone widths. */
+.question-transcript-list { list-style: none; padding: 0; margin: 0; }
+.question-transcript-list > li { padding: 12px 0; border-top: 1px solid var(--line); }
+.question-transcript blockquote, .question-transcript-list blockquote, .question-answer-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.question-transcript-original { margin-top: 16px; }
+.question-transcript-original pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+
 .question-card { padding: 17px 19px; margin: 18px 0 22px 42px; color: #e2c18e; background: #2b251d; border: 1px solid #705739; border-radius: 8px; }
 .question-heading { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; margin-bottom: 12px; color: #ffd396; }
 .attention-mark { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; color: var(--amber); border: 1px solid #b58b4b; border-radius: 50%; font: 10px var(--mono); }
