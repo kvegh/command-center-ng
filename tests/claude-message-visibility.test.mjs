@@ -22,6 +22,7 @@ async function componentUrl(name) {
 }
 
 const { Markdown } = await import(await componentUrl('markdown'));
+const { QuestionTranscript, nativeQuestionAnswers } = await import(await componentUrl('question-transcript'));
 const render = (value, props = {}) => renderToStaticMarkup(React.createElement(Markdown, { value, ...props }));
 const renderUser = value => render(value, { preserveHtmlText: true });
 
@@ -99,7 +100,7 @@ test('actual MessageText integration preserves only user markup, including struc
   const compiled = ts.transpileModule(functions.join('\n') + '\nexport { MessageText };', { compilerOptions: {
     module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React
   } }).outputText;
-  const moduleSource = `import React from '${pathToFileURL(require.resolve('react')).href}';\nimport { Markdown } from '${await componentUrl('markdown')}';\n${compiled}`;
+  const moduleSource = `import React from '${pathToFileURL(require.resolve('react')).href}';\nimport { Markdown } from '${await componentUrl('markdown')}';\nimport { QuestionTranscript } from '${await componentUrl('question-transcript')}';\n${compiled}`;
   const { MessageText } = await import('data:text/javascript;base64,' + Buffer.from(moduleSource).toString('base64'));
   const message = { type: 'user', text: '<task-notification>Visible source</task-notification>' };
   const before = structuredClone(message);
@@ -125,10 +126,84 @@ test('actual MessageText integration preserves only user markup, including struc
   assert.match(html, /aria-label="Question and response"/);
   assert.match(html, /<blockquote>Keep &lt;existing&gt; settings\?<\/blockquote>/);
   assert.match(html, /Which next step\?/);
-  assert.match(html, /<strong>Keep them<\/strong>/);
+  assert.match(html, /\*\*Keep them\*\*/);
   assert.match(html, /&lt;script&gt;literal native output&lt;\/script&gt;/);
   assert.doesNotMatch(html, /<script>|<form|<input|<textarea|Send answer|Original native tool text/);
   assert.deepEqual(question, original, 'visible native output retains original copy and provenance');
   assert.match(renderMessage({ ...question, state: 'failed' }), /Question response failed/);
   assert.match(renderMessage({ ...question, nativeQuestionTranscript: { questions: ['Keep settings?'], result: '' } }), /Claude returned no response text/);
+});
+
+const legacyResponse = (replies, current = true) => (current ? 'The user answered: ' : 'Your questions have been answered: ')
+  + replies.map(({ question, answer }) => `"${question}"="${answer}"`).join(', ')
+  + (current ? '. Read the answers carefully — they may request clarification, changes, or that you not proceed — and follow what they actually say.'
+    : '. You can now continue with these answers in mind.');
+
+test('completed native question results render separate numbered question and answer blocks', () => {
+  const replies = [
+    { question: 'Needed: Keep the old reservation? Why: It may be unused.', answer: 'What does that mean? I thought the main VM had a fixed address.' },
+    { question: 'Remove the retired test entry?', answer: 'Remove now (Recommended)' },
+    { question: 'Clean up old subscription records?', answer: 'Ignore (Recommended)' }
+  ];
+  const questions = replies.map(reply => reply.question);
+  for (const current of [true, false]) {
+    const result = legacyResponse(replies, current);
+    assert.deepEqual(nativeQuestionAnswers(questions, result), replies);
+    const html = renderToStaticMarkup(React.createElement(QuestionTranscript, { questions, result }));
+    assert.equal((html.match(/<li>/g) || []).length, 3);
+    assert.match(html, /Question 1/); assert.match(html, /Question 2/); assert.match(html, /Question 3/);
+    assert.equal((html.match(/>Answer<\/p>/g) || []).length, 3);
+    assert.match(html, /Native tool response · read-only/);
+    assert.match(html, /<details[^>]*><summary>Original native response<\/summary><pre>/);
+    assert.ok(html.indexOf('What does that mean?') < html.indexOf('Question 2'));
+    assert.ok(html.indexOf('Remove now (Recommended)') < html.indexOf('Question 3'));
+    assert.doesNotMatch(html, /<form|<input|<button|approved|Approval granted/);
+  }
+});
+
+test('native pairing retains quotes, commas, equals, empty answers and multiline free text exactly', () => {
+  const replies = [
+    { question: 'Needed: Use "source=stable", or keep it?\nWhy: Compare first.', answer: 'Use "source=stable", please.\n\nThat is a clarification, not approval.' },
+    { question: 'What about the second question?', answer: '' },
+    { question: 'Which format?', answer: '<script>literal</script>\n**Keep details**' }
+  ];
+  const before = structuredClone(replies), questions = replies.map(reply => reply.question);
+  const result = legacyResponse(replies);
+  assert.deepEqual(nativeQuestionAnswers(questions, result), replies);
+  const html = renderToStaticMarkup(React.createElement(QuestionTranscript, { questions, result }));
+  assert.match(html, /&lt;script&gt;literal&lt;\/script&gt;/);
+  assert.doesNotMatch(html, /<script/);
+  assert.match(html, /No answer text/);
+  assert.match(html, /<strong>Keep details<\/strong>/);
+  assert.deepEqual(replies, before);
+});
+
+test('ambiguous, unknown, truncated and failed native responses remain literal without guessed answers', () => {
+  const replies = [{ question: 'First question?', answer: 'First answer' }, { question: 'Next exact question?', answer: 'Next answer' }];
+  const questions = replies.map(reply => reply.question), result = legacyResponse(replies);
+  const ambiguous = legacyResponse([{ ...replies[0], answer: 'Quoted marker: ", "Next exact question?"="not a boundary' }, replies[1]]);
+  for (const text of [ambiguous, result.slice(0, -5), 'A different native response.', result.replace('Next exact question?', 'A different question?')]) {
+    assert.equal(nativeQuestionAnswers(questions, text), null);
+    const html = renderToStaticMarkup(React.createElement(QuestionTranscript, { questions, result: text }));
+    assert.doesNotMatch(html, /question-transcript-list|>Answer<\/p>/);
+    assert.match(html, /Native response/);
+    assert.match(html, /Original native response/);
+  }
+  assert.equal(nativeQuestionAnswers(['Q?'], 'Your questions have been answered: "Q?"=". You can now continue with these answers in mind.'), null, 'the opening answer quote cannot also serve as its closing quote');
+  const nestedQuestions = ['First", "Second?"="text', 'Second?'];
+  const missingSecondAnswer = legacyResponse([{ question: nestedQuestions[0], answer: 'Only the first response exists.' }]);
+  assert.equal(nativeQuestionAnswers(nestedQuestions, missingSecondAnswer), null, 'a marker inside the preceding question cannot fabricate a missing answer');
+  assert.equal(nativeQuestionAnswers(['Same?', 'Same?'], legacyResponse([{ question: 'Same?', answer: 'One' }, { question: 'Same?', answer: 'Two' }])), null);
+  const html = renderToStaticMarkup(React.createElement(QuestionTranscript, { questions, result, failed: true }));
+  assert.match(html, /Question response failed/); assert.doesNotMatch(html, /question-transcript-list/);
+});
+
+test('original native response is unchanged in the expandable plain-text view', () => {
+  const replies = [{ question: 'Question?', answer: '  exact <text>\n"quoted", value=two\n\nNext paragraph.  ' }];
+  const result = legacyResponse(replies), questions = ['Question?'];
+  const element = QuestionTranscript({ questions, result });
+  const details = React.Children.toArray(element.props.children).find(child => child.type === 'details');
+  const pre = React.Children.toArray(details.props.children).find(child => child.type === 'pre');
+  assert.equal(pre.props.children, result);
+  assert.deepEqual(nativeQuestionAnswers(questions, result), replies);
 });

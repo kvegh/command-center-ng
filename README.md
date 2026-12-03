@@ -344,6 +344,9 @@ with the native Claude/Google configuration; no new login is created.
 
 ## Development and contribution
 
+For completed question/answer history and the original native response, see
+[Questions and approvals](docs/usage.md#questions-and-approvals).
+
 The frontend uses React, TypeScript, Vite and plain CSS; the backend is Node.js.
 From a development checkout, run `npm ci --ignore-scripts`, `npm run password`
 and `npm run dev`. Use `npm test` and `npm run build` for application checks.

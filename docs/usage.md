@@ -426,9 +426,13 @@ Open one to reach its existing answer card. A request with several questions
 shows each question. Opening a card does not answer or dismiss it.
 
 Completed Claude question exchanges remain in the conversation outside collapsed
-actions. Their original question and native response are read-only, using the
-existing native transcript on reload. The result stays native tool output, not a
-fabricated user message or another pending card. Other actions remain collapsed.
+actions. Recognised native responses show each numbered question followed by its
+own answer, with the original native response available in expandable details.
+Unrecognised or ambiguous responses remain visible without guessed answer
+pairings. Their contents are read-only and reconstructed from the existing
+native transcript on reload. Copy this retains the original native tool text.
+The result stays native tool output, not a fabricated user message or another
+pending card. Other actions remain collapsed.
 
 For Codex assistant-message questions, submitting an answer keeps its text visible
 beside the original question. A native update that removes the question's answer
