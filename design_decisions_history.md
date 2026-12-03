@@ -3342,3 +3342,26 @@ row-placement or mobile interaction changes.
 
 Implementation `e6f4a2a142da33f8b460af8c00ea8c1109ebc7ae` (1.47.5). The user separately directed deployment
 after the correction; this records that direction, not a deployment outcome.
+
+
+## 2026-12-03 — Pair completed Claude questions with their recorded answers
+
+Recorded 2026-12-03, 13:48 CET; exact user-message time unknown. The user reported
+that completed question-card results appeared as one unreadable paragraph and
+requested clearer formatting for later chat analysis. Show recognised Claude
+results as numbered question-and-answer blocks, retaining Markdown and line
+breaks. Keep the exact original native response in expandable details and retain
+the existing original message for copying.
+
+Use the existing native transcript and original questions to recognise the two
+supported response formats. Ambiguous, incomplete, failed or unknown results
+remain literal rather than receiving guessed answer pairings. This fixes the
+presentation without rewriting native history, creating another store, changing
+request controls or treating a recorded answer as task completion or approval.
+The existing separated Codex reply display remains unchanged.
+
+Apply the same correction to stable `main` and cleanup `2.0.0-beta`, as required
+by the user's two-branch maintenance direction. This records a source correction;
+it does not establish a deployed update or browser acceptance.
+
+Implementation: `d1fd1be63e0952fabf5ab3d42264afa4221ef59b` (1.47.6).
