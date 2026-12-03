@@ -345,6 +345,11 @@ with the native Claude/Google configuration; no new login is created.
 
 ## Development and contribution
 
+Maintain all new fixes on both `main` (stable 1.x) and `2.0.0-beta` (2.x cleanup)
+while transitioning gradually to 2.x. Check both branches before declaring a fix
+complete. Keep cleanup changes on the cleanup branch; retiring 1.x remains a
+separate future decision.
+
 For completed question/answer history and the original native response, see
 [Questions and approvals](docs/usage.md#questions-and-approvals).
 

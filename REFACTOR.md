@@ -282,8 +282,10 @@ replacement task tracker. Durable work, blockers and outcomes remain in Beads.
 
 Keep `main` as the existing release line and do cleanup work on `2.0.0-beta`.
 Use small, focused commits with a clear behavior being preserved or corrected,
-relevant tests and current documentation. Bring necessary fixes from the release
-line into the cleanup branch deliberately so the branches do not drift apart.
+relevant tests and current documentation. All new fixes must go into both
+branches; verify both before declaring a correction complete. Apply an equivalent
+fix when cleanup changes the implementation. Transition gradually to 2.x while
+maintaining 1.x until the user decides to retire it.
 
 The benefit is a reviewable place for cleanup while the working release remains
 available. The cost is keeping two lines consistent; a long-running, wholesale
