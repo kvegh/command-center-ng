@@ -3487,3 +3487,50 @@ own installer stays the build path; Codex install and login restore stay in this
 playbook, not in the calling project.
 
 Implementation: `a005e20334e025fd56c726dd0c8e8af362cb686f` (deployment only, no application change).
+
+## 2026-12-04 — WF4 review decisions for the CCNG deployment, row by row
+
+Recorded 2026-12-04 CET from the AIOps review record (`aiops-analysis/10-decisions.md`,
+local, not in Git; bead bead-wd-0gnz.45.15). All rows are user decisions (times =
+the user's message, CET). They complete the entry "Lean the Ansible deployment for
+disposable test VMs" above (`a005e20334e025fd56c726dd0c8e8af362cb686f`); CaC
+side: command-center-ng-secrets `2aabd55` (0.7.0) and `4214388`.
+
+- 2026-12-03 14:04 — CloudCLI dropped as legacy; CCNG is the only watcher of
+  the AIOps demo's Claude sessions.
+- 14:06 — Each AIOps test environment gets ccng.vXY.supercorp.at on its TRA VM
+  (tra.vXY), watching the local Claude/Codex sessions there (fits CCNG's
+  local-only rule); prod does not monitor test sessions.
+- 14:14 — The deployment playbook (`ansible/`, not the app code) is reviewed and
+  leaned within the AIOps review (WF4), because the demo needs CCNG on tra.vXY.
+  Pattern stays: public playbook + example vars, CaC in
+  command-center-ng-secrets, deployed as a use case.
+- 21:36 — Codex is installed on the test TRA too (full CCNG incl.
+  Coordinator); its saved login is restored from a vault-encrypted copy during
+  deploy. Snapshot source and token sharing were open; settled 2026-12-04 17:31
+  CET (workstation login, see command-center-ng-secrets `4214388`).
+- 21:36 — Codex is a CCNG prerequisite (Coordinator needs it), so this
+  playbook installs Codex and restores its login, not the calling AIOps code.
+- 21:39 — Each deployment keeps its own vault-encrypted Codex login in its own
+  -secrets repository (CCNG: command-center-ng-secrets); no shared storage.
+- 21:41 — ccng.vXY gets Basic auth on the reverse proxy (built by the AIOps
+  infra), CCNG's own login on top.
+- 21:58 — Accepted recommendations touching CCNG: the AIOps Claude run uses
+  `claude -p` with a saved named session of the CCNG account; the CCNG job
+  template has no own inventory/credential and runs as a node of the AIOps
+  workflow; the ccng.vXY frontend is built by the AIOps infra.
+- 22:46 — The lean playbook goes only into 2.0.0-beta; the 1.x line (main)
+  stays as it is. CaC on command-center-ng-secrets main.
+- 2026-12-04 11:24 — No first-login password deployed (the new CCNG enforces
+  setting it at first login); `command_center_first_password_setup` dropped,
+  superseding the earlier "unattended password via custom credential"
+  recommendation; the rest of the old runtime blob becomes plain CaC values;
+  the old per-instance entries (aap27-test-16/17) are replaced by tra.vXY.
+- 11:25 — Scope: only the Ansible deployment is rewritten; the application
+  code is out of scope.
+- 11:28 / 11:47 — The CCNG deployment is in the inline vault migration scope;
+  CaC values as plain YAML with inline `!vault`, secrets only in credentials
+  (CaC side, `2aabd55`).
+- 17:10 — Order of work: the CCNG deployment rewrite is part of the AIOps
+  rewrite, before the first AIOps deploy on v34 and its functional test (not
+  recorded yet).
