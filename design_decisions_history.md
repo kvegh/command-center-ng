@@ -3455,3 +3455,35 @@ component checks and actual browser/provider acceptance remain separate.
 
 Cleanup implementation: `72f9b8fa572d1df8c4a0af0d1ef265b66eb523a4` (1.48.0).
 Equivalent stable implementation: `4396f24fe9dd00458c581ae622d66745956f235e`.
+
+## 2026-12-04 — Lean the Ansible deployment for disposable test VMs
+
+Recorded 2026-12-04 CET; user decisions of 2026-12-03 and 2026-12-04 in the
+deployment review (exact message times are in the review record). CCNG must run
+on fresh, disposable RHEL 9 VMs of demo environments, deployed as a node of an
+AAP workflow. The old playbook (about 1,840 lines with 16 task files) assumed one
+long-lived workstation: an existing account and Codex login, a frontend gate
+before any write, a second vault layer for runtime settings, and guards against
+adopting foreign state. On a fresh VM these guards blocked or hid failures.
+
+One play now does the deployment, without task files. It creates the account
+if missing and enables lingering; installs only the packages CCNG needs (no
+compilers, because the installer uses `npm ci --ignore-scripts`); opens the port
+only for the reverse proxy with the certified `redhat.rhel_system_roles.firewall`
+role; checks out a pinned revision; installs Codex, Beads and Dolt at the
+installer's pins into `~/.local/bin`; restores a saved Codex login only when
+none exists (Codex is a Coordinator prerequisite; an older copy must not replace
+refreshed tokens); starts the Codex daemon; runs only `bd init`; builds with the
+maintained installer; and checks `/healthz` for the checked-out version. The
+backend speaks plain HTTP on the VM address; TLS and htpasswd stay on the proxy.
+No password is deployed: the configuration selects the existing htpasswd-proxy
+first-visit setup. The frontend 401 probe is a final warning instead of a gate.
+
+Dropped: the runtime-settings vault loader, SSH host pins, path, unit and port
+guards, the self-signed HTTPS backend, Beads custom states, settings and boot
+unit, the play-level `no_log` (kept only on the login restore) and the fixture
+tests of the removed task files. Alternatives kept from the review: the app's
+own installer stays the build path; Codex install and login restore stay in this
+playbook, not in the calling project.
+
+Implementation: `a005e20334e025fd56c726dd0c8e8af362cb686f` (deployment only, no application change).
