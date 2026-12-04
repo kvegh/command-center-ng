@@ -1,5 +1,43 @@
 # Current status for handover
 
+## 1.48.0 — Focused Branch here startup
+
+Verified deployment: **2026-12-04, 08:52 CET**. Existing production runs the stable
+1.x payload `cb27f407f44e4fe12789910e7faaef431c6cb792`; implementation
+`4396f24fe9dd00458c581ae622d66745956f235e` is the focused-topic branch feature. Both maintained branches contain
+the same application code, tests and version **1.48.0**. The cleanup branch name
+does not establish a released 2.0.0 artifact; no new VM was deployed.
+
+Branch here opens a local-context topic popup, preserves the completed native
+cutoff and sets `Branch <topic>`. Its native startup input requests only
+`This is a branch chat for <topic>` and then waits. Scheduled/task-check messages
+remain held until direction; unknown setup history after restart conservatively
+waits for an ordinary CCNG follow-up. Composer Branch chat stays unchanged.
+
+Ad hoc job 5592 — Guarded stable update — installed the exact payload but stopped
+before restart when its second native-state gate detected changed metadata.
+Job 5593 — Guarded restart-only recovery — succeeded 08:51:41–08:51:49 CET after
+fresh native-idle/history checks; installation was not repeated. All thirteen
+protected states, seven saved workers, report/pause settings and native Codex
+daemon identity were preserved. No active native worker was interrupted.
+
+Ad hoc job 5594 — Installed topic-branch verification — succeeded
+08:52:14–08:52:23 CET. All 127 checked installed files and lockfile JSON match;
+strict HTTPS, authentication gates, served assets and nine installed-component
+suites (217/217 checks) pass. Lockfile normalization changed formatting only.
+Source verification passed 1,571 of 1,572 cases with one existing supplementary-
+group skip, zero failures, and the TypeScript/production build.
+
+Actual browser/phone interaction and a real native greeting were not exercised.
+The explicit deployed-API acceptance command is documented in README; it needs
+operator-supplied existing authentication and never retries a branch POST. No
+credential was acquired and no live test model request was started. All release
+jobs, own tool sessions and delegated implementation/review work are terminal.
+This outcome-only documentation is newer than the installed payload and needs
+no repeat installation.
+
+## Previous 1.47.5 deployment
+
 Verified deployment: **2026-11-24, 10:13 CET**. **1.47.5 is installed and the user
 confirmed the long-title close-button fix works in the browser.** Payload
 `043aa8cf93c51ff43c5cbfb769f8d25df423eade`, implementation `e6f4a2a`.
