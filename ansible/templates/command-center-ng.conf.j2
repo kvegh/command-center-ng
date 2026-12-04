@@ -1,22 +1,9 @@
-# Managed by Command Center Ansible deployment.
-# Plain-text key:value settings; this file does not use YAML or shell expansion.
-# Certificate/key paths may point elsewhere if the application account can read them.
-{% if command_center_connection_type | default('http') == 'http' %}
-# connection_type: https
-# tls_certificate: {{ ccng_tls_certificate }}
-# tls_private_key: {{ ccng_tls_private_key }}
+# Managed by ansible/deploy_command_center.yml; local edits are replaced.
+# Literal key: value settings read by the app at startup (not YAML).
 connection_type: http
-{% else %}
-connection_type: https
-tls_certificate: {{ ccng_tls_certificate }}
-tls_private_key: {{ ccng_tls_private_key }}
-{% endif %}
-host: {{ command_center_bind_address }}
-port: {{ command_center_port }}
-first_password_setup: {{ command_center_first_password_setup | default('disabled') }}
-{% if command_center_shared_instructions_file | default('') | length > 0 %}
-shared_instructions_file: {{ command_center_shared_instructions_file }}
-{% endif %}
-{% if command_center_public_origin | default('') | length > 0 %}
+host: {{ ccng_bind_address }}
+port: {{ ccng_port }}
 public_origin: {{ command_center_public_origin }}
-{% endif %}
+# No password is deployed: the first visit through the HTTPS htpasswd proxy
+# sets it. The app accepts this mode only with an https public_origin.
+first_password_setup: htpasswd-proxy

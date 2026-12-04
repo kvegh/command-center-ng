@@ -1,18 +1,20 @@
-# Managed by Command Center Ansible deployment
-# Command Center {{ ccng_deployment_version }}
+# Managed by ansible/deploy_command_center.yml.
 [Unit]
 Description=Command Center NG
-Wants=network-online.target
-After=network-online.target
-StartLimitIntervalSec=60
-StartLimitBurst=5
+Wants=network-online.target user@{{ ccng_account.uid }}.service
+After=network-online.target user@{{ ccng_account.uid }}.service
 
 [Service]
 Type=simple
-User={{ command_center_user }}
+User={{ ccng_user }}
 WorkingDirectory={{ ccng_project_dir }}
-EnvironmentFile={{ (ccng_config_dir ~ '/service.env') | to_json }}
-ExecStart={{ (ccng_install_dir ~ '/command-center-ng') | to_json }}
+# systemd sets HOME from the account; do not override it (and no
+# CLAUDE_CONFIG_DIR), so CCNG sees the account's own Claude and Codex sessions.
+# XDG_RUNTIME_DIR is the lingering user runtime directory that agent tools
+# such as rootless podman MCP servers need.
+Environment="PATH={{ ccng_path }}"
+Environment="XDG_RUNTIME_DIR=/run/user/{{ ccng_account.uid }}"
+ExecStart={{ ccng_install_dir }}/command-center-ng
 Restart=on-failure
 RestartSec=5
 TimeoutStopSec=30

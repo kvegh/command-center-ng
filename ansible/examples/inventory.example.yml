@@ -1,9 +1,8 @@
 ---
-# SYNTHETIC EXAMPLE ONLY. Real inventory belongs in private Vault configuration.
+# Example inventory (generic placeholder). The play targets all hosts of the
+# inventory or limit; SSH user and sudo come from your inventory or AAP
+# Machine credential.
 all:
-  children:
-    command_center:
-      hosts:
-        example-tra:
-          ansible_host: tra.example.invalid
-# Supply remote SSH/become credentials through the existing AAP Machine credential.
+  hosts:
+    ccng-host:
+      ansible_host: ccng-host.example.com

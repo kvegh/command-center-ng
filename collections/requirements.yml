@@ -1,0 +1,7 @@
+---
+# Collections of ansible/deploy_command_center.yml, installed by the AAP
+# project sync (AAP reads this path only at the repository root). Same pin as
+# the other use cases of the same AAP.
+collections:
+  - name: redhat.rhel_system_roles
+    version: 1.120.5

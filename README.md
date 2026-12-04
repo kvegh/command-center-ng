@@ -173,13 +173,11 @@ authentication. CCNG does not install or authenticate Mistral Vibe; missing
 The installer can offer missing RHEL packages, per-user Codex/app-local Beads tools and fresh
 Beads/Dolt setup after confirmation. Existing compatible tools and trackers are
 preserved. [Check prerequisites](docs/rhel9-prerequisites.md) for the details.
-The [Ansible deployment](docs/ansible-deployment.md#fresh-workspace) prepares a
-missing `~/ccng-wd` agent workspace and its first Beads tracker without requiring
-an application-demo repository checkout; updates retain the tracker.
-It can also reproduce selected Beads maintenance settings and the explicitly
-enabled native database boot service; both preserve existing task data.
-It requires an existing trusted HTTPS htpasswd frontend before target writes;
-explicit browser-first setup uses the app's existing protected-proxy mode.
+The [Ansible deployment](docs/ansible-deployment.md) installs CCNG on RHEL 9 as a
+system service of one account (created if missing), with Codex, Beads and Dolt,
+a restored saved Codex login, the `~/ccng-wd` workspace and its first Beads
+tracker. It deploys no password: behind an HTTPS htpasswd proxy, the first visit
+sets it (the app's protected-proxy mode).
 
 ## Protect access before first start
 
@@ -293,8 +291,8 @@ For background operation, follow the [user-level systemd instructions](docs/inst
 The installed launcher supports `service install`, `enable`, `start`, `stop`,
 `restart`, `status` and `logs`. Installing a unit does not start or enable it.
 For an existing Claude Vertex AI setup, explicit service registration preserves
-the provider, region and project selectors from the calling environment. Ansible
-can supply the same three selectors through its protected runtime settings.
+the provider, region and project selectors from the calling environment. The
+Ansible deployment expects them in the account's own Claude settings.
 See [service authentication settings](docs/installation.md#claude-provider-settings)
 and [Ansible deployment](docs/ansible-deployment.md). Existing credentials stay
 with the native Claude/Google configuration; no new login is created.
@@ -338,7 +336,7 @@ with the native Claude/Google configuration; no new login is created.
 | [Usage](docs/usage.md) | Chats, branches, requests, tasks, images, reports and layout |
 | [Coordinator](docs/coordinator.md) | Summaries, approval review and authority limits |
 | [Workspace recovery](docs/workspace-restore.md) | What is saved, restart behaviour and recovery |
-| [Ansible deployment](docs/ansible-deployment.md) | Reusable RHEL 9 playbook, protected inputs and AAP setup |
+| [Ansible deployment](docs/ansible-deployment.md) | RHEL 9 playbook, inputs and AAP setup |
 | [Release notes](docs/release-notes.md) | User-facing changes by version |
 | [Product requirements](docs/product-requirements.md) | Agreed behaviour and boundaries |
 | [Agent requirements](docs/agent-harness-requirements.md) | Requirements for future native-runtime integrations |

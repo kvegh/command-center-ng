@@ -163,8 +163,8 @@ Those are general access-protection examples, not interchangeable setup modes.
 CCNG's existing `htpasswd-proxy` browser setup specifically requires an HTTPS
 proxy enforcing Basic Auth on every route, with direct backend access restricted
 so users cannot bypass the proxy.
-The deployment playbook additionally checks that the selected frontend returns
-HTTP **401 with a Basic challenge**, using trusted HTTPS, before managed writes.
+The deployment playbook checks at its end that the selected frontend returns
+HTTP **401 with a Basic challenge** and warns if not; it does not block.
 The app does not independently verify the proxy's password file or firewall.
 The basic installer configures none of these external protections. See
 [first-browser password creation](#first-browser-password-creation) for the
@@ -422,8 +422,8 @@ The same mode is available through `--first-password-setup` or
 
 The app feature and its handler/UI tests are separate from deployment automation.
 The [deployment guide](ansible-deployment.md#inputs-and-private-configuration)
-describes the current playbook's password handling; migration to this opt-in is
-owned by the deployment work and must be verified separately.
+describes the current playbook's password handling: it deploys no password and
+selects this opt-in.
 
 The same configuration directory holds private `workspace.json` (mode 600):
 open conversation IDs, coordinator ID and pause state. It is written by the

@@ -1,24 +1,30 @@
 ---
-# SYNTHETIC EXAMPLE ONLY. Store real settings in the private Vault companion.
-command_center_user: example_operator
-# Default agent workspace is <account-home>/ccng-wd, created on first setup.
-# command_center_project_dir: /home/example_operator/projects/existing-project
-# Optional existing shared file; does not change any chat's project directory.
-# command_center_shared_instructions_file: /srv/example/shared/AGENTS.md
-command_center_repository: git@github.com:EXAMPLE_OWNER/command-center-ng.git
-command_center_revision: main
-# Defaults: localhost:4242; preserve existing Codex/Beads login/profile/services.
-# command_center_codex_home: /home/example_operator/.codex
-command_center_public_origin: https://command-center.example.invalid
-# Provision trusted HTTPS and Basic authentication on every proxy route first.
-# The playbook verifies the unauthenticated frontend before managed writes.
-command_center_first_password_setup: htpasswd-proxy
-# command_center_manage_packages: true
-# command_center_force_install: false
-# Empty settings preserve existing native values; quoted scalars stay strings.
-# command_center_beads_config:
-#   auto_compact_enabled: 'false'
-#   compaction_enabled: 'false'
-# command_center_beads_boot_start: false
-# Create the fresh application password through the protected browser opening.
-# Existing application authentication is preserved; no setup code is used.
+# Example inputs for ../deploy_command_center.yml (generic placeholders only).
+# ansible-playbook -i inventory.example.yml ../deploy_command_center.yml -e @deployment-vars.example.yml
+
+# Account that runs CCNG; created if missing. Use the account your Claude/Codex
+# sessions run as: CCNG only sees sessions of its own account.
+command_center_user: example-agent
+
+# Release to deploy: a tag or commit for reproducible deployments, or a branch.
+command_center_revision: 2.0.0-beta
+# command_center_repository: https://github.com/kvegh/command-center-ng.git
+
+# Public HTTPS address of the reverse proxy in front of CCNG. The proxy must
+# terminate TLS and enforce Basic authentication (htpasswd) on every route:
+# the first visit through it sets the CCNG password.
+command_center_public_origin: https://ccng.example.com
+
+# The proxy connects from this address; only it may reach the CCNG port.
+# Not needed when command_center_bind_address is 127.0.0.1 (proxy on the same host).
+command_center_proxy_address: 192.0.2.1
+
+# Defaults:
+# command_center_bind_address: <default IPv4 address of the host>
+# command_center_port: 4242
+# command_center_project_dir: <home>/ccng-wd   # workspace of CCNG agents and Beads
+# command_center_codex_package: "@openai/codex@0.167.0"
+
+# Optional: saved Codex login (the whole ~/.codex/auth.json), restored only if
+# the account has none. Keep it encrypted (Ansible Vault or an AAP credential).
+# command_center_codex_auth_json: "{{ vault_codex_auth_json }}"
