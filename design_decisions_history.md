@@ -3423,3 +3423,35 @@ This chooses future deployment lines, not new VM targets, provisioning actions,
 installation runs or production migration. Keep real target settings in private
 deployment configuration. No application implementation commit applies to this
 documentation-only decision.
+
+
+## 2026-12-04 — Select a topic and greet before a reply branch starts work
+
+Recorded 2026-12-04, 08:47 CET; exact user-message times unknown. The user approved
+implementing a Branch here topic popup, an automatic `Branch <topic>` title and
+focused handover context, then clarified that the child must only say
+`This is a branch chat for <topic>` and wait for direction. Keep the existing
+composer Branch chat behavior and the selected completed native history cutoff.
+
+Use local reply headings and nearby conversation text as editable topic
+candidates. This avoids an additional analysis model turn or service. After
+confirmation, use the existing official native fork and one greeting-only startup
+input. Native permissions, model choices, parent requests and history stay with
+their existing owners; copied instructions do not assign parent work to the child.
+The greeting is a native response, not an invented assistant message.
+
+Keep automatic task checks, scheduled reports and unsolicited deliveries waiting
+until user direction. Explicit Report now can request a report without starting
+project work. Derive the waiting state from source-bound native setup history;
+if that history is missing or truncated after restart, conservatively wait for
+an ordinary CCNG follow-up. This needs no new persistent store or scheduler.
+Preserve known child identity and warn on unconfirmed creation/startup; never
+retry a fork or startup input automatically.
+
+Carry the same feature to both maintained branches. An explicit deployed-API
+acceptance command uses operator-supplied private authentication, checks the
+native greeting workflow and preserves native history. Source checks, deployed
+component checks and actual browser/provider acceptance remain separate.
+
+Cleanup implementation: `72f9b8fa572d1df8c4a0af0d1ef265b66eb523a4` (1.48.0).
+Equivalent stable implementation: `4396f24fe9dd00458c581ae622d66745956f235e`.
