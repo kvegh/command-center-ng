@@ -196,14 +196,14 @@ export class ClaudeSessions extends EventEmitter {
     // Keep the new-chat default as intent, independently of native status/fallbacks.
     this.permissionPreferences.set(agent.id, 'auto'); return agent;
   }
-  async fork(source, lastTurnId) {
+  async fork(source, lastTurnId, title) {
     this.ready();
     if (this.records.get(source.id) !== source || source.provider !== 'claude') throw fail('Choose an open local Claude conversation.', 400);
     if (typeof this.sdk.forkSession !== 'function') throw fail('The installed Claude SDK does not support session branching.', 503);
     const atReply = lastTurnId !== undefined && lastTurnId !== null;
     const reply = atReply && source.messages.findLast(message => message.type === 'assistant' && message.turnId === lastTurnId && message.branchable && message.state === 'completed' && uuid.test(message.nativeMessageId));
     if (atReply && (typeof lastTurnId !== 'string' || !reply)) throw fail('Choose a completed reply to branch from.', 400);
-    const name = `Branch · ${source.goal}`.slice(0, 120);
+    const name = title ?? `Branch · ${source.goal}`.slice(0, 120);
     // Branches are new chats: retain an explicit source choice, otherwise use
     // the new-chat Auto default rather than a transient native fallback.
     const permissionMode = this.permissionPreferences.get(source.id) ?? 'auto';

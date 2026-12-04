@@ -15,6 +15,7 @@ import { BeadsTasks, sessionLabel } from './beads.mjs';
 import { Coordinator, COORDINATOR_NAME, isCoordinatorThread } from './coordinator.mjs';
 import { SUMMARY_LIMIT, SUMMARY_SCHEMA, summaryPrompt, readSummary } from './branch-summary.mjs';
 import { BranchHandoffs } from './branch-handoff.mjs';
+import { branchTopic, branchTopicPrompt, branchWaitingForUser, waitForBranchDirection } from './branch-topic.mjs';
 import { ClaudeSessions, isClaudeId, MAX_CLAUDE_BRANCH_LINKS } from './claude.mjs';
 import { MistralSessions, isMistralId } from './mistral.mjs';
 import { readEnvironmentInstructions, environmentInstructionContext } from './environment-instructions.mjs';
@@ -274,7 +275,7 @@ export class Workspace extends EventEmitter {
     const result = await this.rpc.call('thread/list', { limit: 50, useStateDbOnly: true, ...(cursor ? { cursor } : {}) });
     return { agents: result.data.filter(t => !isCoordinatorThread(t)).map(t => ({ id: t.id, name: t.name || t.preview?.split('\n')[0]?.slice(0, 90) || 'Untitled agent', cwd: t.cwd, status: statusOf(t), parentId: t.parentThreadId || null, forkedFromId: t.forkedFromId || null })), nextCursor: result.nextCursor };
   }
-  async open(id, { observeOnly = false } = {}) {
+  async open(id, { observeOnly = false, waitForDirection = false } = {}) {
     if (this.agents.has(id)) return this.agent(id);
     const role = id === this.coordinator?.id ? 'coordinator' : 'worker';
     if (role === 'worker' && this.workerSlots() >= limits.maxWorkers) throw Object.assign(new Error(`All ${limits.maxWorkers} worker tabs are open. Close a tab to open another; its agent keeps running.`), { status: 409 });
@@ -304,6 +305,7 @@ export class Workspace extends EventEmitter {
       const agent = { id, name: thread.name || 'Codex agent', goal: thread.name || thread.preview?.split('\n')[0] || 'No goal recorded', cwd: thread.cwd, model: thread.model || null, reasoningEffort: thread.reasoningEffort ?? null, thread, parentId: thread.forkedFromId || null, canSend: thread.canAcceptDirectInput !== false, messages: [], tasks: [], workers: [], questions: [], turnId: null, lastCompletedTurnId: null, olderCursor: null, activity: null, summary: null, reportIntervalMinutes: 0, reportError: null };
       this.admitPendingQuestions(agent, epoch);
       agent.role = role; agent.observingOnly = observeOnly; agent.instructionSources = instructionSources || [];
+      if (waitForDirection) waitForBranchDirection(agent, waitForDirection);
       agent.handoverImport = this.handoverImports.get(id);
       this.agents.set(id, agent);
       try { await this.history(id); await this.refreshTasks(id); } catch (error) { this.agents.delete(id); throw error; }
@@ -1194,9 +1196,16 @@ export class Workspace extends EventEmitter {
     this.changed();
     return thread.status?.type === 'active' && !!agent.turnId;
   }
-  async send(id, text, { report = false, reportSetting = false, coordinatorEvent = false, taskPing = false, concernReview = null, coordinatorSummary = null, preserveAsyncQuestions = false, messageQuestion, images: suppliedImages } = {}) {
+  async send(id, text, { report = false, reportSetting = false, coordinatorEvent = false, taskPing = false, manualReport = false, branchInitialization = false, concernReview = null, coordinatorSummary = null, preserveAsyncQuestions = false, messageQuestion, images: suppliedImages } = {}) {
     const agent = this.agent(id);
     const internalControl = report || reportSetting || coordinatorEvent || taskPing || concernReview || coordinatorSummary || preserveAsyncQuestions;
+    const assertBranchDirection = () => {
+      if (!branchInitialization && internalControl && !(report && manualReport) && branchWaitingForUser(agent)) {
+        throw Object.assign(new Error('This branch is waiting for an explicit user direction.'), { status: 409, code: 'branch_topic_waiting_for_user' });
+      }
+    };
+    const acceptBranchDirection = () => { if (!branchInitialization && !internalControl && !messageQuestion && branchWaitingForUser(agent)) agent.branchWaitingForUser = false; };
+    assertBranchDirection();
     const assertSummaryDelivery = () => {
       if (!coordinatorSummary) return;
       if (!this.coordinator?.assertSummaryDelivery) throw Object.assign(new Error('The review summary is no longer available for delivery.'), { status: 409, code: 'coordinator_summary_cancelled' });
@@ -1221,7 +1230,7 @@ export class Workspace extends EventEmitter {
     };
     assertConcernDelivery(); assertSummaryDelivery();
     const priorStopIntent = agent.requestStopIntent;
-    const manualAccepted = () => { if (!internalControl && !messageQuestion && agent.requestStopIntent === priorStopIntent) delete agent.requestStopIntent; };
+    const manualAccepted = () => { acceptBranchDirection(); if (!internalControl && !messageQuestion && agent.requestStopIntent === priorStopIntent) delete agent.requestStopIntent; };
     if (internalControl) assertAsyncQuestionsAllowControl(agent);
     if (taskPing && (localProvider(agent) || agent.role === 'coordinator')) throw Object.assign(new Error('Silent task checks are supported only for Codex workers.'), { status: 409 });
     if (taskPing && agent.thread.status?.type === 'active' && !agent.turnId) throw Object.assign(new Error('Wait for the active native turn identity before a silent task check.'), { status: 409 });
@@ -1233,14 +1242,15 @@ export class Workspace extends EventEmitter {
     if (statusOf(agent.thread) === 'attention') throw Object.assign(new Error('Load the pending request before sending another message.'), { status: 409 });
     await this.activate(id);
     const context = await this.instructionContext(agent);
-    assertConcernDelivery(); assertSummaryDelivery();
+    assertConcernDelivery(); assertSummaryDelivery(); assertBranchDirection();
     if (this.agents.get(id) !== agent) throw Object.assign(new Error('The worker was closed before message delivery.'), { status: 409 });
     if (!this.readyFor(agent)) throw Object.assign(new Error('Reconnect the native runtime before sending this message.'), { status: 503 });
     if (!agent.canSend) throw Object.assign(new Error(agent.managementNotice || 'The native agent does not allow direct input to this session.'), { status: 409 });
     if (taskPing && agent.thread.status?.type === 'active' && !agent.turnId) throw Object.assign(new Error('Wait for the active native turn identity before a silent task check.'), { status: 409 });
     if (agent.questions.length || statusOf(agent.thread) === 'attention') throw Object.assign(new Error('Answer the pending request before sending another message.'), { status: 409 });
     if (localProvider(agent)) {
-      return await this.localRuntime(agent).send(agent, text.trim(), { images, report, reportSetting, instructions: Object.values(context).map(part => part.value).join('\n\n'), stillOpen: () => { assertSummaryDelivery(); return this.agents.get(id) === agent; }, ...(report || reportSetting ? { priority: 'next' } : {}) });
+      const delivery = await this.localRuntime(agent).send(agent, text.trim(), { images, report, reportSetting, instructions: Object.values(context).map(part => part.value).join('\n\n'), stillOpen: () => { assertSummaryDelivery(); assertBranchDirection(); return this.agents.get(id) === agent; }, ...(report || reportSetting ? { priority: 'next' } : {}) });
+      acceptBranchDirection(); return delivery;
     }
     if (agent.freshBranch && !report && !reportSetting && !taskPing && !concernReview && !coordinatorSummary && !messageQuestion) {
       const title = text.trim().split('\n')[0].slice(0, 120) || 'Image message';
@@ -1272,7 +1282,7 @@ export class Workspace extends EventEmitter {
     }
     // No await between this final concern-specific check and the native write.
     // Context loading may have raced a stop, pause, handoff or ownership change.
-    assertConcernDelivery(); assertSummaryDelivery();
+    assertConcernDelivery(); assertSummaryDelivery(); assertBranchDirection();
     if (agent.thread.status?.type === 'active' && agent.turnId) {
       const turnId = agent.turnId;
       const epoch = this.requestEpoch, stopIntent = agent.requestStopIntent;
@@ -1335,32 +1345,55 @@ export class Workspace extends EventEmitter {
     if (!agent.turnId) throw Object.assign(new Error('There is no active turn to interrupt.'), { status: 409 });
     await this.rpc.call('turn/interrupt', { threadId: id, turnId: agent.turnId });
   }
-  async fork(id, lastTurnId) {
+  async fork(id, lastTurnId, topic) {
     const source = this.agent(id);
     if (source.provider === 'mistral') throw Object.assign(new Error('Mistral branching is unavailable in the native runtime.'), { status: 409 });
     if (source.role === 'coordinator') throw Object.assign(new Error('Branch a worker conversation instead.'), { status: 400 });
     const atReply = lastTurnId !== undefined && lastTurnId !== null;
     if (atReply && (typeof lastTurnId !== 'string' || !source.messages.some(message => message.turnId === lastTurnId && message.branchable))) throw Object.assign(new Error('Choose a completed reply to branch from.'), { status: 400 });
+    const focus = topic === undefined ? null : branchTopic(topic);
+    if (focus !== null && !atReply) throw Object.assign(new Error('Choose a completed reply for a topic-focused branch.'), { status: 400 });
+    const setup = focus === null ? null : branchTopicPrompt(source, lastTurnId, focus);
+    const title = focus === null ? `Branch · ${source.goal}`.slice(0, 120) : `Branch ${focus}`;
     if (this.workerSlots() >= limits.maxWorkers) throw Object.assign(new Error('Close an agent tab before opening a branch. Conversations are kept.'), { status: 409 });
     if (source.provider === 'claude' && this.claudeBranchParents.size + this.creating >= MAX_CLAUDE_BRANCH_LINKS) throw Object.assign(new Error('The saved Claude branch-link limit has been reached. Existing conversations and links are kept.'), { status: 409 });
     this.creating++; let reserved = true;
     try {
       if (source.provider === 'claude') {
-        const branch = await this.claude.fork(source, lastTurnId);
+        const branch = await this.claude.fork(source, lastTurnId, title);
         this.creating--; reserved = false;
+        if (setup) waitForBranchDirection(branch, setup);
         this.agents.set(branch.id, branch);
         await this.refreshTasks(branch.id);
+        if (setup) await this.initializeTopicBranch(branch, focus, setup);
         this.changed(); return branch.id;
       }
       // Omit the cutoff for Branch chat; only Branch here selects a historical reply.
       const { thread } = await this.rpc.call('thread/fork', { threadId: id, ...(atReply ? { lastTurnId } : {}), excludeTurns: true, deferGoalContinuation: true });
-      const name = `Branch · ${source.goal}`.slice(0, 120);
-      await this.rpc.call('thread/name/set', { threadId: thread.id, name });
+      const name = title;
+      let titleUnconfirmed = false;
+      try { await this.rpc.call('thread/name/set', { threadId: thread.id, name }); }
+      catch (error) { if (!setup) throw error; titleUnconfirmed = true; }
       this.creating--; reserved = false;
-      const branch = await this.open(thread.id);
-      branch.parentId = id; branch.name = name; branch.goal = source.goal; branch.freshBranch = true;
+      let branch;
+      try { branch = await this.open(thread.id, { waitForDirection: setup }); }
+      catch (error) {
+        if (!setup) throw error;
+        throw Object.assign(new Error(`Branch ${thread.id} was created, but its view could not be opened. Open that existing conversation from Add agent; do not create the branch again.`), { status: 502 });
+      }
+      branch.parentId = id; branch.name = titleUnconfirmed ? branch.name : name; branch.goal = source.goal; branch.freshBranch = true;
+      if (titleUnconfirmed) branch.branchInitializationError = `This branch was created, but its native title was not confirmed as ${name}. Check this child before creating another branch.`;
+      if (setup) await this.initializeTopicBranch(branch, focus, setup);
       this.changed(); return branch.id;
     } finally { if (reserved) this.creating--; }
+  }
+  async initializeTopicBranch(branch, topic, setup) {
+    // Keep the selected title through setup and later ordinary follow-ups.
+    branch.goal = topic; branch.freshBranch = false; waitForBranchDirection(branch, setup);
+    try { await this.send(branch.id, setup, { branchInitialization: true }); }
+    catch {
+      branch.branchInitializationError = [branch.branchInitializationError, 'This branch was created, but its topic initialization was not confirmed. Open this child and check its history before sending a direction. Do not create the branch again or resend setup automatically.'].filter(Boolean).join(' ');
+    }
   }
   async parent(id) {
     const branch = this.agent(id);

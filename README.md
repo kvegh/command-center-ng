@@ -98,6 +98,8 @@ questions and approvals remain visible. See [chat display and typing](docs/usage
   active-turn indicator cannot indefinitely block reviews. Pending questions,
   actual active turns and pause controls remain authoritative.
 - Branch a Codex or Claude conversation, then hand tasks and a summary back to its parent.
+  **Branch here** first lets you choose a short topic, names the child `Branch <topic>`,
+  and requests only a greeting before it waits for your direction.
 - See linked Beads tasks with input needs and blockers first, conditional On hold states and optional native browser task notifications.
   Open ordinary tasks to read their recorded context and blocker notes directly;
   actual questions retain their separate Needed/Why answer prompts.
@@ -343,6 +345,26 @@ with the native Claude/Google configuration; no new login is created.
 | [Design decisions](design_decisions_history.md) | Rationale and implementation commit references |
 
 ## Development and contribution
+
+To verify the deployed topic-branch workflow through its actual authenticated API,
+use an existing disposable source chat and completed reply:
+
+```sh
+node tests/verify-deployed-branch-topic.mjs https://ccng.example.invalid SOURCE_ID COMPLETED_TURN_ID /private/path/test-auth.json
+```
+
+The owner-private mode-600 JSON file contains `cookie` (an existing application
+session Cookie header) and, when needed, `authorization` (the proxy's existing
+Authorization header). Keep it outside Git and never paste it into chat. This
+check does not acquire credentials or bypass either login layer. HTTPS must pass
+normal certificate verification (use the operator's trusted CA configuration).
+This explicit check needs a free worker slot and a signed-in Codex or Claude
+runtime. It creates one greeting-only branch, checks title, parent, directory,
+exact greeting and absence of native tool activity, then closes only its test tab
+while preserving native history. It exits nonzero on failure and never retries a
+POST; inspect a retained/uncertain child before rerunning. It does not establish
+popup rendering or long-term automatic-check suppression; controlled regression
+checks cover scheduling, and actual browser acceptance remains separate.
 
 Maintain all new fixes on both `main` (stable 1.x) and `2.0.0-beta` (2.x cleanup)
 while transitioning gradually to 2.x. Check both branches before declaring a fix

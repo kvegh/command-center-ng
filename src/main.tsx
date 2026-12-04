@@ -31,6 +31,7 @@ import { requestDesktopNotifications, showTaskDesktopNotification } from './desk
 import { MemoizedMarkdown as Markdown } from './markdown';
 import { QuestionTranscript } from './question-transcript';
 import { BranchSummaryReview } from './branch-summary-review';
+import { BranchTopicDialog, branchTopicContext, type BranchTopicContext } from './branch-topic-dialog';
 import { BranchHandoff, BranchHandoffTab, branchDraftLocked, handoffActive, handoffDestination, type BranchHandoffState, type HandoffCompletion } from './branch-handoff';
 import { NativeRequestCard } from './native-request-card';
 import { MistralRequestCard } from './mistral-request-card';
@@ -323,6 +324,7 @@ function App() {
   const [taskQuestion, setTaskQuestion] = useState<{ agentId: string; taskId: string } | null>(null);
   const [openingBackground, setOpeningBackground] = useState(false);
   const [selected, setSelected] = useState(savedBrowser.state.selected); const [drafts, setDrafts] = useState<Record<string, string>>(savedBrowser.state.drafts); const [dialog, setDialog] = useState(false); const [error, setError] = useState(''); const [busy, setBusy] = useState(''); const [returnReviews, setReturnReviews] = useState<string[]>([]); const [taskAgent, setTaskAgent] = useState<Agent | null>(null);
+  const [branchTopic, setBranchTopic] = useState<BranchTopicContext | null>(null);
   const [imageDrafts, setImageDrafts] = useState<ImageDrafts>({}); const imageDraftsRef = useRef<ImageDrafts>({});
   const [imageErrors, setImageErrors] = useState<Record<string, string>>({});
   const updateImages = (update: (drafts: ImageDrafts) => ImageDrafts) => { const next = update(imageDraftsRef.current); imageDraftsRef.current = next; setImageDrafts(next); };
@@ -364,6 +366,7 @@ function App() {
   useEffect(() => () => tabReorder.current?.cancel(), []);
   const active = state.restoration?.status === 'restoring' ? undefined : state.agents.find(agent => agent.id === selected) || state.agents[0];
   const activeId = active?.id, activeMessages = active?.messages, activeProvider = active?.provider;
+  const activeName = active?.name || '', activeCwd = active?.cwd || '';
   const showSubagentMessages = !activeId || subagentMessageVisibility[activeId] !== false;
   const activeRole = active?.role, activeCanBranch = active?.canBranch;
   const workerCount = state.agents.filter(agent => agent.role !== 'coordinator').length;
@@ -414,10 +417,10 @@ function App() {
     approvalFocusContext.current = {
       agentId: active?.id || null,
       blocked: !authenticated || !active || active.provider === 'claude' || active.provider === 'mistral' || draftLocked
-        || !!(dialog || taskAgent || taskQuestion || returnReviews.includes(active.id) || tabDrag),
+        || !!(dialog || branchTopic || taskAgent || taskQuestion || returnReviews.includes(active.id) || tabDrag),
       revision: approvalFocusContext.current.revision + 1
     };
-  }, [active?.id, active?.provider, authenticated, draftLocked, dialog, taskAgent, taskQuestion, returnReviews, tabDrag]);
+  }, [active?.id, active?.provider, authenticated, draftLocked, dialog, branchTopic, taskAgent, taskQuestion, returnReviews, tabDrag]);
   const prepareApprovalFocus = () => captureApprovalFocus(composerInput.current, () => ({
     ...approvalFocusContext.current,
     blocked: approvalFocusContext.current.blocked || document.visibilityState === 'hidden'
@@ -445,7 +448,7 @@ function App() {
     update.instanceId = state.serverInstanceId;
     // Refresh once after the backend restarts, including same-version updates.
     // Keep in-memory attachments/answers and open forms until the user finishes.
-    if (!update.pending || update.reloading || busy || dialog || taskAgent || taskQuestion || returnReviews.length
+    if (!update.pending || update.reloading || busy || dialog || branchTopic || taskAgent || taskQuestion || returnReviews.length
       || state.agents.some(agent => agent.questions.some(question => question.responding)
         || agent.workers?.some(worker => worker.questions?.some(question => question.responding)))
       || document.querySelector('.native-request form, .native-request[aria-busy="true"]')
@@ -456,7 +459,7 @@ function App() {
     if (!browserSave.current()) return;
     update.reloading = true;
     window.location.reload();
-  }, [authenticated, state, busy, dialog, taskAgent, taskQuestion, returnReviews, imageDrafts, messageQuestionInputs]);
+  }, [authenticated, state, busy, dialog, branchTopic, taskAgent, taskQuestion, returnReviews, imageDrafts, messageQuestionInputs]);
   useEffect(() => { checkSession(applySession).catch(error => { setSessionReadError(error.message); }); }, []);
   useEffect(() => {
     if (!authenticated) return;
@@ -519,11 +522,11 @@ function App() {
   }, [active?.id, active?.messages, active?.questions, compactLayout]);
   const focusComposer = useCallback((id: string) => {
     const node = composerInput.current;
-    if (focusTarget.current !== id || dialog || returnReviews.includes(id) || taskAgent || !node || node.dataset.agentId !== id) return;
+    if (focusTarget.current !== id || dialog || branchTopic || returnReviews.includes(id) || taskAgent || !node || node.dataset.agentId !== id) return;
     focusTarget.current = null;
     if (node.disabled) return;
     node.focus({ preventScroll: true }); node.setSelectionRange(node.value.length, node.value.length);
-  }, [dialog, returnReviews, taskAgent]);
+  }, [dialog, branchTopic, returnReviews, taskAgent]);
   useLayoutEffect(() => { if (activeId) focusComposer(activeId); }, [activeId, focusComposer]);
   const choose = useCallback((id: string) => {
     if (!compactLayout && activeId && scroll.current) positions.current[activeId] = scroll.current.scrollTop;
@@ -571,13 +574,13 @@ function App() {
       if (event.key !== 'Escape') return;
       handleEscapeInterrupt(event, {
         agent: activeNative, connected: activeConnected, pending: !!active && interrupting.current.has(active.id),
-        blocked: !!(dialog || taskAgent || taskQuestion || tabDrag || document.querySelector('dialog[open], .resizing'))
+        blocked: !!(dialog || branchTopic || taskAgent || taskQuestion || tabDrag || document.querySelector('dialog[open], .resizing'))
       }, id => { void interrupt(id); });
     };
     // Bubble after component handlers so local Escape cancellation wins.
     window.addEventListener('keydown', keydown);
     return () => window.removeEventListener('keydown', keydown);
-  }, [authenticated, active, activeConnected, dialog, taskAgent, taskQuestion, tabDrag]);
+  }, [authenticated, active, activeConnected, dialog, branchTopic, taskAgent, taskQuestion, tabDrag]);
   const navigate = useCallback(async (action: 'fork' | 'parent', data: unknown = {}) => {
     if (!activeId) return; setError(''); setBusy('navigate');
     try { const result = await api(`agents/${activeId}/${action}`, data); choose(result.id); } catch (error) { setError((error as Error).message); } finally { setBusy(''); }
@@ -620,8 +623,8 @@ function App() {
   const messageHistory = useMemo(() => {
     if (!activeId || !activeMessages) return null;
     const groups = groupMessages(activeMessages, showSubagentMessages);
-    return <>{!groups.length && <div className="conversation-empty"><Icon name="chat" size={30} /><h3>{showSubagentMessages ? 'A clear goal. A fresh start.' : 'Subagent messages hidden'}</h3><p>{showSubagentMessages ? 'Send a message to begin this conversation.' : 'Enable Show subagent messages in Project to see them again.'}</p></div>}{groups.map(group => { if (group.kind === 'activity') return <ActivityGroup key={group.id} messages={group.items} />; const message = group.message; return <article className={`message ${message.type}`} key={message.id}><div className="message-avatar">{message.type === 'user' ? 'Y' : <span className="mini-mark">✳</span>}</div><div className="message-body"><div className="message-author">{message.text.startsWith('[Command Center coordinator]') || (message.type === 'assistant' && activeRole === 'coordinator') ? 'Coordinator' : message.type === 'user' ? 'You' : providerLabel(activeProvider)}<MessageTime timestamp={message.timestamp} source={message.timestampSource} />{message.state === 'inProgress' && <span className="writing">writing</span>}<span className="message-actions">{!!message.text.trim() && <CopyButton text={message.text} />}{activeRole !== 'coordinator' && activeCanBranch !== false && message.type === 'assistant' && message.branchable && <button className="message-branch" title="Branch with context through this completed reply" disabled={!activeConnected || workerCount >= limits.maxWorkers || busy === 'navigate'} onClick={() => void navigate('fork', { lastTurnId: message.turnId })}><Icon name="branch" size={12} />Branch here</button>}</span></div><MessageText message={message} />{message.type === 'assistant' && <NativeMessageQuestions key={JSON.stringify([activeId, message.id])} agentId={activeId} messageId={message.id} questions={message.nativeQuestions} truncated={message.nativeQuestionsTruncated} disabledReason={messageQuestionBlocked} inputs={messageQuestionInputs} changeInput={(key, patch) => setMessageQuestionInputs(previous => ({ ...previous, [key]: { ...previous[key], ...patch, draft: patch.draft ?? previous[key]?.draft ?? '' } }))} answer={activeProvider === 'claude' || activeProvider === 'mistral' || activeRole === 'coordinator' ? undefined : (questionIndex, answer) => api(`agents/${activeId}/message-question-answer`, { messageId: message.id, questionIndex, answer })} />}<MessageImages images={message.images || []} agentId={activeId} messageId={message.id} /></div></article>; })}</>;
-  }, [activeId, activeMessages, activeProvider, activeRole, activeCanBranch, activeConnected, workerCount, busy, messageQuestionBlocked, messageQuestionInputs, showSubagentMessages, navigate]);
+    return <>{!groups.length && <div className="conversation-empty"><Icon name="chat" size={30} /><h3>{showSubagentMessages ? 'A clear goal. A fresh start.' : 'Subagent messages hidden'}</h3><p>{showSubagentMessages ? 'Send a message to begin this conversation.' : 'Enable Show subagent messages in Project to see them again.'}</p></div>}{groups.map(group => { if (group.kind === 'activity') return <ActivityGroup key={group.id} messages={group.items} />; const message = group.message; return <article className={`message ${message.type}`} key={message.id}><div className="message-avatar">{message.type === 'user' ? 'Y' : <span className="mini-mark">✳</span>}</div><div className="message-body"><div className="message-author">{message.text.startsWith('[Command Center coordinator]') || (message.type === 'assistant' && activeRole === 'coordinator') ? 'Coordinator' : message.type === 'user' ? 'You' : providerLabel(activeProvider)}<MessageTime timestamp={message.timestamp} source={message.timestampSource} />{message.state === 'inProgress' && <span className="writing">writing</span>}<span className="message-actions">{!!message.text.trim() && <CopyButton text={message.text} />}{activeRole !== 'coordinator' && activeCanBranch !== false && message.type === 'assistant' && message.branchable && <button className="message-branch" title="Branch with context through this completed reply" disabled={!activeConnected || workerCount >= limits.maxWorkers || busy === 'navigate'} onClick={() => setBranchTopic(branchTopicContext({ id: activeId, name: activeName, cwd: activeCwd, provider: activeProvider, messages: activeMessages }, message.id))}><Icon name="branch" size={12} />Branch here</button>}</span></div><MessageText message={message} />{message.type === 'assistant' && <NativeMessageQuestions key={JSON.stringify([activeId, message.id])} agentId={activeId} messageId={message.id} questions={message.nativeQuestions} truncated={message.nativeQuestionsTruncated} disabledReason={messageQuestionBlocked} inputs={messageQuestionInputs} changeInput={(key, patch) => setMessageQuestionInputs(previous => ({ ...previous, [key]: { ...previous[key], ...patch, draft: patch.draft ?? previous[key]?.draft ?? '' } }))} answer={activeProvider === 'claude' || activeProvider === 'mistral' || activeRole === 'coordinator' ? undefined : (questionIndex, answer) => api(`agents/${activeId}/message-question-answer`, { messageId: message.id, questionIndex, answer })} />}<MessageImages images={message.images || []} agentId={activeId} messageId={message.id} /></div></article>; })}</>;
+  }, [activeId, activeName, activeCwd, activeMessages, activeProvider, activeRole, activeCanBranch, activeConnected, workerCount, busy, messageQuestionBlocked, messageQuestionInputs, showSubagentMessages, navigate]);
   if (authenticated === null) return <div className="loading-page"><Brand />{sessionReadError ? <><p className="error-text" role="alert">{sessionReadError}</p><button type="button" className="button subtle" onClick={() => { setSessionReadError(''); void checkSession(applySession).catch(error => setSessionReadError(error.message)); }}>Retry sign-in check</button></> : <p>Opening your workspace…</p>}</div>;
   if (!authenticated) return <Login key={loginMode(loginSession)} mode={loginMode(loginSession)} brand={<Brand />} lockIcon={<Icon name="lock" />} submitIcon={<Icon name="chevron" />} version={VERSION} notice={loginNotice} request={api} refreshSession={refreshLoginSession} onLogin={() => { apiAuthentication.generation++; setLoginSession({}); setLoginNotice(''); setError(''); setAuthenticated(true); }} />;
   const canReview = coordinatorReviewAvailable(state);
@@ -718,6 +721,9 @@ function App() {
       </section>
     </main>{dialog && <AgentDialog state={state} dismiss={() => setDialog(false)} act={act} select={choose} />}
     {taskQuestion && state.agents.some(agent => agent.id === taskQuestion.agentId) && (() => { const worker = state.agents.find(agent => agent.id === taskQuestion.agentId)!; return <TaskDiscussion key={`${worker.id}:${taskQuestion.taskId}`} taskId={taskQuestion.taskId} workerName={worker.name} canSend={runtimeReady(state, worker.provider) && worker.canSend && (worker.ownStatus ?? worker.status) !== 'attention' && !worker.questions.length && !branchDraftLocked(worker, handoffStarting.includes(worker.id))} load={() => api(`agents/${worker.id}/tasks/${encodeURIComponent(taskQuestion.taskId)}`)} send={text => act(`agents/${worker.id}/message`, { text })} dismiss={() => setTaskQuestion(null)} />; })()}
+    {branchTopic && <BranchTopicDialog key={JSON.stringify([branchTopic.sourceId, branchTopic.lastTurnId])} context={branchTopic}
+      disabled={workerCount >= limits.maxWorkers || !state.agents.some(agent => agent.id === branchTopic.sourceId && runtimeReady(state, agent.provider))}
+      create={(sourceId, data) => api(`agents/${sourceId}/fork`, data)} created={(id, warning) => { choose(id); if (warning) setError(warning); }} dismiss={() => setBranchTopic(null)} />}
     {taskAgent && <TaskDialog key={taskAgent.id} agent={taskAgent} dismiss={() => { choose(taskAgent.id); setTaskAgent(null); }} saved={() => { choose(taskAgent.id); setTaskAgent(null); }} />}
   </div>;
 }

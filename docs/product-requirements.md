@@ -138,6 +138,16 @@ does not establish that its assigned work is complete.
 
 ## Conversation branching
 
+Per-reply **Branch here** opens a topic-selection popup before creating a child.
+Offer short topic candidates from the selected reply and surrounding context,
+allow editing, and preview the title `Branch <topic>`. After confirmation, copy
+native history only through that completed reply and supply the chosen focus as
+handover context. Request exactly `This is a branch chat for <topic>` and then
+wait for actual user direction without starting investigations, tools or inherited
+work. Cancellation makes no native branch or model call. Preserve parent activity,
+requests, history and permissions. Composer **Branch chat** keeps its existing
+current-history behavior.
+
 Messages retain **Copy this** with its icon, copying their full text to the
 browser clipboard. Eligible assistant replies also show **Branch here** immediately
 to its right. Fenced and indented

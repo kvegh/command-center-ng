@@ -1,3 +1,4 @@
+import { isBranchTopicInitialization } from './branch-topic.mjs';
 export const SUMMARY_LIMIT = 2000;
 export const SUMMARY_REQUEST = 'Prepare a concise handoff summary of this branch for its parent conversation.';
 export const HANDOFF_CHECKPOINT_REQUEST = 'Prepare branch handback at the next safe checkpoint.';
@@ -12,7 +13,7 @@ Return at most 200 words and ${SUMMARY_LIMIT} characters in the summary field. D
 }
 
 export function isBranchControlMessage(text) {
-  return String(text).startsWith(SUMMARY_REQUEST) || String(text).startsWith(HANDOFF_CHECKPOINT_REQUEST) || String(text).startsWith('Branch summary from "');
+  return isBranchTopicInitialization(text) || String(text).startsWith(SUMMARY_REQUEST) || String(text).startsWith(HANDOFF_CHECKPOINT_REQUEST) || String(text).startsWith('Branch summary from "');
 }
 
 export function readSummary(text, provider = 'Codex') {

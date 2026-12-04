@@ -1,3 +1,4 @@
+import { branchWaitingForUser } from './branch-topic.mjs';
 import { randomUUID, createHash } from 'node:crypto';
 import { constants } from 'node:fs';
 import { readFile, realpath, lstat, open } from 'node:fs/promises';
@@ -496,7 +497,7 @@ export class Coordinator {
     catch (error) { this.reportPending.delete(id); agent.reportError = 'Scheduled report could not be queued: ' + error.message; this.workspace.changed(); }
   }
   taskPingAllowed(agent) {
-    return isCodexAgent(agent) && agent.role !== 'coordinator' && agent.canSend
+    return isCodexAgent(agent) && agent.role !== 'coordinator' && agent.canSend && !branchWaitingForUser(agent)
       && !agent.handoff && !agent.returnSummary?.delivered
       && ((agent.thread.status?.type === 'active' && !!agent.turnId) || agent.finishedTurn?.status === 'completed');
   }
@@ -555,11 +556,12 @@ export class Coordinator {
         queued.detailed = !!queued.detailed || detailed;
         queued.text = userReportText(queued.detailed);
       }
-      if (queued) queued.scheduledReport = false;
+      if (queued) { queued.scheduledReport = false; queued.userRequestedReport = true; }
       const response = this.reportResponses.get(id); if (response) response.scheduledReport = false;
       const actualDetail = !!(response ? response.detailed : queued?.detailed);
       agent.scheduledReportInProgress = false;
       this.workspace.changed();
+      if (queued) void this.flush(id);
       return { alreadyPending: true, state: this.reportState(id), detailed: actualDetail, ...(detailed && !actualDetail ? { upgradeUnavailable: true } : {}) };
     }
     this.reportPending.add(id);
@@ -957,7 +959,7 @@ export class Coordinator {
     // the queue. requestUserReport coalesces repeats; delivery guards still apply.
     const reservedReportSlot = userRequestedReport && kind === 'report' && rows.length === 4 && !rows.some(row => row.kind === 'report');
     if (rows.length >= 4 && !reservedReportSlot) throw fail("This worker's coordinator message queue is full.");
-    const message = { text, kind, id: randomUUID(), ...(scheduledReport ? { scheduledReport: true } : {}), ...(startupDashboard ? { startupDashboard: true } : {}), ...(detailed ? { detailed: true } : {}), ...(kind === 'concerns' ? { concernTarget, concernEpoch } : {}), ...(summaryReview ? { summaryReview } : {}) };
+    const message = { text, kind, id: randomUUID(), ...(userRequestedReport ? { userRequestedReport: true } : {}), ...(scheduledReport ? { scheduledReport: true } : {}), ...(startupDashboard ? { startupDashboard: true } : {}), ...(detailed ? { detailed: true } : {}), ...(kind === 'concerns' ? { concernTarget, concernEpoch } : {}), ...(summaryReview ? { summaryReview } : {}) };
     if (['report', 'report-setting', 'task-ping'].includes(kind)) {
       let index = Math.max(agent.coordinatorSending ? 1 : 0, rows.findLastIndex(row => row.error) + 1);
       if (kind === 'report-setting') while (rows[index]?.kind === 'report') index++;
@@ -1020,6 +1022,7 @@ export class Coordinator {
     }
     if (!rows.length) { if (this.deliveries.get(id) === rows) this.deliveries.delete(id); this.workspace.changed(); return; }
     if (rows[0].error || !this.workspace.readyFor(agent) || (!isCodexAgent(agent) && agent.externalSession) || agent.questions.length || hasOpenAsyncQuestions(agent) || agent.thread.status?.activeFlags?.some(flag => ['waitingOnApproval', 'waitingOnUserInput'].includes(flag)) || !agent.canSend || this.workspace.summaryJobs.has(id) || this.workspace.returnJobs.has(id) || agent.returnSummary?.delivered) return;
+    if (branchWaitingForUser(agent) && !(rows[0].kind === 'report' && rows[0].userRequestedReport === true)) return;
     if (rows[0].kind === 'task-ping' && !this.taskPingAllowed(agent)) return;
     if (rows[0].kind === 'concerns' && (agent.requestStopIntent || agent.handoff || this.workspace.handoffs.incoming(id))) return;
     const busy = !!agent.turnId || agent.thread.status?.type === 'active';
@@ -1042,7 +1045,7 @@ export class Coordinator {
       if (!reportInProgress) agent.coordinatorDeliveryKind = message.kind;
       if (message.kind === 'report') agent.scheduledReportInProgress = !!message.scheduledReport;
       if (message.kind === 'task-ping') agent.taskPingInProgress = true;
-      const delivery = await this.workspace.send(id, message.text, { report: message.kind === 'report', reportSetting: message.kind === 'report-setting', preserveAsyncQuestions: true, ...(message.kind === 'task-ping' ? { taskPing: true } : {}), ...(message.kind === 'concerns' ? { concernReview: { target: message.concernTarget, epoch: message.concernEpoch, message } } : {}), ...(message.summaryReview ? { coordinatorSummary: { message } } : {}) });
+      const delivery = await this.workspace.send(id, message.text, { report: message.kind === 'report', manualReport: message.kind === 'report' && message.userRequestedReport === true, reportSetting: message.kind === 'report-setting', preserveAsyncQuestions: true, ...(message.kind === 'task-ping' ? { taskPing: true } : {}), ...(message.kind === 'concerns' ? { concernReview: { target: message.concernTarget, epoch: message.concernEpoch, message } } : {}), ...(message.summaryReview ? { coordinatorSummary: { message } } : {}) });
       // Clear/close can remove this queue while the native call is in flight.
       // Never remove a different message created during that await.
       if (rows[0] === message) rows.shift(); if (this.deliveries.get(id) === rows && !rows.length) this.deliveries.delete(id);
@@ -1072,7 +1075,7 @@ export class Coordinator {
       }
       // A live question can arrive during context preparation. Nothing was
       // sent in this case: preserve the same queued control until it is safe.
-      if (['async_question_pending', 'concern_review_wait', 'concern_review_cancelled', 'coordinator_summary_wait'].includes(error.code)) { agent.taskPingInProgress = previousTaskPing; return; }
+      if (['async_question_pending', 'concern_review_wait', 'concern_review_cancelled', 'coordinator_summary_wait', 'branch_topic_waiting_for_user'].includes(error.code)) { agent.taskPingInProgress = previousTaskPing; return; }
       message.error = error.message;
       if (['report', 'report-setting'].includes(message.kind)) agent.reportError = error.message;
       if (message.startupDashboard) this.settleStartupDashboard(id, 'failed', agent);

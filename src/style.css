@@ -331,6 +331,13 @@ kbd { font-family: inherit; }
 .request-recovery { display: flex; flex-direction: column; gap: 7px; padding: 13px 16px; margin: 15px 0 15px 42px; border-radius: 6px; background: #2b251d; border: 1px solid #665038; color: #d1b387; font-size: 12px; line-height: 1.6; }
 
 .agent-dialog { width: 620px; max-width: calc(100vw - 28px); max-height: 85dvh; padding: 26px; border: 1px solid #425574; border-radius: 12px; background: #151e2c; color: var(--ink); box-shadow: 0 25px 100px #00000060; }
+/* Keep topic selection and the selected-reply context usable on small screens. */
+.branch-topic-options { padding: 10px 12px; margin: 12px 0; border: 1px solid var(--line); }
+.branch-topic-form .branch-topic-options label { display: flex; align-items: flex-start; gap: 8px; overflow-wrap: anywhere; }
+.branch-topic-options input { width: auto; margin: 4px 0 0; flex-shrink: 0; }
+.branch-topic-context { margin: 14px 0; overflow-wrap: anywhere; }
+.branch-topic-context blockquote { max-height: 180px; overflow: auto; white-space: pre-wrap; }
+.branch-topic-form .button-row { justify-content: flex-end; }
 .agent-dialog::backdrop { background: #02050abd; backdrop-filter: blur(4px); }
 .dialog-heading { display: flex; justify-content: space-between; align-items: flex-start; }
 .dialog-heading .eyebrow { color: #739fc2; font-size: 9px; letter-spacing: 1.3px; }

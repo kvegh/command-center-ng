@@ -352,7 +352,11 @@ export async function createApp({ rpc, workspace, authFile = defaultAuthFile(), 
             question.review = { decision: 'queued', rationale: 'Review requested by the user.' };
             await workspace.coordinator.ensure(); workspace.coordinator.mark(id, 'User requested approval review', true); workspace.changed();
           }
-          if (action === 'fork') return savedWorkspaceJson(response, { id: await workspace.fork(id, data.lastTurnId) }, 201);
+          if (action === 'fork') {
+            const branchId = await workspace.fork(id, data.lastTurnId, data.topic);
+            const warning = workspace.agents.get(branchId)?.branchInitializationError;
+            return savedWorkspaceJson(response, { id: branchId, ...(warning ? { warning } : {}) }, 201);
+          }
           if (action === 'parent') return savedWorkspaceJson(response, { id: await workspace.parent(id) });
           if (action === 'handoff') return json(response, workspace.startHandoff(id), 202);
           if (action === 'summary') return json(response, await workspace.summarize(id));
