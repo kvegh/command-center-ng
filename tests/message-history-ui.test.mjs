@@ -23,10 +23,10 @@ const equalReferences = (before, after) => before.length === after.length && bef
 // They do not imitate React's memo cache or claim browser render/typing timings.
 test('ordinary composer edits leave the real history and navigation dependencies unchanged', () => {
   const environment = {
-    activeId: 'worker-a', activeMessages: [{ id: 'reply', type: 'assistant', text: 'Existing reply' }],
+    activeId: 'worker-a', activeName: 'Example project', activeCwd: '/example/project', activeMessages: [{ id: 'reply', type: 'assistant', text: 'Existing reply' }],
     activeProvider: 'codex', activeRole: 'worker', activeCanBranch: true, activeConnected: true,
     workerCount: 2, busy: '', messageQuestionBlocked: null, messageQuestionInputs: {}, showSubagentMessages: true,
-    navigate() {}, choose() {}, focusComposer() {}, compactLayout: false, dialog: false, returnReviews: [], taskAgent: null
+    navigate() {}, choose() {}, focusComposer() {}, compactLayout: false, dialog: false, branchTopic: null, returnReviews: [], taskAgent: null
   };
   const names = ['messageHistory', 'navigate', 'choose', 'focusComposer'];
   const before = names.map(name => dependencies(name, environment));
@@ -35,7 +35,7 @@ test('ordinary composer edits leave the real history and navigation dependencies
     names.forEach((name, index) => assert.ok(equalReferences(before[index], dependencies(name, changed)), `${name} must not depend on the ordinary draft`));
   }
   for (const changed of [
-    { activeId: 'worker-b' }, { activeMessages: [...environment.activeMessages] },
+    { activeId: 'worker-b' }, { activeName: 'Updated project' }, { activeCwd: '/example/other-project' }, { activeMessages: [...environment.activeMessages] },
     { activeProvider: 'claude' }, { activeRole: 'coordinator' }, { activeCanBranch: false },
     { activeConnected: false }, { workerCount: 16 }, { busy: 'navigate' },
     { messageQuestionBlocked: 'Answer the current request first.' },
@@ -43,6 +43,7 @@ test('ordinary composer edits leave the real history and navigation dependencies
   ]) assert.equal(equalReferences(before[0], dependencies('messageHistory', { ...environment, ...changed })), false, 'real history/control changes must invalidate the boundary');
   assert.equal(equalReferences(before[1], dependencies('navigate', { ...environment, activeId: 'worker-b' })), false);
   assert.equal(equalReferences(before[3], dependencies('focusComposer', { ...environment, dialog: true })), false);
+  assert.equal(equalReferences(before[3], dependencies('focusComposer', { ...environment, branchTopic: { sourceId: 'worker-a' } })), false);
   const app = ast.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'App');
   const firstReturn = app.body.statements.find(node => ts.isIfStatement(node) && ts.isReturnStatement(node.thenStatement));
   assert.ok(hooks.get('messageHistory').pos < firstReturn.pos, 'the history hook must execute before conditional authentication returns');
@@ -104,9 +105,12 @@ test('stable selection callbacks retain current modal guards and the selected ch
   const events = [], input = { dataset: { agentId: 'worker-b' }, value: 'Retained draft', disabled: false,
     focus: options => events.push(['focus', options]), setSelectionRange: (...range) => events.push(['selection', ...range]) };
   const focusTarget = { current: 'worker-b' }, composerInput = { current: input };
-  const environment = { focusTarget, composerInput, dialog: true, returnReviews: [], taskAgent: null };
+  const environment = { focusTarget, composerInput, dialog: true, branchTopic: null, returnReviews: [], taskAgent: null };
   callback('focusComposer', environment)('worker-b');
   assert.deepEqual(events, []); assert.equal(focusTarget.current, 'worker-b');
+  callback('focusComposer', { ...environment, dialog: false, branchTopic: { sourceId: 'worker-a' } })('worker-b');
+  assert.deepEqual(events, [], 'topic selection keeps focus out of the parent composer');
+  assert.equal(focusTarget.current, 'worker-b');
   const focusComposer = callback('focusComposer', { ...environment, dialog: false });
   const positions = { current: {} }, bottom = { current: { 'worker-b': false } }, nearBottom = { current: true };
   callback('choose', { compactLayout: false, activeId: 'worker-a', scroll: { current: { scrollTop: 123 } }, positions, bottom, nearBottom, focusTarget,

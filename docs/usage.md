@@ -367,8 +367,26 @@ Actual mode confirmation and native controls remain authoritative.
 
 ## Branch and return a summary
 
-**Branch here**, beside a completed Codex or Claude reply, copies history through that
-reply. Intermediate progress messages do not offer that completed-turn control.
+**Branch here**, beside a completed Codex or Claude reply, first opens a topic
+popup. Choose a suggested short topic or edit it. Suggestions come from the
+selected reply and nearby conversation text, without a separate model request.
+The popup shows source context and the proposed `Branch <topic>` tab title.
+Cancel leaves the source unchanged and creates no child.
+
+Confirming creates a native branch through the selected completed reply, includes
+focused handover context, and requests only this greeting:
+
+> This is a branch chat for <topic>
+
+The child is instructed to use no tools or start inherited work, then wait for
+your next instruction. Automatic task checks and scheduled messages must not
+start work while it waits. Intermediate progress messages do not offer this
+completed-turn control. Existing native permissions still apply.
+
+If creation or startup is unconfirmed, check open tabs or native chats before
+retrying: a child may already exist. Keep that child's history and avoid automatic
+resends. After a reload, a focused branch with no reliable setup history keeps
+automatic messages blocked until you send a direction in CCNG.
 **Branch chat**, beside the composer controls, takes a native snapshot of current
 stored history, including the ongoing exchange. Later parent messages are not
 part of the snapshot. The parent continues running. Codex can mark a copied
@@ -384,7 +402,8 @@ The preference uses existing private workspace persistence; branching transfers
 no native approval, pending callback or permission grant. Native acknowledgement
 and the latest reported mode remain distinct from the requested preference.
 
-The branch waits for your follow-up. Its first message becomes its goal.
+A topic branch keeps its selected title and focus. For ordinary **Branch chat**,
+the branch waits without a startup greeting and its first follow-up becomes its goal.
 Branches share the project's directory; they do not create Git branches or
 worktrees. Existing branches retain their original snapshots after an update.
 Claude branch-to-parent IDs are retained in the existing private workspace file,

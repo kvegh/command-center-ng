@@ -17,7 +17,7 @@ function visit(node) {
 }
 visit(ast);
 assert.equal(effects.length, 1, 'exercise the actual site refresh effect');
-const { makeEffect } = await compiled(`export function makeEffect({ authenticated, state, siteUpdate, VERSION, busy, dialog, taskAgent, taskQuestion, returnReviews, imageDrafts, messageQuestionInputs, document, composerInput, browserSave, window }) { return ${effects[0].getText(ast)}; }`);
+const { makeEffect } = await compiled(`export function makeEffect({ authenticated, state, siteUpdate, VERSION, busy, dialog, branchTopic, taskAgent, taskQuestion, returnReviews, imageDrafts, messageQuestionInputs, document, composerInput, browserSave, window }) { return ${effects[0].getText(ast)}; }`);
 const browserSource = await readFile(new URL('../src/browser-workspace.ts', import.meta.url), 'utf8');
 const { saveBrowserWorkspace, loadBrowserWorkspace } = await compiled(browserSource);
 function fixture() {
@@ -28,7 +28,7 @@ function fixture() {
   const fields = [composer], nativeForms = [];
   const env = {
     authenticated: true, state: null, siteUpdate: { current: { instanceId: '', pending: false, reloading: false } }, VERSION: '1.28.0',
-    busy: '', dialog: false, taskAgent: null, taskQuestion: null, returnReviews: [], imageDrafts: {}, messageQuestionInputs: {},
+    busy: '', dialog: false, branchTopic: null, taskAgent: null, taskQuestion: null, returnReviews: [], imageDrafts: {}, messageQuestionInputs: {},
     document: { querySelectorAll: () => fields, querySelector: selector => { assert.equal(selector, '.native-request form, .native-request[aria-busy="true"]'); return nativeForms[0] || null; } }, composerInput: { current: composer },
     browserSave: { current: () => { saves++; return saveBrowserWorkspace(workspace, storage) === null; } },
     window: { location: { reload: () => { assert.equal(loadBrowserWorkspace(storage).state.drafts.worker, workspace.drafts.worker); reloads++; } } },
@@ -69,7 +69,7 @@ test('pending refresh waits for in-memory attachments, answer drafts, open forms
   for (const [key, blocked, clear] of [
     ['imageDrafts', { otherChat: [{ id: 'image' }] }, {}],
     ['messageQuestionInputs', { question: { draft: 'Unsent answer', delivery: null } }, {}],
-    ['busy', 'sending', ''], ['dialog', true, false], ['taskAgent', { id: 'worker' }, null],
+    ['busy', 'sending', ''], ['dialog', true, false], ['branchTopic', { sourceId: 'worker', lastTurnId: 'reply' }, null], ['taskAgent', { id: 'worker' }, null],
     ['taskQuestion', { taskId: 'task' }, null], ['returnReviews', ['worker'], []],
   ]) {
     const f = fixture(); f.render(); f.env[key] = blocked; f.render('replacement');
@@ -78,6 +78,15 @@ test('pending refresh waits for in-memory attachments, answer drafts, open forms
   }
   const f = fixture(); f.render(); f.fields.push({ value: 'Unsent form value' }); f.render('replacement');
   assert.equal(f.counts().reloads, 0); f.fields.pop(); f.render('replacement'); assert.equal(f.counts().reloads, 1);
+});
+
+test('a topic popup with no name selected still delays refresh until cancelled', () => {
+  const f = fixture(); f.render();
+  f.env.branchTopic = { sourceId: 'worker', lastTurnId: 'completed-reply', topics: ['Login', 'Layout'] };
+  f.render('replacement');
+  assert.deepEqual(f.counts(), { saves: 0, reloads: 0 }, 'empty topic input must not let a backend update remove the selection dialog');
+  f.env.branchTopic = null; f.render('replacement');
+  assert.deepEqual(f.counts(), { saves: 1, reloads: 1 });
 });
 
 test('failed browser persistence retains the page and a later successful save permits refresh', () => {
