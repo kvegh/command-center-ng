@@ -20,7 +20,9 @@ the play provides what that installer cannot do without a terminal.
    saved Codex login if none exists, starts the Codex daemon, initializes the
    workspace tracker, runs `install.sh` when the checkout changed and writes
    `etc/config.conf`.
-6. Installs `/etc/systemd/system/command-center-ng.service`, starts it and waits
+6. Installs `/etc/systemd/system/command-center-ng.service` (launcher run
+   through `/bin/sh`, because SELinux denies systemd executing files in the
+   home directory), starts it and waits
    until `/healthz` reports the checked-out version.
 7. Warns, without failing, when Codex is not signed in or the public origin does
    not answer 401 with a Basic challenge.

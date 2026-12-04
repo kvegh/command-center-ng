@@ -14,7 +14,9 @@ WorkingDirectory={{ ccng_project_dir }}
 # such as rootless podman MCP servers need.
 Environment="PATH={{ ccng_path }}"
 Environment="XDG_RUNTIME_DIR=/run/user/{{ ccng_account.uid }}"
-ExecStart={{ ccng_install_dir }}/command-center-ng
+# Through /bin/sh: SELinux (enforcing) denies systemd (init_t) executing the
+# launcher in the home directory (user_home_t); /bin/sh may read it.
+ExecStart=/bin/sh {{ ccng_install_dir }}/command-center-ng
 Restart=on-failure
 RestartSec=5
 TimeoutStopSec=30

@@ -1,5 +1,15 @@
 # Design decisions history
 
+## 2026-12-04 — Run the launcher through /bin/sh in the system unit
+
+First AIOps deploy on aap27-v34 (bead bead-wd-0gnz.45.17): the service
+failed with 203/EXEC, "Permission denied"; the AVC showed SELinux denying
+`init_t` execute on the launcher (`user_home_t`) in the account's home. The
+unit now runs `ExecStart=/bin/sh <install dir>/command-center-ng`. Agent
+choice (instead of relabelling the install directory with a file context).
+No version bump: the version is the app's package.json, which /healthz
+reports.
+
 ## 2026-11-19 — Discard Claude observations superseded by live work
 
 The refresh repair also needs to handle reads already pending when a managed
