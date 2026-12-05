@@ -69,7 +69,7 @@ test('Tasks allows vertical boundary scrolling through its nested regions while 
 test('mobile CSS and composer share the width/coarse-pointer query and responsive state', () => {
   assert.equal(compactQuery, '(max-width: 900px), (hover: none) and (pointer: coarse)');
   assert.equal(sheet.nodes.filter(node => node.type === 'atrule' && node.name === 'media' && node.params === compactQuery).length, 1);
-  for (const name of ['ResizableComposer', 'WorkerSettings', 'CoordinatorContext']) {
+  for (const name of ['ResizableComposer', 'ChatDraft', 'WorkerSettings', 'CoordinatorContext']) {
     const elements = findNodes(node => (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && node.tagName.getText(main) === name);
     assert.equal(elements.length, 1, `${name} has one responsive entry point`);
     const compact = elements[0].attributes.properties.find(attribute => ts.isJsxAttribute(attribute) && attribute.name.text === 'compact');
