@@ -3544,3 +3544,20 @@ side: command-center-ng-secrets `2aabd55` (0.7.0) and `4214388`.
 - 17:10 — Order of work: the CCNG deployment rewrite is part of the AIOps
   rewrite, before the first AIOps deploy on v34 and its functional test (not
   recorded yet).
+
+## 2026-12-05 — Keep mobile Enter for newlines
+
+Recorded 2026-12-05 10:46 CET. The user reported accidental message submission from the
+mobile keyboard and explicitly rejected Enter-to-send. Mobile layouts now leave
+Enter to the textarea for a newline and use the existing Send button to submit.
+The existing responsive layout state also selects the matching keyboard hint and
+composer guidance. Desktop Enter-to-send, Shift+Enter, composition, drafts and
+native sending restrictions remain unchanged.
+
+The narrow correction reuses the existing React component and layout state; it
+adds no device detector, setting or gesture. The separate proposal to keep parts
+of the overview and composer visible is still awaiting gesture clarification and
+is not implemented by this change. Maintain this correction on both supported
+branches.
+
+Implementation: `5b9563ab9d0e6893e414eaf7a0a84d6a89620fbf`.
