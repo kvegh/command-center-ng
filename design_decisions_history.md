@@ -3431,3 +3431,20 @@ native greeting workflow and preserves native history. Source checks, deployed
 component checks and actual browser/provider acceptance remain separate.
 
 Implementation: `4396f24fe9dd00458c581ae622d66745956f235e` (1.48.0).
+
+## 2026-12-05 — Keep mobile Enter for newlines
+
+Recorded 2026-12-05 10:46 CET. The user reported accidental message submission from the
+mobile keyboard and explicitly rejected Enter-to-send. Mobile layouts now leave
+Enter to the textarea for a newline and use the existing Send button to submit.
+The existing responsive layout state also selects the matching keyboard hint and
+composer guidance. Desktop Enter-to-send, Shift+Enter, composition, drafts and
+native sending restrictions remain unchanged.
+
+The narrow correction reuses the existing React component and layout state; it
+adds no device detector, setting or gesture. The separate proposal to keep parts
+of the overview and composer visible is still awaiting gesture clarification and
+is not implemented by this change. Maintain this correction on both supported
+branches.
+
+Implementation: `0e0e4c7d005cbed0840d97454dfcca9491a108e3`.
