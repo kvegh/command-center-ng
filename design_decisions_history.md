@@ -3448,3 +3448,21 @@ is not implemented by this change. Maintain this correction on both supported
 branches.
 
 Implementation: `0e0e4c7d005cbed0840d97454dfcca9491a108e3`.
+
+## 2026-12-05 — Show effective requested Claude Auto configuration
+
+Recorded 2026-12-05 10:59 CET. A user reported that a handover chat appeared to lack
+its Auto default. Its native launch flags, saved preference and recent native
+input metadata already requested Auto. The confirmed defect was the configuration
+note: it read only the operator list and omitted saved per-chat intent.
+
+Derive that display from the same existing requested preference used at startup,
+with an explicit per-chat Manual choice overriding the operator list. Project the
+value in settings and workspace snapshots rather than keeping a stale record flag.
+Keep Claude’s reported current mode, acknowledgement and requested future mode
+separate. Do not force Auto, alter defaults, answer questions or enable Coordinator
+automatic approval to repair this display. This reuses existing state and controls
+without another store or permission policy. The alternative of adding every
+handover to the operator list would duplicate intent and was not needed.
+
+Implementation: `aa1b959c42da473fd0378821a217202fd8c99408`.
