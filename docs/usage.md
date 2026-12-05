@@ -959,7 +959,10 @@ Legacy chats without a saved preference keep their existing operator/default
 behavior. A later explicit per-chat Manual choice overrides an unchanged operator
 Auto selection; changing the operator selection deliberately supersedes the older
 preference for that affected chat. Configured intent, native acknowledgement and
-the latest reported mode remain distinct evidence.
+the latest reported mode remain distinct evidence. The Auto configuration note
+reflects the effective saved per-chat preference, including new chats and handover
+receivers, rather than only the operator’s session list. An explicit Manual
+preference suppresses that note even when the operator list includes the chat.
 
 Operators can enable Auto for exact sessions directly in the existing private
 `INSTALL_DIR/etc/config.conf`; no browser is required. Use a comma-separated list
@@ -1009,8 +1012,9 @@ unconfirmed changes are shown explicitly; **Refresh permissions** reads current
 settings without starting work or automatically retrying a setter.
 
 The controls are unavailable for externally owned sessions or after the managed
-SDK process ends. This is an in-session setting, not a persisted mode preference
-for future processes. Changing modes never answers, dismisses or replays an
+SDK process ends. Acknowledged Auto/Manual choices are also retained for the
+next managed process; restoration does not start one. Changing modes never
+answers, dismisses or replays an
 already pending permission request; use that request's existing native controls.
 Configuration and native acknowledgement alone do not establish a completed
 tool action or full browser Claude-chat acceptance.

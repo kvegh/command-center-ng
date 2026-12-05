@@ -120,7 +120,9 @@ questions and approvals remain visible. See [chat display and typing](docs/usage
 - Select native Claude Auto mode for exact sessions in private backend settings;
   reload those selections live without a browser or worker interruption.
   Optional per-chat Auto/Manual controls use the same native SDK operation.
-  New Claude chats retain Auto across managed resumes and application restarts;
+  The configuration note includes saved per-chat preferences, separately from
+  Claude’s reported current mode. New Claude chats retain Auto across managed
+  resumes and application restarts;
   acknowledged per-chat Manual choices are retained too, in private workspace metadata.
   In 1.45.0, Claude branches inherit the parent's explicitly requested Auto/Manual
   preference; without one, they use the new-chat Auto default.

@@ -124,6 +124,8 @@ test('saved Claude mode intent loads before observe-only restoration and applies
       assert.equal(runtime.runs.size, 0); assert.equal(runtime.requests.size, 0);
       assert.deepEqual(await f.store.load(), saved);
       const agent = workspace.agent(id);
+      assert.equal(runtime.permissionSettings(agent).configuredAuto, mode === 'auto');
+      assert.equal(workspace.snapshot().agents.find(agent => agent.id === id).autoReviewConfigured, mode === 'auto');
       await runtime.startRun(agent, '', () => true);
       assert.equal(queries[0].options.permissionMode, mode);
       assert.equal(queries[0].options.resume, id.slice(7));
@@ -153,6 +155,8 @@ test('a newly allocated Claude handover identity saves Auto before input and ret
     }), /query allocation failed/);
     assert.equal(queries, 1); assert.equal(runtime.runs.size, 0);
     assert.equal(workspace.agent(createdId), runtime.records.get(createdId));
+    assert.equal(runtime.permissionSettings(workspace.agent(createdId)).configuredAuto, true);
+    assert.equal(workspace.snapshot().agents.find(agent => agent.id === createdId).autoReviewConfigured, true);
     await persistence.flush();
     assert.deepEqual(await f.store.load(), { ...record([createdId]), claudePermissionModes: { [createdId]: 'auto' } });
   } finally { await persistence.close(); await runtime.shutdown(); await f.close(); }

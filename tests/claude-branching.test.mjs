@@ -114,7 +114,8 @@ test('the first explicit Claude branch follow-up resumes only the child with its
     assert.equal(query.params.options.sessionId, undefined, 'the branch is already a persisted native session');
     assert.equal(query.params.options.cwd, f.source.cwd);
     assert.equal(query.params.options.permissionMode, 'auto', 'the child retains Auto as its own requested preference');
-    assert.equal(child.autoReviewConfigured, false); assert.equal(f.source.autoReviewConfigured, true);
+    assert.equal(f.workspace.snapshot().agents.find(agent => agent.id === childId).autoReviewConfigured, true);
+    assert.equal(f.workspace.snapshot().agents.find(agent => agent.id === sourceId).autoReviewConfigured, true);
     assert.match(query.params.options.systemPrompt.append, new RegExp('ccng-session:' + childId));
     assert.ok(!query.params.options.systemPrompt.append.includes('ccng-session:' + sourceId));
     assert.deepEqual(f.renames, [{ id: child.nativeSessionId, title: 'Explore the alternate implementation.', options: { dir: child.cwd } }]);
@@ -144,7 +145,8 @@ test('both Claude branch forms retain explicit mode intent and otherwise default
       const childId = await f.workspace.fork(sourceId, cutoff), child = f.workspace.agent(childId);
       assert.equal(f.runtime.permissionPreferences.get(childId), scenario.expected);
       assert.deepEqual([...f.runtime.permissionPreferences].filter(([id]) => id !== childId), preferences);
-      assert.equal(child.autoReviewConfigured, false, 'the child is not added to the operator selection');
+      assert.equal(f.runtime.autoReviewSessions.has(childId), false, 'the child is not added to the operator selection');
+      assert.equal(f.workspace.snapshot().agents.find(agent => agent.id === childId).autoReviewConfigured, scenario.expected === 'auto');
       assert.equal(child.permissionMode, null, 'requested intent is not native acknowledgement');
       assert.equal(f.queries.length, 0); assert.deepEqual(f.controls, []);
       await f.workspace.send(childId, 'Continue only this branch.');

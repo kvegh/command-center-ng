@@ -169,6 +169,10 @@ export class ClaudeSessions extends EventEmitter {
   }
   ready() { if (!this.available || this.stopped) throw fail(this.error || 'Local Claude is unavailable or shutting down.', 503); }
   changed(agent) { this.emit('change', agent.id); }
+  // Startup intent survives native fallbacks; observed mode is separate evidence.
+  requestedPermissionMode(id) {
+    return this.permissionPreferences.get(id) ?? (this.autoReviewSessions.has(id) ? 'auto' : undefined);
+  }
   async active(force = false) {
     if (!force && this.activeCache && Date.now() - this.activeCache.at < 5000) return this.activeCache.job;
     const job = this.readActive(this.executable).then(ids => new Set(ids)); this.activeCache = { at: Date.now(), job };
@@ -176,7 +180,7 @@ export class ClaudeSessions extends EventEmitter {
   }
   make(info, goal) {
     const id = 'claude-' + info.sessionId;
-    return { id, nativeSessionId: info.sessionId, provider: 'claude', role: 'worker', name: info.customTitle || info.summary || goal || 'Claude agent', goal: goal || info.firstPrompt || info.summary || 'No goal recorded', cwd: info.cwd, model: null, reasoningEffort: null, modelSettingsAvailable: false, permissionSettingsAvailable: false, permissionMode: null, permissionChange: null, autoReviewConfigured: this.autoReviewSessions.has(id), thread: { id, cwd: info.cwd, status: { type: 'idle' } }, parentId: null, canSend: true, canBranch: typeof this.sdk?.forkSession === 'function', messages: [], tasks: [], workers: [], questions: [], turnId: null, lastCompletedTurnId: null, olderCursor: null, activity: null, summary: null, reportIntervalMinutes: 0, reportError: null, observingOnly: true };
+    return { id, nativeSessionId: info.sessionId, provider: 'claude', role: 'worker', name: info.customTitle || info.summary || goal || 'Claude agent', goal: goal || info.firstPrompt || info.summary || 'No goal recorded', cwd: info.cwd, model: null, reasoningEffort: null, modelSettingsAvailable: false, permissionSettingsAvailable: false, permissionMode: null, permissionChange: null, thread: { id, cwd: info.cwd, status: { type: 'idle' } }, parentId: null, canSend: true, canBranch: typeof this.sdk?.forkSession === 'function', messages: [], tasks: [], workers: [], questions: [], turnId: null, lastCompletedTurnId: null, olderCursor: null, activity: null, summary: null, reportIntervalMinutes: 0, reportError: null, observingOnly: true };
   }
   async list(cursor) {
     this.ready(); const offset = cursor ? Number(cursor) : 0;
@@ -272,7 +276,7 @@ export class ClaudeSessions extends EventEmitter {
       this.runs.set(agent.id, job); agent.externalSession = false; agent.canSend = true; agent.observingOnly = false; agent.managementNotice = null;
       agent.permissionMode = null; agent.permissionChange = null; agent.permissionSettingsAvailable = false;
       try {
-        const permissionMode = this.permissionPreferences.get(agent.id) ?? (this.autoReviewSessions.has(agent.id) ? 'auto' : undefined);
+        const permissionMode = this.requestedPermissionMode(agent.id);
         job.query = this.sdk.query({ prompt: inputs, options: {
           cwd: agent.cwd, pathToClaudeCodeExecutable: this.executable, settingSources: ['user', 'project', 'local'],
           // Native stdin user echoes require this documented CLI opt-in; SDK
@@ -553,7 +557,7 @@ export class ClaudeSessions extends EventEmitter {
   permissionSettings(agent) {
     const job = this.records.get(agent.id) === agent && this.runs.get(agent.id);
     const available = !!(this.available && !this.stopped && job?.query && typeof job.query.setPermissionMode === 'function');
-    return { available, mode: available ? agent.permissionMode : null, change: agent.permissionChange || null, configuredAuto: this.autoReviewSessions.has(agent.id) };
+    return { available, mode: available ? agent.permissionMode : null, change: agent.permissionChange || null, configuredAuto: this.requestedPermissionMode(agent.id) === 'auto' };
   }
   async configureAutoReviewSessions(ids) {
     if (!Array.isArray(ids) || ids.length > 16 || ids.some(id => !isClaudeId(id))) throw fail('Choose at most sixteen valid local Claude session IDs for Auto-review.', 400);
@@ -566,7 +570,7 @@ export class ClaudeSessions extends EventEmitter {
       // A changed operator selection is new intent for future starts even if its
       // live control fails. It must not be masked by an older per-chat choice.
       this.permissionPreferences.delete(id);
-      if (agent) { agent.autoReviewConfigured = selected.has(id); this.changed(agent); }
+      if (agent) this.changed(agent);
       // Only an existing owned process is updated. Unloaded sessions retain
       // this selection for their next explicit start without being resumed.
       if (!agent || !job || this.records.get(id) !== agent || this.runs.get(id) !== job) {

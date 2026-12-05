@@ -135,11 +135,13 @@ test('authenticated permission changes reach only the selected live Claude proce
   const pending = [...f.runtime.requests.values()], questions = f.agents.map(agent => [...agent.questions]);
   const turns = f.agents.map(agent => agent.turnId), messages = f.agents.map(agent => structuredClone(agent.messages));
   const read = await f.authenticated(f.route(selected.id));
-  assert.equal(read.statusCode, 200); assert.equal(read.json().available, true); assert.equal(read.json().mode, 'default');
+  assert.equal(read.statusCode, 200); assert.equal(read.json().available, true); assert.equal(read.json().mode, 'default'); assert.equal(read.json().configuredAuto, false);
   assert.deepEqual(f.controls, [], 'GET must not change native permissions');
   const changed = await f.authenticated(f.route(selected.id), { mode: 'auto' });
   assert.equal(changed.statusCode, 200);
-  assert.deepEqual(changed.json(), { available: true, configuredAuto: false, mode: 'default', change: { mode: 'auto', status: 'acknowledged' } });
+  assert.deepEqual(changed.json(), { available: true, configuredAuto: true, mode: 'default', change: { mode: 'auto', status: 'acknowledged' } });
+  assert.equal(f.workspace.snapshot().agents.find(agent => agent.id === selected.id).autoReviewConfigured, true);
+  assert.equal(f.workspace.snapshot().agents.find(agent => agent.id === other.id).autoReviewConfigured, false);
   assert.deepEqual(f.controls, [{ id: selected.nativeSessionId, mode: 'auto' }]);
   assert.equal(other.permissionMode, 'default'); assert.equal(other.permissionChange, null);
   assert.deepEqual([...f.runtime.requests.values()], pending);

@@ -714,11 +714,11 @@ test('Claude permission changes are per-chat and preserve pending callbacks, mod
     const question = agent.questions[0], turn = agent.turnId;
     const result = await f.runtime.updatePermissionMode(agent, { mode: 'auto' });
     assert.equal(f.runtime.permissionPreferences.get(agent.id), 'auto');
-    assert.deepEqual(result, { available: true, mode: 'default', change: { mode: 'auto', status: 'acknowledged' }, configuredAuto: false }, 'native acknowledgement must not invent observed mode');
+    assert.deepEqual(result, { available: true, mode: 'default', change: { mode: 'auto', status: 'acknowledged' }, configuredAuto: true }, 'native acknowledgement must not invent observed mode');
     assert.deepEqual(f.controls, [['permissionMode', 'auto']]);
     assert.equal(agent.questions[0], question); assert.equal(!!question.responding, false);
     assert.equal(agent.turnId, turn); assert.equal(agent.model, 'native-model');
-    assert.deepEqual(f.runtime.permissionSettings(other), { available: true, mode: 'default', change: null, configuredAuto: false });
+    assert.deepEqual(f.runtime.permissionSettings(other), { available: true, mode: 'default', change: null, configuredAuto: true });
     assert.equal(f.queries.length, 2, 'no additional query is started');
     query.push({ type: 'system', subtype: 'status', session_id: nativeId, permissionMode: 'auto' });
     await until(() => f.runtime.permissionSettings(agent).mode === 'auto');
@@ -796,12 +796,36 @@ test('Claude Auto-review selection validates before mutation and configures unlo
     assert.deepEqual(await f.runtime.configureAutoReviewSessions([workerId, workerId]), [{ id: workerId, status: 'configured', mode: 'auto', observedMode: null }]);
     assert.equal(f.queries.length, 0);
     const agent = await f.runtime.open(workerId);
-    assert.equal(agent.autoReviewConfigured, true);
+    assert.equal(f.runtime.permissionSettings(agent).configuredAuto, true);
     assert.deepEqual(f.runtime.permissionSettings(agent), { available: false, mode: null, change: null, configuredAuto: true });
     assert.deepEqual(await f.runtime.configureAutoReviewSessions([workerId]), []);
     assert.equal(f.queries.length, 0); assert.deepEqual(f.controls, []);
     await f.runtime.configureAutoReviewSessions([]);
-    assert.equal(agent.autoReviewConfigured, false); assert.equal(f.runtime.permissionSettings(agent).configuredAuto, false);
+    assert.equal(f.runtime.permissionSettings(agent).configuredAuto, false);
+  } finally { await f.close(); }
+});
+
+test('workspace Auto configuration follows requested startup intent without changing native state', async () => {
+  const f = await fixture(), rpc = new EventEmitter(); rpc.ready = false;
+  rpc.call = async () => assert.fail('Reading Auto intent must not call Codex.');
+  const workspace = new Workspace(rpc, { beads: null, claude: f.runtime });
+  try {
+    const legacy = await f.runtime.open(workerId), fresh = f.runtime.create('/example/project', 'New handover chat');
+    workspace.agents.set(legacy.id, legacy); workspace.agents.set(fresh.id, fresh);
+    const configured = id => workspace.snapshot().agents.find(agent => agent.id === id).autoReviewConfigured;
+    assert.equal(configured(legacy.id), false, 'a legacy chat without intent stays unconfigured');
+    assert.equal(configured(fresh.id), true, 'new-chat Auto is visible before a native query starts');
+    assert.equal(f.runtime.permissionSettings(fresh).mode, null, 'intent does not invent an observed mode');
+    await f.runtime.configureAutoReviewSessions([legacy.id]);
+    assert.equal(configured(legacy.id), true);
+    f.runtime.permissionPreferences.set(legacy.id, 'default');
+    assert.equal(configured(legacy.id), false, 'explicit Manual overrides the operator Auto selection');
+    assert.equal(f.runtime.permissionSettings(legacy).configuredAuto, false);
+    f.runtime.permissionPreferences.set(legacy.id, 'auto');
+    legacy.permissionMode = 'default';
+    assert.equal(configured(legacy.id), true, 'a native Manual fallback does not change requested Auto');
+    assert.equal(legacy.permissionMode, 'default');
+    assert.equal(f.queries.length, 0); assert.deepEqual(f.controls, []);
   } finally { await f.close(); }
 });
 
@@ -897,7 +921,7 @@ test('Claude selection deltas update only affected managed queries and preserve 
     const query = f.queries[0], pending = query.params.options.canUseTool('Bash', { command: 'read-project-metadata' }, { requestId: 'configured-request', toolUseID: 'configured-tool', signal: new AbortController().signal });
     const question = agent.questions[0];
     assert.deepEqual(await f.runtime.configureAutoReviewSessions([workerId]), [{ id: workerId, status: 'acknowledged', mode: 'auto', observedMode: null }]);
-    assert.equal(agent.autoReviewConfigured, true); assert.equal(other.autoReviewConfigured, false);
+    assert.equal(f.runtime.permissionSettings(agent).configuredAuto, true); assert.equal(f.runtime.permissionSettings(other).configuredAuto, true, 'the other new chat keeps its own Auto intent');
     assert.equal(agent.questions[0], question); assert.equal(!!question.responding, false);
     assert.deepEqual(await f.runtime.configureAutoReviewSessions([workerId]), []);
     assert.deepEqual(await f.runtime.configureAutoReviewSessions([]), [{ id: workerId, status: 'acknowledged', mode: 'default', observedMode: null }]);
@@ -916,7 +940,7 @@ test('failed live Auto-review selection stays configured for future starts witho
     let calls = 0; f.queries[0].setPermissionMode = async () => { calls++; throw new Error('Native mode unavailable.'); };
     const [result] = await f.runtime.configureAutoReviewSessions([workerId]);
     assert.equal(result.status, 'unconfirmed'); assert.match(result.error, /Native mode unavailable/);
-    assert.equal(f.runtime.permissionSettings(agent).configuredAuto, true); assert.equal(agent.autoReviewConfigured, true);
+    assert.equal(f.runtime.permissionSettings(agent).configuredAuto, true);
     assert.equal(f.runtime.permissionSettings(agent).mode, null);
     assert.equal(f.runtime.permissionPreferences.has(agent.id), false, 'new operator intent invalidates the older per-chat choice without pretending native acknowledgement');
     assert.deepEqual(await f.runtime.configureAutoReviewSessions([workerId]), []); assert.equal(calls, 1);
