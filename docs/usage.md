@@ -142,7 +142,8 @@ configuration; the example above is generic.
 
 ## Chat, activity and interruption
 
-**Enter** sends when sending is available; **Shift+Enter** inserts a newline.
+On mobile layouts, **Enter** inserts a newline; tap **Send** to send.
+On desktop, **Enter** sends when sending is available; **Shift+Enter** inserts a newline.
 You can keep editing a draft while a question or approval is pending. A parent's
 own blocking request holds sending; a child-only wait does not. Enter inserts a
 newline while sending is unavailable.

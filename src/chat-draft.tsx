@@ -11,15 +11,16 @@ type Props = {
   placeholder: string;
   disabled: boolean;
   canSubmit: boolean;
+  compact?: boolean;
   inputRef?: React.Ref<HTMLTextAreaElement>;
   onChange: (text: string) => void;
   onSubmit: () => void;
   onPasteImages?: (files: File[], agentId: string) => void;
 };
 
-export function ChatDraft({ agentId, name, text, placeholder, disabled, canSubmit, inputRef, onChange, onSubmit, onPasteImages }: Props) {
+export function ChatDraft({ agentId, name, text, placeholder, disabled, canSubmit, compact = false, inputRef, onChange, onSubmit, onPasteImages }: Props) {
   return <textarea ref={inputRef} data-agent-id={agentId} aria-label={`Message ${name}`}
-    placeholder={placeholder} value={text} onChange={event => onChange(event.target.value)}
+    enterKeyHint={compact ? 'enter' : 'send'} placeholder={placeholder} value={text} onChange={event => onChange(event.target.value)}
     onPaste={event => {
       if (disabled || !onPasteImages) return;
       const images = Array.from(event.clipboardData.items).filter(item => item.kind === 'file' && item.type.startsWith('image/'))
@@ -27,7 +28,8 @@ export function ChatDraft({ agentId, name, text, placeholder, disabled, canSubmi
       if (images.length) onPasteImages(images, agentId);
     }}
     onKeyDown={event => {
-      if (canSubmit && event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+      // Mobile Enter stays a newline; sending remains an explicit button action.
+      if (!compact && canSubmit && event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
         event.preventDefault(); onSubmit();
       }
     }} rows={2} maxLength={32000} disabled={disabled} />;

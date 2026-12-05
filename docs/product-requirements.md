@@ -82,7 +82,9 @@ Place the overview above the chat history in the ordinary page flow, then a
 composer textarea with six visible lines. This supersedes the earlier approximately
 30-line inner history viewport: scrolling the phone page moves through the chat.
 Longer input and pasted text
-scroll within the textarea. Hide worker Coordinator recaps on mobile; retain
+scroll within the textarea. Mobile Enter always inserts a newline; use the Send
+button to submit. Preserve desktop Enter-to-send and Shift+Enter newline behavior,
+including when switching between mobile and desktop layouts. Hide worker Coordinator recaps on mobile; retain
 the actual coordinator dashboard.
 
 Disable mobile resizing and ignore saved desktop sidebar widths, section heights

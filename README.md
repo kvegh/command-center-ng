@@ -97,6 +97,8 @@ questions and approvals remain visible. See [chat display and typing](docs/usage
   Reconcile an interrupted Coordinator with current native history so a stale
   active-turn indicator cannot indefinitely block reviews. Pending questions,
   actual active turns and pause controls remain authoritative.
+- Write multiline messages on mobile with Enter for newlines and the Send button
+  for sending; desktop keeps Enter to send and Shift+Enter for newlines.
 - Branch a Codex or Claude conversation, then hand tasks and a summary back to its parent.
   **Branch here** first lets you choose a short topic, names the child `Branch <topic>`,
   and requests only a greeting before it waits for your direction.

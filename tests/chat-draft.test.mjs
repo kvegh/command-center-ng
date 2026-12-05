@@ -43,6 +43,37 @@ test('ready drafts submit on Enter while Shift+Enter and composition remain ordi
   assert.equal(prevented, 1);
 });
 
+
+test('mobile Enter remains native newline input even when the draft is ready to send', () => {
+  for (const canSubmit of [true, false]) {
+    let submitted = 0; let prevented = 0; let changed;
+    const element = ChatDraft({ ...props, compact: true, canSubmit,
+      onSubmit: () => { submitted++; }, onChange: value => { changed = value; } });
+    for (const [shiftKey, isComposing] of [[false, false], [true, false], [false, true]]) {
+      element.props.onKeyDown({ key: 'Enter', shiftKey, nativeEvent: { isComposing }, preventDefault: () => { prevented++; } });
+    }
+    assert.equal(submitted, 0, 'mobile Enter never calls the send callback');
+    assert.equal(prevented, 0, 'the browser can insert its normal newline');
+    element.props.onChange({ target: { value: 'First line\nSecond line' } });
+    assert.equal(changed, 'First line\nSecond line');
+    assert.equal(element.props.enterKeyHint, 'enter');
+  }
+});
+
+test('switching between mobile and desktop updates Enter behavior without changing the draft', () => {
+  let submitted = 0; let prevented = 0;
+  for (const compact of [false, true, false]) {
+    const before = submitted;
+    const element = ChatDraft({ ...props, compact, canSubmit: true, onSubmit: () => { submitted++; } });
+    element.props.onKeyDown({ key: 'Enter', shiftKey: false, nativeEvent: { isComposing: false }, preventDefault: () => { prevented++; } });
+    assert.equal(submitted - before, compact ? 0 : 1);
+    assert.equal(element.props.value, props.text);
+    assert.equal(element.props.enterKeyHint, compact ? 'enter' : 'send');
+  }
+  assert.equal(submitted, 2);
+  assert.equal(prevented, 2);
+});
+
 test('a delayed send acknowledgement preserves newer typing and another conversation draft', () => {
   const drafts = { worker: 'Already sent', other: 'Unrelated draft' };
   assert.deepEqual(clearSubmittedDraft(drafts, 'worker', 'Already sent'), { worker: '', other: 'Unrelated draft' });
