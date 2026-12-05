@@ -10,7 +10,7 @@ import ts from 'typescript';
 const require = createRequire(import.meta.url);
 const source = await readFile(new URL('../src/resizable-composer.tsx', import.meta.url), 'utf8');
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React } }).outputText.replace(/from ['"]react['"]/, `from '${pathToFileURL(require.resolve('react')).href}'`);
-const { ResizableComposer, composerLimits, composerSize } = await import('data:text/javascript;base64,' + Buffer.from(compiled).toString('base64'));
+const { ResizableComposer, composerLimits, composerSize, keepMobileComposerActionsVisible } = await import('data:text/javascript;base64,' + Buffer.from(compiled).toString('base64'));
 
 test('composer bounds preserve history, adapt to short windows and cap saved heights', () => {
   assert.deepEqual(composerLimits(800), { min: 180, max: 680 });
@@ -121,4 +121,88 @@ test('compact mode ignores desktop height without changing the saved preference 
     assert.doesNotMatch(html, /role="separator"|class="composer sized"|style=/);
     assert.match(html, /<textarea>Unsent draft<\/textarea>/);
   }
+});
+
+// Exercise actual focus/viewport event wiring with bounded DOM stand-ins. These
+// establish our behavior and cleanup, not real browser keyboard geometry.
+function mobileViewportFixture({ visual = true } = {}) {
+  const saved = new Map(['window', 'requestAnimationFrame', 'cancelAnimationFrame'].map(key => [key, globalThis[key]]));
+  const viewport = Object.assign(new EventTarget(), { height: 700, scale: 1 });
+  const browser = Object.assign(new EventTarget(), { innerHeight: 700, visualViewport: visual ? viewport : null });
+  const input = { value: 'Unsent draft', selectionStart: 4, selectionEnd: 4 };
+  const ownerDocument = { activeElement: input };
+  const reveals = [];
+  const actions = { scrollIntoView: options => reveals.push(options) };
+  const form = Object.assign(new EventTarget(), { ownerDocument, querySelector: selector => selector === 'textarea[data-agent-id]' ? input : actions });
+  const frames = new Map(); let nextFrame = 0;
+  globalThis.window = browser;
+  globalThis.requestAnimationFrame = callback => { frames.set(++nextFrame, callback); return nextFrame; };
+  globalThis.cancelAnimationFrame = id => frames.delete(id);
+  const cleanup = keepMobileComposerActionsVisible(form);
+  return { input, ownerDocument, viewport, browser, form, reveals, frames,
+    flush() { const pending = [...frames.values()]; frames.clear(); pending.forEach(callback => callback()); },
+    resize(height) { if (visual) viewport.height = height; else browser.innerHeight = height; (visual ? viewport : browser).dispatchEvent(new Event('resize')); },
+    cleanup,
+    restore() { cleanup(); for (const [key, value] of saved) { if (value === undefined) delete globalThis[key]; else globalThis[key] = value; } },
+  };
+}
+
+test('mobile focus and visual viewport shrink reveal actions without changing focus, draft or selection', () => {
+  const f = mobileViewportFixture();
+  try {
+    f.flush();
+    assert.deepEqual(f.reveals, [{ block: 'nearest', inline: 'nearest', behavior: 'instant' }]);
+    f.resize(420); f.resize(350);
+    assert.equal(f.frames.size, 1, 'keyboard animation coalesces into one pending frame');
+    f.flush();
+    assert.equal(f.reveals.length, 2);
+    assert.equal(f.ownerDocument.activeElement, f.input);
+    assert.deepEqual(f.input, { value: 'Unsent draft', selectionStart: 4, selectionEnd: 4 });
+    f.form.dispatchEvent(new Event('focusin')); f.flush();
+    assert.equal(f.reveals.length, 3, 'refocusing works even without a new viewport resize');
+  } finally { f.restore(); }
+});
+
+test('keyboard closing, ordinary scrolling, other focused controls and pinch zoom do not pull back to actions', () => {
+  const f = mobileViewportFixture();
+  try {
+    f.flush(); f.reveals.length = 0;
+    f.resize(400); f.resize(720); f.flush();
+    assert.equal(f.reveals.length, 0, 'closing the keyboard cancels a queued reveal before the next frame');
+    f.browser.dispatchEvent(new Event('scroll')); f.viewport.dispatchEvent(new Event('scroll')); f.flush();
+    assert.equal(f.reveals.length, 0);
+    f.ownerDocument.activeElement = {};
+    f.resize(400); f.form.dispatchEvent(new Event('focusin')); f.flush();
+    assert.equal(f.reveals.length, 0, 'draft must still own focus when the scheduled frame runs');
+    f.ownerDocument.activeElement = f.input; f.viewport.scale = 2;
+    f.resize(300); f.flush();
+    assert.equal(f.reveals.length, 0, 'pinch zoom stays under native browser control');
+  } finally { f.restore(); }
+});
+
+test('mobile fallback observes window resize and cleanup cancels pending work on tab or layout change', () => {
+  for (const visual of [true, false]) {
+    const f = mobileViewportFixture({ visual });
+    try {
+      f.flush(); f.reveals.length = 0;
+      f.resize(390); f.flush();
+      assert.equal(f.reveals.length, 1);
+      f.form.dispatchEvent(new Event('focusin'));
+      f.cleanup(); f.flush();
+      assert.equal(f.reveals.length, 1, 'unmount cancels queued movement');
+      f.resize(300); f.form.dispatchEvent(new Event('focusin')); f.flush();
+      assert.equal(f.reveals.length, 1, 'no listeners survive cleanup');
+    } finally { f.restore(); }
+  }
+});
+
+test('mobile action visibility listeners are installed only by the compact composer effect', () => {
+  const ast = ts.createSourceFile('resizable-composer.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const effects = [];
+  const visit = node => { if (ts.isCallExpression(node) && node.expression.getText(ast) === 'useLayoutEffect') effects.push(node); ts.forEachChild(node, visit); };
+  visit(ast);
+  const effect = effects.find(node => node.arguments[0].getText(ast).includes('keepMobileComposerActionsVisible'));
+  assert.ok(effect);
+  assert.match(effect.arguments[0].getText(ast), /if \(compact && form.current\) return keepMobileComposerActionsVisible\(form.current\)/);
+  assert.equal(effect.arguments[1].getText(ast), '[workerId, compact]', 'worker/layout changes remove the old listeners');
 });

@@ -49,6 +49,10 @@ states are historical. EXIF metadata was removed without changing image pixels.
 
 ## What you can do
 
+On phones, the chat input keeps Enter for newlines and reveals its Send row when
+the keyboard reduces the visible page. Desktop shortcuts remain available.
+See [mobile layout and controls](docs/usage.md#layout-and-lifecycle).
+
 Agents discuss and clarify proposals in chat before requesting approval through
 a card. Actual unanswered chat questions remain visible through Beads Tasks.
 
