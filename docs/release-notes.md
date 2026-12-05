@@ -7,6 +7,13 @@ For design rationale, alternatives and implementation references, see the
 [decision history](../design_decisions_history.md). Earlier detailed release
 text remains available in the [archived README](https://github.com/kvegh/command-center-ng/blob/12ce91bd35a2a4f0b7446af63d1977605c5a1c21/README.md).
 
+## 1.48.2 — Show retained Claude Auto configuration
+
+Claude settings now show a saved per-chat Auto preference for new, handover and
+restored chats, as well as operator-selected sessions. An explicit Manual choice
+takes precedence. Requested startup configuration remains separate from Claude’s
+reported current mode; this display correction does not change native permissions.
+
 ## 1.48.1 — Keep mobile Enter for newlines
 
 Pressing Enter in the mobile chat input inserts a newline instead of sending.
