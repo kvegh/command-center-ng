@@ -3466,3 +3466,26 @@ without another store or permission policy. The alternative of adding every
 handover to the operator list would duplicate intent and was not needed.
 
 Implementation: `aa1b959c42da473fd0378821a217202fd8c99408`.
+
+## 2026-12-05 — Reveal mobile composer actions on focus and viewport shrink
+
+Recorded 2026-12-05 11:36 CET. A fresh user screenshot showed the whole action row
+clipped with the phone keyboard open. The earlier reserved Send grid cell
+addressed horizontal wrapping, so it did not cover this vertical visibility case.
+The user requested correction; this does not select the separately proposed
+pullable-panel layout.
+
+Reuse native scrolling to reveal the action row when the compact draft gains
+focus or the visible viewport shrinks while that draft owns focus. Keep one
+pending animation frame, cancel it when the viewport expands, and remove listeners
+on worker/layout changes. Preserve draft, cursor, native focus, pinch zoom and
+the normal document scroller. No continuous scroll listener or fixed composer
+panel is introduced. Browser chrome resizing can also trigger a one-off reveal.
+
+This uses the existing form and standard browser viewport/scroll interfaces;
+adding a keyboard detector, global viewport policy change or panel redesign was
+not needed for this focused correction. See the [CSSOM View viewport-scrolling
+model](https://drafts.csswg.org/cssom-view/#scrolling). Physical keyboard rendering
+remains a separate acceptance check; event fixtures do not establish it.
+
+Implementation: `126fb45718bda72fada51bd0236d5d806beb595c`.
