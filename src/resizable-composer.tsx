@@ -11,6 +11,43 @@ export function composerSize(value: number, available: number) {
   return Math.round(Math.max(min, Math.min(max, value)));
 }
 
+// Browser focus reveals the caret, but can leave the following action row under
+// the keyboard. Reveal on focus/viewport shrink, without a scroll-event loop.
+export function keepMobileComposerActionsVisible(node: HTMLFormElement) {
+  const viewport = window.visualViewport;
+  const resizeTarget = viewport ?? window;
+  const visibleHeight = () => viewport?.height ?? window.innerHeight;
+  let previousHeight = visibleHeight();
+  let frame: number | undefined;
+  const reveal = () => {
+    if (frame !== undefined) cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      frame = undefined;
+      const input = node.querySelector('textarea[data-agent-id]');
+      if (!input || node.ownerDocument.activeElement !== input || (viewport && viewport.scale !== 1)) return;
+      // Native scrolling accounts for both layout and visual viewports without
+      // moving focus, changing the draft or introducing a nested mobile scroller.
+      node.querySelector('.composer-controls > div')?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+    });
+  };
+  const resize = () => {
+    const nextHeight = visibleHeight();
+    if (nextHeight < previousHeight) reveal();
+    else if (nextHeight > previousHeight && frame !== undefined) {
+      cancelAnimationFrame(frame); frame = undefined;
+    }
+    previousHeight = nextHeight;
+  };
+  node.addEventListener('focusin', reveal);
+  resizeTarget.addEventListener('resize', resize);
+  reveal();
+  return () => {
+    node.removeEventListener('focusin', reveal);
+    resizeTarget.removeEventListener('resize', resize);
+    if (frame !== undefined) cancelAnimationFrame(frame);
+  };
+}
+
 export function ResizableComposer({ workerId, height, compact = false, change, onSubmit, children }: {
   workerId: string;
   height?: number;
@@ -51,6 +88,9 @@ export function ResizableComposer({ workerId, height, compact = false, change, o
     if (overview) observer.observe(overview);
     window.addEventListener('resize', measure);
     return () => { observer.disconnect(); window.removeEventListener('resize', measure); };
+  }, [workerId, compact]);
+  useLayoutEffect(() => {
+    if (compact && form.current) return keepMobileComposerActionsVisible(form.current);
   }, [workerId, compact]);
   const limits = composerLimits(available);
   const measuredHeight = () => form.current?.getBoundingClientRect().height || height || limits.min;
