@@ -7,6 +7,18 @@ For design rationale, alternatives and implementation references, see the
 [decision history](../design_decisions_history.md). Earlier detailed release
 text remains available in the [archived README](https://github.com/kvegh/command-center-ng/blob/12ce91bd35a2a4f0b7446af63d1977605c5a1c21/README.md).
 
+## 1.49.0 — Keep mobile context and input beside the history
+
+Small overview and input sections remain above and below the chat. Swipe inside
+each section to reveal more; the history scrolls independently between them.
+The input gains room while typing and adapts up to six lines. Earlier-history
+loading remains at the start of chat. The old floating document Jump buttons
+are replaced by these persistent sections.
+
+Mobile reading positions are kept separately from desktop preferences, and
+background updates preserve older reading positions. Enter still inserts a
+newline on mobile; Send submits.
+
 ## 1.48.5 — Keep earlier-history loading visible
 
 **Load earlier messages** now appears above the floating activity strip, so its

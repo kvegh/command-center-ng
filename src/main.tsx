@@ -14,7 +14,6 @@ import { ChatDraft, clearSubmittedDraft } from './chat-draft';
 import { ImageAttachmentPicker, ImageDraftPreviews, MessageImages, prepareImageDrafts, readImageFile, finishImageDraft, removeImageDrafts, hasReadyDraft, type ImageDrafts, type MessageImage } from './image-drafts';
 import { WorkerSettings } from './worker-settings';
 import { ChatHeader } from './chat-header';
-import { MobileChatJump } from './mobile-chat-jump';
 import { ProgressRecap } from './progress-recap';
 import { ResizableComposer } from './resizable-composer';
 import { WorkerStatus, sendWithReceipt, observeWorkspaceStream, type InputReceipt, type StreamHealth, type NativeToolActivity } from './worker-status';
@@ -285,7 +284,7 @@ function App() {
   useLayoutEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
   const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth);
   const [compactLayout, setCompactLayout] = useState(() => window.matchMedia(compactLayoutQuery).matches);
-  const desktopScrollNeedsRestore = useRef(compactLayout);
+  const previousCompactLayout = useRef(compactLayout);
   useEffect(() => {
     const query = window.matchMedia(compactLayoutQuery);
     const update = () => setCompactLayout(query.matches);
@@ -342,7 +341,14 @@ function App() {
       }); });
     } catch (error) { setImageErrors(previous => ({ ...previous, [agentId]: (error as Error).message })); }
   };
-  const scroll = useRef<HTMLDivElement>(null); const positions = useRef<Record<string, number>>(savedBrowser.state.positions); const bottom = useRef<Record<string, boolean>>(savedBrowser.state.bottom); const previous = useRef(''); const nearBottom = useRef(true);
+  const scroll = useRef<HTMLDivElement>(null);
+  const positions = useRef<Record<string, number>>(savedBrowser.state.positions);
+  const bottom = useRef<Record<string, boolean>>(savedBrowser.state.bottom);
+  // Compact panes keep their own reading positions without overwriting the
+  // persisted desktop layout when rotating a phone or resizing a PC window.
+  const mobilePositions = useRef<Record<string, number>>({});
+  const mobileBottom = useRef<Record<string, boolean>>({});
+  const previous = useRef(''); const nearBottom = useRef(true);
   const composerInput = useRef<HTMLTextAreaElement>(null); const focusTarget = useRef<string | null>(null);
   const [handoffStarting, setHandoffStarting] = useState<string[]>([]);
   const [handoffErrors, setHandoffErrors] = useState<Record<string, string>>({});
@@ -409,10 +415,10 @@ function App() {
   useLayoutEffect(() => {
     const parentId = handoffDestination(selected, state.agents, state.handoffCompletions);
     if (!parentId) return;
-    nearBottom.current = bottom.current[parentId] !== false;
+    nearBottom.current = (compactLayout ? mobileBottom.current : bottom.current)[parentId] !== false;
     focusTarget.current = parentId;
     setSelected(parentId);
-  }, [selected, state.agents, state.handoffCompletions]);
+  }, [selected, state.agents, state.handoffCompletions, compactLayout]);
   useLayoutEffect(() => {
     approvalFocusContext.current = {
       agentId: active?.id || null,
@@ -515,11 +521,26 @@ function App() {
   }, [authenticated]);
   useLayoutEffect(() => {
     const node = scroll.current; if (!node || !active) return;
-    if (compactLayout) { desktopScrollNeedsRestore.current = true; previous.current = active.id; return; }
-    if (desktopScrollNeedsRestore.current || previous.current !== active.id) { nearBottom.current = bottom.current[active.id] !== false; node.scrollTop = nearBottom.current ? node.scrollHeight : (positions.current[active.id] ?? 0); previous.current = active.id; }
-    else if (nearBottom.current) node.scrollTop = node.scrollHeight;
-    desktopScrollNeedsRestore.current = false;
+    const savedPositions = compactLayout ? mobilePositions.current : positions.current;
+    const savedBottom = compactLayout ? mobileBottom.current : bottom.current;
+    if (previousCompactLayout.current !== compactLayout || previous.current !== active.id) {
+      nearBottom.current = savedBottom[active.id] !== false;
+      node.scrollTop = nearBottom.current ? node.scrollHeight : (savedPositions[active.id] ?? 0);
+      previous.current = active.id;
+    } else if (nearBottom.current) node.scrollTop = node.scrollHeight;
+    previousCompactLayout.current = compactLayout;
   }, [active?.id, active?.messages, active?.questions, compactLayout]);
+  useLayoutEffect(() => {
+    if (!compactLayout) return;
+    const node = scroll.current; if (!node) return;
+    // Keyboard or composer focus can resize the bounded history without a
+    // message update. Keep following only if the reader was already at its end.
+    const observer = new ResizeObserver(() => {
+      if (nearBottom.current) node.scrollTop = node.scrollHeight;
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [active?.id, compactLayout]);
   const focusComposer = useCallback((id: string) => {
     const node = composerInput.current;
     if (focusTarget.current !== id || dialog || branchTopic || returnReviews.includes(id) || taskAgent || !node || node.dataset.agentId !== id) return;
@@ -529,8 +550,10 @@ function App() {
   }, [dialog, branchTopic, returnReviews, taskAgent]);
   useLayoutEffect(() => { if (activeId) focusComposer(activeId); }, [activeId, focusComposer]);
   const choose = useCallback((id: string) => {
-    if (!compactLayout && activeId && scroll.current) positions.current[activeId] = scroll.current.scrollTop;
-    nearBottom.current = bottom.current[id] !== false; focusTarget.current = id;
+    const savedPositions = compactLayout ? mobilePositions.current : positions.current;
+    const savedBottom = compactLayout ? mobileBottom.current : bottom.current;
+    if (activeId && scroll.current) savedPositions[activeId] = scroll.current.scrollTop;
+    nearBottom.current = savedBottom[id] !== false; focusTarget.current = id;
     flushSync(() => setSelected(id)); focusComposer(id);
   }, [compactLayout, activeId, focusComposer]);
   openTaskAlert.current = event => {
@@ -657,7 +680,6 @@ function App() {
     return <div className={`tab-wrap ${tabStatus} ${active?.id === agent.id ? 'active' : ''} ${agent.role === 'coordinator' ? 'coordinator-tab' : ''} ${tabDrag?.source === agent.id ? 'drag-source' : ''} ${tabDrag?.target === agent.id && tabDrag.source !== agent.id ? (ids.indexOf(tabDrag.source) < index ? 'drop-after' : 'drop-before') : ''}`} key={agent.id} data-chat-colour={chatColours[agent.id] || 'cyan'} style={agent.role !== 'coordinator' ? { gridRow: tabLayout.positions[index].row, gridColumn: tabLayout.positions[index].column } : undefined} onPointerEnter={event => { if (!compactLayout && !tabDrag && event.pointerType !== 'touch') revealTab(event.currentTarget); }} onFocus={event => revealTab(event.currentTarget)} data-worker-tab={agent.role !== 'coordinator' ? agent.id : undefined}><button role="tab" aria-selected={active?.id === agent.id} aria-controls="agent-panel" className="agent-tab" aria-label={`${agent.name}: ${view.label}${agent.handoff || handoffStarting.includes(agent.id) || handoffErrors[agent.id] ? agent.handoff?.phase === 'failed' || handoffErrors[agent.id] ? ' · Hand back failed' : ' · Hand back in progress' : ''}`} draggable={false} onDragStart={event => event.preventDefault()} onPointerDown={event => { tabReorder.current?.consumeClick(1); if (agent.role !== 'coordinator') tabReorder.current?.down(event, agent.id); }} onPointerMove={dragMove} onPointerUp={event => tabReorder.current?.up(event)} onPointerCancel={event => tabReorder.current?.cancel(event)} onLostPointerCapture={event => tabReorder.current?.cancel(event)} onClick={event => { if (tabReorder.current?.consumeClick(event.detail)) { event.preventDefault(); return; } choose(agent.id); }} onKeyDown={event => { if (event.altKey && ['ArrowLeft', 'ArrowRight'].includes(event.key) && agent.role !== 'coordinator') { event.preventDefault(); const other = workers[index + (event.key === 'ArrowLeft' ? -1 : 1)]; if (other) moveTab(agent.id, other.id); } }} title={`${agent.goal} · ${view.label}${agent.handoff || handoffStarting.includes(agent.id) || handoffErrors[agent.id] ? ` · ${handoffErrors[agent.id] || agent.handoff?.error || agent.handoff?.detail || 'Hand back requested'}` : ''}`}><span className="tab-number">{agent.role === 'coordinator' ? <Icon name="compass" size={16} /> : agent.parentId ? <Icon name="branch" size={12} /> : agent.provider === 'claude' ? 'CL' : agent.provider === 'mistral' ? 'MI' : String(index + 1).padStart(2, '0')}</span><i className="status-dot" /><BranchHandoffTab requestError={handoffErrors[agent.id]} handoff={agent.handoff} starting={handoffStarting.includes(agent.id)} /><span className="tab-text"><strong>{agent.role === 'coordinator' ? <><span className="coordinator-name">Coordinator</span><span className="coordinator-short" aria-hidden="true">Coord</span></> : agent.name}</strong>{agent.role === 'coordinator' && <CoordinatorTabStatus state={state} streamConnected={streamHealth.state === 'connected' && !workspaceReconnecting} />}</span></button>{agent.role !== 'coordinator' && active?.id === agent.id && workers.length > 1 && <span className="tab-order-controls"><button className="tab-move" disabled={index === 0} aria-label={`Move ${agent.name} tab left`} title="Move tab left (Alt + Left)" onClick={() => moveTab(agent.id, workers[index - 1].id)}>←</button><button className="tab-move" disabled={index === workers.length - 1} aria-label={`Move ${agent.name} tab right`} title="Move tab right (Alt + Right)" onClick={() => moveTab(agent.id, workers[index + 1].id)}>→</button></span>}{agent.role !== 'coordinator' && <button className="tab-close" aria-label={`Close ${agent.name} tab; agent keeps running`} disabled={handoffActive(agent.handoff) || handoffStarting.includes(agent.id)} title={handoffActive(agent.handoff) || handoffStarting.includes(agent.id) ? 'This branch will close after the hand back finishes' : 'Close tab; agent keeps running'} onClick={() => void act(`agents/${agent.id}/close`, {})}><Icon name="close" size={13} /></button>}</div>;
   };
   return <div className="app-shell" style={{ '--overview-width': `${effectiveOverviewWidth}px` } as React.CSSProperties}>
-    {active && <MobileChatJump compact={compactLayout} conversationRef={scroll} conversationId={active.id} />}
     <header className="topbar">
       <div className="tabs-row">
         <div className={`tabs ${tabDrag ? 'reordering' : ''}`} data-two-rows={tabLayout.twoRows} style={{ '--tab-columns': tabLayout.columns } as React.CSSProperties} ref={tabStrip} role="tablist" aria-label="Worker agents">{workers.map(tab)}</div>
@@ -716,7 +738,17 @@ function App() {
 ].filter(section => section.visible)} />
 </aside>}
 
-          <div className="conversation" ref={scroll} onScroll={event => { if (compactLayout) return; const node = event.currentTarget; nearBottom.current = node.scrollHeight - node.scrollTop - node.clientHeight < 90; if (active) { positions.current[active.id] = node.scrollTop; bottom.current[active.id] = nearBottom.current; scheduleBrowserSave(); } }}>{active.olderCursor && <button className="older-button" onClick={() => void act(`agents/${active.id}/history`, { cursor: active.olderCursor })}>Load earlier messages</button>}<div className="conversation-status"><WorkerStatus key={active.id} worker={active} presentation={tabAttention.get(active.id)} receipt={receipts[active.id]} stream={workspaceReconnecting ? { ...streamHealth, state: 'reconnecting' } : streamHealth} runtimeConnected={activeConnected} /></div>{(active.managementNotice || active.observeError) && <p className="field-note session-notice" role="status">{active.managementNotice || active.observeError}</p>}{returnReviews.map(id => state.agents.find(agent => agent.id === id)).filter((agent): agent is Agent => !!agent).map(branch => <BranchSummaryReview key={branch.id} agent={branch} visible={active.id === branch.id} connected={runtimeReady(state, branch.provider) && !handoffActive(branch.handoff) && !handoffStarting.includes(branch.id)} parentName={state.agents.find(agent => agent.id === branch.parentId)?.name || 'Parent chat'} prepare={() => api(`agents/${branch.id}/summary`, {})} deliver={text => api(`agents/${branch.id}/return`, { text })} openParent={async () => { const result = await api(`agents/${branch.id}/parent`, {}); choose(result.id); }} dismiss={() => setReturnReviews(ids => ids.filter(id => id !== branch.id))} returned={parentId => { setReturnReviews(ids => ids.filter(id => id !== branch.id)); if (previous.current === branch.id) choose(parentId); }} />)}{messageHistory}{active.questions.map(question => active.provider === 'mistral' ? <MistralRequestCard key={JSON.stringify([active.id, question.id, question.method, question.reviewToken])} question={question} agentId={active.id} workerName={active.name} act={act} /> : <NativeRequestCard key={questionTarget(active.id, question.id)} question={question} agentId={active.id} workerName={active.name} readOnlyCoordinator={active.role === 'coordinator'} act={act} prepareApprovalFocus={active.provider === 'claude' ? undefined : prepareApprovalFocus} />)}{activeOwnStatus === 'attention' && !active.questions.length && <RequestRecovery key={active.id} allowManualRecovery={active.provider !== 'mistral'} recovering={!!active.recoveringRequests} error={active.requestError} disabled={!activeConnected} provider={active.provider} recover={() => api(`agents/${active.id}/requests`, {})} />}<NativeSubagentRequests workers={nativeWorkers} parentId={active.id} connected={activeConnected} act={act} recover={requestThreadId => api(`agents/${active.id}/requests`, { requestThreadId })} prepareApprovalFocus={prepareApprovalFocus} /></div>
+          <div className="conversation" ref={scroll} onScroll={event => {
+            const node = event.currentTarget;
+            // A desktop-sized near-end band would cover much of a short phone
+            // pane. Compact mode follows only at the end, allowing pixel rounding.
+            nearBottom.current = node.scrollHeight - node.scrollTop - node.clientHeight < (compactLayout ? 2 : 90);
+            if (active) {
+              (compactLayout ? mobilePositions.current : positions.current)[active.id] = node.scrollTop;
+              (compactLayout ? mobileBottom.current : bottom.current)[active.id] = nearBottom.current;
+              if (!compactLayout) scheduleBrowserSave();
+            }
+          }}>{active.olderCursor && <button className="older-button" onClick={() => void act(`agents/${active.id}/history`, { cursor: active.olderCursor })}>Load earlier messages</button>}<div className="conversation-status"><WorkerStatus key={active.id} worker={active} presentation={tabAttention.get(active.id)} receipt={receipts[active.id]} stream={workspaceReconnecting ? { ...streamHealth, state: 'reconnecting' } : streamHealth} runtimeConnected={activeConnected} /></div>{(active.managementNotice || active.observeError) && <p className="field-note session-notice" role="status">{active.managementNotice || active.observeError}</p>}{returnReviews.map(id => state.agents.find(agent => agent.id === id)).filter((agent): agent is Agent => !!agent).map(branch => <BranchSummaryReview key={branch.id} agent={branch} visible={active.id === branch.id} connected={runtimeReady(state, branch.provider) && !handoffActive(branch.handoff) && !handoffStarting.includes(branch.id)} parentName={state.agents.find(agent => agent.id === branch.parentId)?.name || 'Parent chat'} prepare={() => api(`agents/${branch.id}/summary`, {})} deliver={text => api(`agents/${branch.id}/return`, { text })} openParent={async () => { const result = await api(`agents/${branch.id}/parent`, {}); choose(result.id); }} dismiss={() => setReturnReviews(ids => ids.filter(id => id !== branch.id))} returned={parentId => { setReturnReviews(ids => ids.filter(id => id !== branch.id)); if (previous.current === branch.id) choose(parentId); }} />)}{messageHistory}{active.questions.map(question => active.provider === 'mistral' ? <MistralRequestCard key={JSON.stringify([active.id, question.id, question.method, question.reviewToken])} question={question} agentId={active.id} workerName={active.name} act={act} /> : <NativeRequestCard key={questionTarget(active.id, question.id)} question={question} agentId={active.id} workerName={active.name} readOnlyCoordinator={active.role === 'coordinator'} act={act} prepareApprovalFocus={active.provider === 'claude' ? undefined : prepareApprovalFocus} />)}{activeOwnStatus === 'attention' && !active.questions.length && <RequestRecovery key={active.id} allowManualRecovery={active.provider !== 'mistral'} recovering={!!active.recoveringRequests} error={active.requestError} disabled={!activeConnected} provider={active.provider} recover={() => api(`agents/${active.id}/requests`, {})} />}<NativeSubagentRequests workers={nativeWorkers} parentId={active.id} connected={activeConnected} act={act} recover={requestThreadId => api(`agents/${active.id}/requests`, { requestThreadId })} prepareApprovalFocus={prepareApprovalFocus} /></div>
           <ResizableComposer workerId={active.id} compact={compactLayout} height={composerHeight} change={setComposerHeight} onSubmit={event => { event.preventDefault(); void send(); }}><ChatHeader id={active.id} name={active.name} colour={chatColours[active.id] || 'cyan'} changeColour={(id, colour) => setChatColours(previous => ({ ...previous, [id]: colour }))}></ChatHeader><div className="composer-box"><ImageDraftPreviews images={draftImages} error={imageErrors[active.id]} disabled={draftLocked} remove={imageId => { updateImages(previous => removeImageDrafts(previous, active.id, [imageId])); setImageErrors(previous => ({ ...previous, [active.id]: '' })); }} /><ChatDraft compact={compactLayout} inputRef={composerInput} agentId={active.id} name={active.name} placeholder={handoffActive(active.handoff) || handoffStarting.includes(active.id) ? 'Handing this branch back to its parent…' : active.summarizing ? 'Preparing the branch summary…' : active.questions.length ? 'Draft your next message while answering the question…' : activeOwnStatus === 'attention' ? 'Draft while native request details are unavailable…' : 'A follow-up, a direction, a pasted image…'} text={draftText} onChange={text => setDrafts(previous => ({ ...previous, [active.id]: text }))} onPasteImages={pasteImages} onSubmit={() => void send()} canSubmit={readyToSend} disabled={draftLocked} /><div className="composer-controls"><span>{active.questions.length ? 'You can draft · answer the question to send' : activeOwnStatus === 'attention' ? 'You can draft · sending waits on the native request' : compactLayout ? <><kbd>Enter</kbd> new line <span className="composer-separator">·</span>Tap Send to send</> : <><kbd>Enter</kbd> send <span className="composer-separator">·</span><kbd>Shift Enter</kbd> new line</>}</span><div><ImageAttachmentPicker agentId={active.id} name={active.name} disabled={draftLocked} attach={pasteImages} />{active.role !== 'coordinator' && active.canBranch !== false && <button type="button" className="button branch-button small" disabled={!activeConnected || !active.messages.length || state.agents.filter(agent => agent.role !== 'coordinator').length >= limits.maxWorkers || busy === 'navigate'} title={state.agents.filter(agent => agent.role !== 'coordinator').length >= limits.maxWorkers ? 'Close a tab to make room for a branch' : 'Branch from the current conversation, including the ongoing exchange'} onClick={() => void navigate('fork')}><Icon name="branch" size={14} />Branch chat</button>}{activeOwnStatus === 'running' || activeOwnStatus === 'attention' ? <button type="button" className="button interrupt small" onClick={() => void interrupt(active.id)} disabled={!canInterrupt(activeNative, activeConnected)} title="Interrupt the visible agent (Escape)" aria-keyshortcuts="Escape"><Icon name="stop" size={14} />Interrupt <kbd>Esc</kbd></button> : null}<button type="submit" className="send-button" aria-label="Send message" disabled={!readyToSend}><Icon name="arrow" /></button></div></div></div></ResizableComposer></div> : <div className="empty-workspace"><div className="empty-glyph"><Icon name="branch" size={36} /></div><div className="eyebrow">ONE PLACE TO PICK UP THE THREAD</div><h2>Your agents. In focus.</h2><p>Open a running conversation or start something new.<br />Keep up to {limits.maxWorkers} agents close, without losing your place.</p><button className="button primary" disabled={!state.connected} onClick={() => setDialog(true)}><Icon name="plus" />Add your first agent</button><div className="empty-legend"><Badge status="running" /><Badge status="attention" /><Badge status="idle" /></div></div>}
       </section>
     </main>{dialog && <AgentDialog state={state} dismiss={() => setDialog(false)} act={act} select={choose} />}

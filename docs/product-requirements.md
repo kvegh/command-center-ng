@@ -77,41 +77,35 @@ Existing RAM-only sessions cannot be migrated and require one final sign-in.
 
 ### Approved mobile layout
 
-Use a single naturally scrolling, full-width page with one horizontally scrollable worker-tab row.
-Place the overview above the chat history in the ordinary page flow, then a
-composer textarea with six visible lines. This supersedes the earlier approximately
-30-line inner history viewport: scrolling the phone page moves through the chat.
-Longer input and pasted text
-scroll within the textarea. Mobile Enter always inserts a newline; use the Send
-button to submit. Preserve desktop Enter-to-send and Shift+Enter newline behavior,
-including when switching between mobile and desktop layouts. Hide worker Coordinator recaps on mobile; retain
-the actual coordinator dashboard.
+Use a bounded, full-width mobile workspace with one horizontally scrolling
+worker-tab row. Keep a small overview above the chat and a small composer below
+it. Chat history fills the remaining space. Each section scrolls natively:
+ordinary swiping reveals more of that section without moving its siblings out
+of view. This user-selected layout supersedes the earlier one-page mobile
+history and its floating document Jump controls. Do not add draggable borders
+or a custom gesture framework.
 
-When the mobile draft receives focus or its visible viewport shrinks while it
-is focused, reveal the following action row without moving focus or changing the
-draft. Once a user starts reading elsewhere with a pointer, touch swipe or mouse
-wheel, cancel pending reveals and stop following viewport changes until the draft
-is tapped or focused again. Preserve ordinary page scrolling, pinch zoom and
-keyboard-close position; do not enforce a fixed scroll position continuously.
+Give the composer more space while its textarea owns focus, while retaining
+both overview and history. The textarea uses up to six lines and can shrink to
+a single line in a small section; longer text still scrolls internally. Mobile
+Enter inserts a newline; Send submits. Preserve desktop Enter/Shift+Enter and
+saved desktop sizes. Keep action-row controls reachable inside the composer,
+earlier-history loading before the status overlay, and native questions
+reachable in history. Hide worker recap and resize handles on mobile; retain
+the actual Coordinator dashboard and compact settings.
 
-Disable mobile resizing and ignore saved desktop sidebar widths, section heights
-and composer heights without erasing them. Preserve the existing desktop layout
-and restore its preferences when returning to desktop. Mobile notifications
-remain postponed. The history-scroll change is part of working 1.3.0; rendered
-phone acceptance has not been established.
+Store mobile history position and follow-at-end intent independently of saved
+desktop positions. Opening or switching chats restores that layout's position;
+new content follows only when already at the end. Reading older history must
+survive background snapshots and viewport/panel resizing. Composer focus or
+action reveals must not scroll the sibling history. Retain the gesture
+cancellation from the focused keyboard correction and preserve draft/cursor.
 
-Keep accessible chat-navigation buttons at opposite edges of the mobile viewport
-while scrolling: Jump to top at the top right and Jump to bottom at the bottom
-right, respecting device safe areas without blocking interaction between them. Show Jump to top when the app section above the history has
-scrolled out of view. Independently show Jump to bottom when the end of the chat
-is outside the viewport. Both appear in the middle of a long conversation; when
-both ends are visible, neither is needed. Top returns to the page beginning;
-bottom reveals the latest chat and its composer. Use the existing document
-scroller, preserve desktop reading positions and do not focus the input or open
-the phone keyboard merely to navigate. Earlier history remains available through
-the existing explicit Load earlier messages action. Place that control before
-the floating status overlay so its opaque background cannot obscure history
-navigation on mobile or desktop. Keep native pagination and cursor conditions.
+Use the browser's native content-resize keyboard behavior where supported so
+viewport-sized layout responds to the keyboard. Preserve pinch zoom and native
+scrolling. Keep short/landscape sections shrinkable with overflow reachable;
+source/cascade checks do not prove physical Android keyboard geometry. Mobile
+notifications and optional browser tooling remain deferred.
 
 Compact the overview on mobile only: reduce padding and gaps and put task labels,
 totals and Link tasks in a wrapping row. Omit empty native Open questions only
@@ -123,7 +117,7 @@ controls mounted across layout changes. Desktop retains the open original
 controls, with Report now after Never and no disclosure summary. Hide mobile
 coordinator guidance prose and tighten project
 cards without removing dashboard controls or input-needed titles. Preserve
-fonts, desktop widths/saved sizes and six-line input. Current verification and
+fonts, desktop widths/saved sizes and the input’s six-line maximum. Current verification and
 unperformed phone checks are recorded in the release notes.
 
 ## Dashboard and project context

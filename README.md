@@ -49,10 +49,10 @@ states are historical. EXIF metadata was removed without changing image pixels.
 
 ## What you can do
 
-On phones, the chat input keeps Enter for newlines and reveals its Send row when
-the keyboard reduces the visible page. Scrolling back to read history pauses this
-automatic reveal until you tap or refocus the draft. Earlier-history navigation
-stays above the floating activity strip. Desktop shortcuts remain available.
+On phones, compact overview and input sections stay above and below the chat.
+Swipe within each section to reveal more without losing the other sections.
+The input uses Enter for newlines and keeps Send reachable; desktop shortcuts
+remain available. Earlier-history navigation stays above the activity strip.
 See [mobile layout and controls](docs/usage.md#layout-and-lifecycle).
 
 Agents discuss and clarify proposals in chat before requesting approval through
@@ -151,7 +151,7 @@ questions and approvals remain visible. See [chat display and typing](docs/usage
 - Refresh the website automatically after a backend update/restart, saving text drafts first and waiting for unsent images or open forms.
 - Read Markdown, copy messages/code, and paste or attach images to a draft.
 - Keep desktop settings at the bottom of a full-height overview, with scrollable tasks and questions; task-list edges hand vertical scrolling to the sidebar.
-- Use desktop resizing, natural mobile page scrolling with Jump to top at the upper screen edge and Jump to bottom at the lower edge, a reserved mobile Send control, and three colour themes.
+- Use desktop resizing, mobile swipeable overview/history/input sections, a reserved mobile Send control, and three colour themes.
 
 Native checkpoints requiring a fresh human decision stay manual: the Coordinator
 cannot answer them or turn them into reusable permissions.
@@ -412,11 +412,11 @@ before changing code; active work is tracked in Beads, not a Markdown backlog.
 
 Maintainers deploy published minor releases to the existing authorized production
 installation through AAP ad hoc commands, verify the result and preserve its
-settings. Live replacement and restart now require a two-minute observed idle
-period; its exact worker coverage is awaiting the user’s decision, so further
-live updates wait for that answer. Preparing a separate checkout does not replace
-the running installation. Native permission gates still apply; this is not
-automatic self-updating.
+settings. Before live replacement and restart, require two observed idle minutes
+across the other worker chats; exclude the maintenance chat and Coordinator
+performing the update. Preserve pending native requests and recheck state before
+proceeding. Preparing a separate checkout does not replace the running installation.
+Native permission gates still apply; this is not automatic self-updating.
 See the [contributor workflow](AGENTS.md#workflow) and
 [current handover](current_status_for_handover.md) for development status.
 
