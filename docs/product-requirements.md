@@ -89,8 +89,10 @@ the actual coordinator dashboard.
 
 When the mobile draft receives focus or its visible viewport shrinks while it
 is focused, reveal the following action row without moving focus or changing the
-draft. Preserve ordinary page scrolling, pinch zoom and keyboard-close position;
-do not enforce a fixed scroll position continuously.
+draft. Once a user starts reading elsewhere with a pointer, touch swipe or mouse
+wheel, cancel pending reveals and stop following viewport changes until the draft
+is tapped or focused again. Preserve ordinary page scrolling, pinch zoom and
+keyboard-close position; do not enforce a fixed scroll position continuously.
 
 Disable mobile resizing and ignore saved desktop sidebar widths, section heights
 and composer heights without erasing them. Preserve the existing desktop layout

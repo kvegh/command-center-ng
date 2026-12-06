@@ -1100,8 +1100,11 @@ Branch and Interrupt; the other buttons can wrap their labels within their own
 space instead of pushing Send onto a separate lower row. When the chat input
 has focus, focusing it or reducing the visible viewport reveals the action row
 using native page scrolling. Closing the keyboard does not pull the page back
-to the composer, and ordinary scrolling does not continuously pin it. Browser
-viewport changes can trigger another reveal; pinch zoom remains under browser control.
+to the composer. A touch swipe, mouse wheel or pointer interaction outside the
+draft cancels pending reveals and pauses automatic scrolling, even if the draft
+retains focus. Later browser toolbar or viewport changes therefore leave your
+reading position alone. Tap the draft (including an already focused one) or focus
+it again to restore keyboard assistance. Pinch zoom remains under browser control.
 Accessible navigation controls stay at opposite edges of the mobile viewport
 while the page scrolls: **Jump to top** at the top right and **Jump to bottom**
 at the bottom right, respecting device safe areas. The space between them remains

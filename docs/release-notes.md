@@ -7,6 +7,13 @@ For design rationale, alternatives and implementation references, see the
 [decision history](../design_decisions_history.md). Earlier detailed release
 text remains available in the [archived README](https://github.com/kvegh/command-center-ng/blob/12ce91bd35a2a4f0b7446af63d1977605c5a1c21/README.md).
 
+## 1.48.4 — Keep your place while reading chat history
+
+Reading gestures now pause automatic composer reveals on phones and narrow PC
+windows. Later viewport changes, including browser toolbar movement, no longer
+pull the page back to Send while the draft retains focus. Tap or refocus the
+draft to restore keyboard assistance.
+
 ## 1.48.3 — Reveal mobile composer actions above the keyboard
 
 Focusing the mobile chat input or opening a keyboard that reduces the visible
