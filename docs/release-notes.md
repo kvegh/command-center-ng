@@ -7,6 +7,11 @@ For design rationale, alternatives and implementation references, see the
 [decision history](../design_decisions_history.md). Earlier detailed release
 text remains available in the [archived README](https://github.com/kvegh/command-center-ng/blob/12ce91bd35a2a4f0b7446af63d1977605c5a1c21/README.md).
 
+## 1.48.5 — Keep earlier-history loading visible
+
+**Load earlier messages** now appears above the floating activity strip, so its
+background cannot cover the history-loading button on phones or desktop.
+
 ## 1.48.4 — Keep your place while reading chat history
 
 Reading gestures now pause automatic composer reveals on phones and narrow PC

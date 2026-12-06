@@ -51,7 +51,8 @@ states are historical. EXIF metadata was removed without changing image pixels.
 
 On phones, the chat input keeps Enter for newlines and reveals its Send row when
 the keyboard reduces the visible page. Scrolling back to read history pauses this
-automatic reveal until you tap or refocus the draft. Desktop shortcuts remain available.
+automatic reveal until you tap or refocus the draft. Earlier-history navigation
+stays above the floating activity strip. Desktop shortcuts remain available.
 See [mobile layout and controls](docs/usage.md#layout-and-lifecycle).
 
 Agents discuss and clarify proposals in chat before requesting approval through
