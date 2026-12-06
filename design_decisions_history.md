@@ -3647,3 +3647,28 @@ observed; source and native history evidence do not replace phone acceptance.
 The separate pullable-panel proposal remains pending its gesture decision.
 
 Implementation: `e7b54a88a708db19ad3784c73e0b8ecb1c8467d0`.
+
+## 2026-12-06 — Require an observed maintenance quiet period
+
+Recorded 2026-12-06 07:00 CET. The user directed deployment only at the next idle slot
+lasting at least two minutes, then asked whether source updates affect running
+code. The 1.48.5 update had already completed its restart when this instruction
+was processed; its immediate idle checks do not prove a two-minute period.
+
+A separate source checkout can be prepared without replacing the running app.
+The installer already stages its build, then moves that directory into the live
+installation path before restarting Node. Static assets are read from that path
+per request, so delaying only the restart does not isolate a live update. Wait
+before live replacement as well, retaining the existing native-state/history
+checks and all pending requests. No additional release-directory architecture,
+scheduler or permission policy was selected.
+
+The user’s two-minute requirement is approved; the worker scope is still pending.
+All other worker chats, excluding the maintenance chat and Coordinator, was
+recommended as more conservative than only restart-affected workers, with the
+tradeoff of a potentially longer wait. Do not select either before the actual
+answer. Do not claim that future quiet time can be predicted. Until resolved,
+perform no further live installation or restart.
+
+Policy documentation: `4f0b71dd3cdb82c091266c2827ae97ba32f109af`. The application version remains 1.48.5;
+these documentation changes are separate from its already deployed fix payload.
