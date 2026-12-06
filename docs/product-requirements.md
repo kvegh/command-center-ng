@@ -117,8 +117,8 @@ controls mounted across layout changes. Desktop retains the open original
 controls, with Report now after Never and no disclosure summary. Hide mobile
 coordinator guidance prose and tighten project
 cards without removing dashboard controls or input-needed titles. Preserve
-fonts, desktop widths/saved sizes and the input’s six-line maximum. Current verification and
-unperformed phone checks are recorded in the release notes.
+fonts, desktop widths/saved sizes and the input’s six-line maximum. Keep physical
+phone acceptance distinct from source/build verification in the task records.
 
 ## Dashboard and project context
 
@@ -866,7 +866,7 @@ the remaining bounded area; oversized saved section heights must not grow the
 document or push settings outside the pane. Preserve user resizing/reset and
 keyboard access, natural task row reflow, native request controls and all themes.
 Keep long settings feedback reachable on short windows with internal overflow.
-The approved mobile continuous-page layout remains unchanged.
+Desktop sidebar rules do not override the mobile swipeable-section layout.
 
 ### Native approval choices
 
