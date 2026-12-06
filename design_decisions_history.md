@@ -3624,3 +3624,26 @@ background snapshots; physical browser acceptance remains unverified. The
 separate pullable overview/composer proposal still awaits its gesture decision.
 
 Implementation: `96e325d61d18b1997ae2d5e51efd10b2d59fe1f4`.
+
+## 2026-12-06 — Keep earlier-history navigation clear of the status overlay
+
+Recorded 2026-12-06 06:55 CET. A user could not see Load earlier messages on a phone.
+A supported native history read confirmed older turns and a next-page cursor.
+The application renders the control only when that cursor exists; its CSS did
+not hide it on mobile. Source inspection found that the opaque status child
+overflowed a zero-height sticky wrapper placed immediately before the button,
+covering the control's normal-flow position on narrow layouts.
+
+Place the existing conditional history-loading button immediately before the
+status wrapper. Preserve its exact native cursor action, exhausted-history
+condition, overlay behavior, notices and message order. This removes the
+overlap without a guessed spacer height, resize observer, new component or
+pagination rewrite. The same arrangement applies to mobile and desktop.
+
+A regression failed before the move and passes afterward, covering sibling
+order, rendering, exact chat/cursor click and omission when history is exhausted.
+Physical browser geometry and the live backend cursor were not directly
+observed; source and native history evidence do not replace phone acceptance.
+The separate pullable-panel proposal remains pending its gesture decision.
+
+Implementation: `e7b54a88a708db19ad3784c73e0b8ecb1c8467d0`.
