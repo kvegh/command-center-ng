@@ -3489,3 +3489,25 @@ model](https://drafts.csswg.org/cssom-view/#scrolling). Physical keyboard render
 remains a separate acceptance check; event fixtures do not establish it.
 
 Implementation: `126fb45718bda72fada51bd0236d5d806beb595c`.
+
+## 2026-12-06 — Stop composer following when the user reads history
+
+Recorded 2026-12-06 06:45 CET. A user reported unsolicited jumps to the end of chat,
+including without a chat update. The compact composer could retain textarea focus
+after a history swipe, so a later browser toolbar/viewport shrink revealed Send
+again. This supersedes the broad viewport-triggered reveal behavior in 1.48.3.
+
+Keep the existing native action-row reveal, but stop following the draft after a
+pointer interaction elsewhere, a touch swipe or a mouse wheel gesture. Cancel
+already queued reveals too. A new draft focus or a tap on the already focused
+draft restores keyboard assistance. Remove these listeners on worker/layout
+changes. This keeps the normal document scroller, draft, cursor, pinch behavior
+and existing controls without a timer, keyboard detector or panel redesign.
+
+The same compact layout applies to narrow PC windows. No independent normal-width
+desktop cause was confirmed; retain its existing follow-at-end policy and saved
+reading positions. Event regressions cover the confirmed trigger and desktop
+background snapshots; physical browser acceptance remains unverified. The
+separate pullable overview/composer proposal still awaits its gesture decision.
+
+Implementation: `0ef9da6329779215bdb67f260f7364babb1dbe5d`.
