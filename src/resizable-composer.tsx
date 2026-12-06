@@ -12,39 +12,54 @@ export function composerSize(value: number, available: number) {
 }
 
 // Browser focus reveals the caret, but can leave the following action row under
-// the keyboard. Reveal on focus/viewport shrink, without a scroll-event loop.
+// the keyboard. Follow the draft only until the user starts reading elsewhere.
 export function keepMobileComposerActionsVisible(node: HTMLFormElement) {
   const viewport = window.visualViewport;
   const resizeTarget = viewport ?? window;
   const visibleHeight = () => viewport?.height ?? window.innerHeight;
   let previousHeight = visibleHeight();
   let frame: number | undefined;
-  const reveal = () => {
+  let followingDraft = true;
+  const cancel = () => {
     if (frame !== undefined) cancelAnimationFrame(frame);
+    frame = undefined;
+  };
+  const reveal = () => {
+    cancel();
+    if (!followingDraft) return;
     frame = requestAnimationFrame(() => {
       frame = undefined;
       const input = node.querySelector('textarea[data-agent-id]');
-      if (!input || node.ownerDocument.activeElement !== input || (viewport && viewport.scale !== 1)) return;
-      // Native scrolling accounts for both layout and visual viewports without
-      // moving focus, changing the draft or introducing a nested mobile scroller.
+      if (!followingDraft || !input || node.ownerDocument.activeElement !== input || (viewport && viewport.scale !== 1)) return;
       node.querySelector('.composer-controls > div')?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
     });
+  };
+  const readHistory = () => { followingDraft = false; cancel(); };
+  const focusDraft = (event: Event) => {
+    followingDraft = event.target === node.querySelector('textarea[data-agent-id]');
+    if (followingDraft) reveal(); else cancel();
   };
   const resize = () => {
     const nextHeight = visibleHeight();
     if (nextHeight < previousHeight) reveal();
-    else if (nextHeight > previousHeight && frame !== undefined) {
-      cancelAnimationFrame(frame); frame = undefined;
-    }
+    else if (nextHeight > previousHeight) cancel();
     previousHeight = nextHeight;
   };
-  node.addEventListener('focusin', reveal);
+  node.addEventListener('focusin', focusDraft);
+  // Focus can remain in the textarea during history swipes. Browser toolbar
+  // resizing must not override that reading gesture, including a queued reveal.
+  window.addEventListener('pointerdown', focusDraft, { capture: true, passive: true });
+  window.addEventListener('touchmove', readHistory, { capture: true, passive: true });
+  window.addEventListener('wheel', readHistory, { capture: true, passive: true });
   resizeTarget.addEventListener('resize', resize);
   reveal();
   return () => {
-    node.removeEventListener('focusin', reveal);
+    node.removeEventListener('focusin', focusDraft);
+    window.removeEventListener('pointerdown', focusDraft, { capture: true });
+    window.removeEventListener('touchmove', readHistory, { capture: true });
+    window.removeEventListener('wheel', readHistory, { capture: true });
     resizeTarget.removeEventListener('resize', resize);
-    if (frame !== undefined) cancelAnimationFrame(frame);
+    cancel();
   };
 }
 

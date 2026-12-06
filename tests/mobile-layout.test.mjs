@@ -349,4 +349,11 @@ test('mobile page scrolling preserves saved desktop chat positions across tab ch
   assert.equal(node.scrollTop, 480, 'desktop restores its saved position after mobile use');
   node.scrollTop = 520; compile(onScroll, environment)({ currentTarget: node });
   assert.equal(positions.current.second, 520); assert.equal(saves, 1);
+  node.scrollTop = 100; compile(onScroll, environment)({ currentTarget: node });
+  environment.active = { id: 'second', messages: [], questions: [] };
+  node.scrollHeight = 1600; compile(restore.arguments[0], environment)();
+  assert.equal(node.scrollTop, 100, 'background snapshots preserve older desktop reading positions');
+  node.scrollTop = 1000; compile(onScroll, environment)({ currentTarget: node });
+  node.scrollHeight = 1800; compile(restore.arguments[0], environment)();
+  assert.equal(node.scrollTop, 1800, 'desktop still follows new content when already at the end');
 });

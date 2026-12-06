@@ -138,8 +138,13 @@ function mobileViewportFixture({ visual = true } = {}) {
   globalThis.window = browser;
   globalThis.requestAnimationFrame = callback => { frames.set(++nextFrame, callback); return nextFrame; };
   globalThis.cancelAnimationFrame = id => frames.delete(id);
+  const dispatch = (target, type, eventTarget = target) => {
+    const event = new Event(type); Object.defineProperty(event, 'target', { value: eventTarget }); target.dispatchEvent(event);
+  };
   const cleanup = keepMobileComposerActionsVisible(form);
   return { input, ownerDocument, viewport, browser, form, reveals, frames,
+    focus(target = input) { ownerDocument.activeElement = target; dispatch(form, 'focusin', target); },
+    gesture(type, target = browser) { dispatch(browser, type, target); },
     flush() { const pending = [...frames.values()]; frames.clear(); pending.forEach(callback => callback()); },
     resize(height) { if (visual) viewport.height = height; else browser.innerHeight = height; (visual ? viewport : browser).dispatchEvent(new Event('resize')); },
     cleanup,
@@ -158,7 +163,7 @@ test('mobile focus and visual viewport shrink reveal actions without changing fo
     assert.equal(f.reveals.length, 2);
     assert.equal(f.ownerDocument.activeElement, f.input);
     assert.deepEqual(f.input, { value: 'Unsent draft', selectionStart: 4, selectionEnd: 4 });
-    f.form.dispatchEvent(new Event('focusin')); f.flush();
+    f.focus(); f.flush();
     assert.equal(f.reveals.length, 3, 'refocusing works even without a new viewport resize');
   } finally { f.restore(); }
 });
@@ -171,10 +176,9 @@ test('keyboard closing, ordinary scrolling, other focused controls and pinch zoo
     assert.equal(f.reveals.length, 0, 'closing the keyboard cancels a queued reveal before the next frame');
     f.browser.dispatchEvent(new Event('scroll')); f.viewport.dispatchEvent(new Event('scroll')); f.flush();
     assert.equal(f.reveals.length, 0);
-    f.ownerDocument.activeElement = {};
-    f.resize(400); f.form.dispatchEvent(new Event('focusin')); f.flush();
+    f.resize(400); f.focus({}); f.flush();
     assert.equal(f.reveals.length, 0, 'draft must still own focus when the scheduled frame runs');
-    f.ownerDocument.activeElement = f.input; f.viewport.scale = 2;
+    f.viewport.scale = 2; f.focus();
     f.resize(300); f.flush();
     assert.equal(f.reveals.length, 0, 'pinch zoom stays under native browser control');
   } finally { f.restore(); }
@@ -187,10 +191,10 @@ test('mobile fallback observes window resize and cleanup cancels pending work on
       f.flush(); f.reveals.length = 0;
       f.resize(390); f.flush();
       assert.equal(f.reveals.length, 1);
-      f.form.dispatchEvent(new Event('focusin'));
+      f.focus();
       f.cleanup(); f.flush();
       assert.equal(f.reveals.length, 1, 'unmount cancels queued movement');
-      f.resize(300); f.form.dispatchEvent(new Event('focusin')); f.flush();
+      f.resize(300); f.focus(); f.gesture('pointerdown', f.input); f.flush();
       assert.equal(f.reveals.length, 1, 'no listeners survive cleanup');
     } finally { f.restore(); }
   }
@@ -205,4 +209,51 @@ test('mobile action visibility listeners are installed only by the compact compo
   assert.ok(effect);
   assert.match(effect.arguments[0].getText(ast), /if \(compact && form.current\) return keepMobileComposerActionsVisible\(form.current\)/);
   assert.equal(effect.arguments[1].getText(ast), '[workerId, compact]', 'worker/layout changes remove the old listeners');
+});
+
+test('reading gestures cancel queued keyboard reveals and later toolbar resizes without any chat update', () => {
+  for (const gesture of ['pointerdown', 'touchmove', 'wheel']) {
+    const f = mobileViewportFixture();
+    try {
+      f.flush(); f.reveals.length = 0;
+      f.resize(420);
+      assert.equal(f.frames.size, 1);
+      f.gesture(gesture);
+      f.resize(390); f.flush();
+      assert.equal(f.reveals.length, 0, `${gesture} stops both queued and future viewport-triggered jumps`);
+      assert.equal(f.ownerDocument.activeElement, f.input, 'scrolling history can retain textarea focus');
+      assert.equal(f.input.value, 'Unsent draft');
+      assert.equal(f.input.selectionStart, 4);
+    } finally { f.restore(); }
+  }
+});
+
+test('an intentional tap on the already focused draft restores keyboard action visibility after reading', () => {
+  const f = mobileViewportFixture();
+  try {
+    f.flush(); f.reveals.length = 0;
+    f.gesture('touchmove'); f.resize(400); f.flush();
+    assert.equal(f.reveals.length, 0);
+    f.gesture('pointerdown', f.input); f.flush();
+    assert.equal(f.reveals.length, 1, 'a draft tap can reveal actions even without a new focus event');
+    f.resize(350); f.flush();
+    assert.equal(f.reveals.length, 2, 'the following keyboard resize still reveals Send');
+  } finally { f.restore(); }
+});
+
+test('new draft focus rearms reveals but focusing another composer control does not', () => {
+  for (const visual of [true, false]) {
+    const f = mobileViewportFixture({ visual });
+    try {
+      f.flush(); f.reveals.length = 0;
+      f.gesture('wheel'); f.focus({});
+      f.ownerDocument.activeElement = f.input;
+      f.resize(450); f.flush();
+      assert.equal(f.reveals.length, 0, 'unrelated focus must not authorize later automatic scrolling');
+      f.focus(); f.flush();
+      assert.equal(f.reveals.length, 1);
+      f.resize(400); f.flush();
+      assert.equal(f.reveals.length, 2);
+    } finally { f.restore(); }
+  }
 });
