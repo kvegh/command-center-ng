@@ -885,23 +885,21 @@ multi-line pastes remain readable. Keep Markdown/code/table support and assistan
 formatting, raw-HTML exclusion, copied source and native history unchanged. Do
 not execute, classify or rewrite pasted terminal content.
 
-The user’s 2026-12-06 clarification selects a bounded mobile workspace with small
-persistent overview and composer sections above/below independently scrolling
-chat history. Ordinary swiping inside a section reveals more of its contents;
-this is not border dragging or resizing. This supersedes the earlier one-page
-mobile history choice and its floating document Jump controls. Reuse existing
-React/CSS and native scrolling; add no gesture framework or custom drag policy.
+The user rejected the pullable mobile layout as unusable on 2026-12-06 and
+explicitly requested rollback. Restore the pre-pullable continuous-page behavior;
+do not reapply bounded/persistent mobile panels or design another variant.
+The earlier unsolicited-scroll and Load earlier messages corrections remain.
 
-Keep one horizontally scrollable tab row without hover expansion/reordering by
-touch scroll. The textarea uses up to six lines, shrinking within the small
-composer when needed; controls remain reachable by native scrolling. Give typing
-more composer room without pushing either context strip out of the viewport.
-Use separate mobile history positions/bottom intent so desktop saved positions
-and dimensions remain unchanged. Background updates/viewport changes must not
-pull an older reading position to the end. Keep Load earlier messages reachable
-before the floating status strip. Hide worker recap and resize handles on mobile,
-including landscape phones, and preserve the actual Coordinator dashboard.
-Keep real keyboard/rotation acceptance distinct from source/build checks.
+The approved mobile layout is one naturally scrolling page: one horizontally
+scrollable tab row without hover expansion or row switching,
+full-width overview above chat history in the document flow, then a six-line
+input with internal overflow. The user selected one-page history scrolling,
+superseding the earlier approximately 30-line nested chat viewport. Do not
+overwrite saved desktop chat positions from the non-scrolling mobile history.
+Hide the worker Coordinator recap and resize handles on mobile, including landscape phones. Ignore stored desktop
+dimensions without erasing them; retain desktop controls and the actual
+coordinator dashboard. Touch scrolling must not reorder tabs. Keep phone
+keyboard/rotation acceptance distinct from source/build checks.
 
 
 The user explicitly scoped overview compaction to MOBILE ONLY. Keep the mobile
@@ -918,9 +916,9 @@ The desktop overview must fit its available browser/pane height. Keep the report
 and model settings at its bottom, with independently bounded scrolling for upper
 content/tasks/questions as needed. Saved resize heights cannot force document
 overflow or push settings offscreen. Preserve resize keyboard/cancel/reset and
-make settings feedback reachable on short windows. Mobile retains its bounded
-swipeable sections and compact settings; desktop sidebar pinning must not apply
-to narrow/coarse-touch layouts. Do not change native task/request semantics for layout work.
+make settings feedback reachable on short windows. Mobile retains its continuous
+page and compact settings; desktop pinning must not apply to narrow/coarse-touch
+layouts. Do not change native task/request semantics for layout work.
 
 
 ## Edit/Rewind withdrawn; preserve traceable communication
