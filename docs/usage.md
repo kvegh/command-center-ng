@@ -31,7 +31,9 @@ stay on neutral backgrounds. Choose **cyan**, **violet**, **green**, **blue**,
 **teal** or **rose**. Older saved amber choices become blue, leaving amber for
 attention states and preserving other preferences. Live activity and input receipts appear in a compact overlay at the top of the
 conversation, below the selected top tab. Its background keeps the text readable
-while it can cover older history; it does not take space from the input. The
+while it can cover older history; it does not take space from the input. When
+more history is available, **Load earlier messages** sits before this overlay
+so the status background cannot cover the control at the start of the chat. The
 version badge sits between the top-right branding and Sign out, including on
 narrow layouts. The redundant local-workspace footer is omitted.
 Tab order, chat colours, text drafts and reading positions use existing browser

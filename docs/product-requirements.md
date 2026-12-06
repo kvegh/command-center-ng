@@ -109,7 +109,9 @@ both ends are visible, neither is needed. Top returns to the page beginning;
 bottom reveals the latest chat and its composer. Use the existing document
 scroller, preserve desktop reading positions and do not focus the input or open
 the phone keyboard merely to navigate. Earlier history remains available through
-the existing explicit Load earlier messages action.
+the existing explicit Load earlier messages action. Place that control before
+the floating status overlay so its opaque background cannot obscure history
+navigation on mobile or desktop. Keep native pagination and cursor conditions.
 
 Compact the overview on mobile only: reduce padding and gaps and put task labels,
 totals and Link tasks in a wrapping row. Omit empty native Open questions only

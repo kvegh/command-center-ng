@@ -303,6 +303,35 @@ test('Claude input is queued until the exact source-owned message echo is confir
   assert.equal(inputReceiptLabel(worker({ provider: 'claude', messages: [] }), undefined), null, 'missing receipt history stays unknown');
 });
 
+test('earlier-history navigation precedes the status overlay and retains its exact cursor action', async () => {
+  const source = await readFile(new URL('../src/main.tsx', import.meta.url), 'utf8');
+  const ast = ts.createSourceFile('main.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const elements = [];
+  const visit = node => { if (ts.isJsxElement(node)) elements.push(node); ts.forEachChild(node, visit); };
+  visit(ast);
+  const hasClass = (node, name) => ts.isJsxElement(node) && node.openingElement.attributes.properties.some(attribute =>
+    ts.isJsxAttribute(attribute) && attribute.name.text === 'className' && attribute.initializer?.text === name);
+  const buttons = elements.filter(node => hasClass(node, 'older-button'));
+  assert.equal(buttons.length, 1, 'there is one existing earlier-history control');
+  const conversation = elements.find(node => hasClass(node, 'conversation'));
+  const children = conversation.children.filter(node => !ts.isJsxText(node));
+  const navigation = children.find(node => ts.isJsxExpression(node) && node.expression === buttons[0].parent);
+  const overlay = children.find(node => hasClass(node, 'conversation-status'));
+  assert.ok(navigation && overlay);
+  assert.ok(children.indexOf(navigation) < children.indexOf(overlay), 'the zero-height opaque status overlay must not cover the history control');
+
+  const calls = [];
+  const render = active => new Function('React', 'active', 'act', ts.transpileModule(`return (${navigation.expression.getText(ast)});`, {
+    compilerOptions: { jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2022 }
+  }).outputText)(React, active, (...args) => { calls.push(args); });
+  const active = { id: 'example-chat', olderCursor: 'exact-native-older-cursor' };
+  const button = render(active);
+  assert.match(renderToStaticMarkup(button), />Load earlier messages<\/button>/);
+  button.props.onClick();
+  assert.deepEqual(calls, [['agents/example-chat/history', { cursor: active.olderCursor }]]);
+  assert.equal(renderToStaticMarkup(render({ ...active, olderCursor: null })), '', 'exhausted history has no misleading control');
+});
+
 test('Claude work status overlays history below the top tabs and its clock cannot rebuild App history', async () => {
   const main = await readFile(new URL('../src/main.tsx', import.meta.url), 'utf8');
   assert.doesNotMatch(main, /active\.provider !== 'claude' && <WorkerStatus/);
