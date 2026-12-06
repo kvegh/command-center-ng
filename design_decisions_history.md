@@ -3672,3 +3672,40 @@ perform no further live installation or restart.
 
 Policy documentation: `4f0b71dd3cdb82c091266c2827ae97ba32f109af`. The application version remains 1.48.5;
 these documentation changes are separate from its already deployed fix payload.
+
+## 2026-12-06 — Keep mobile overview and input reachable by swiping
+
+Recorded 2026-12-06 07:13 CET. The user clarified that pullable means ordinary swiping
+to reveal more, then explicitly asked to proceed with the previously proposed
+bounded chat and small persistent overview/composer sections. This supersedes
+the former one-page mobile history choice; it is not border dragging/resizing.
+
+Reuse the existing three siblings with compact-only CSS grid bounds and native
+section scrolling. Small overview/composer rows surround flexible history; input
+focus gives the composer more space. The textarea adapts from a six-line maximum
+to one line, retaining native overflow and action targets. Cap and scroll the
+top navigation on short windows rather than displacing the work sections.
+No custom gesture code, new framework or store is needed. Remove the obsolete
+document Jump component, CSS and tests, retaining native earlier-history loading.
+
+Mobile history positions and end-follow intent use their own in-memory maps,
+leaving persisted desktop preferences unchanged. Follow only at the compact
+scroll end, including when keyboard/focus changes pane height; older reading
+positions survive snapshots and resizing. Keep the existing composer gesture
+cancellation and focus behavior, without scrolling sibling history.
+
+Request native keyboard content resizing through the viewport declaration on
+supporting browsers, preserving zoom. Firefox Android changed its default to
+visual-only resizing; CSS viewport height alone cannot establish keyboard fit.
+See [MDN viewport guidance](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/meta/name/viewport)
+and [Firefox Android132 release notes](https://www.firefox.com/en-US/firefox/android/132.0/releasenotes/).
+Physical keyboard/gesture geometry remains separate from source/component tests.
+
+The user already required a two-minute idle period before deployment. The extra
+worker-scope question was withdrawn by its requester as unnecessary, not answered
+on the user's behalf. Apply the conservative check across other worker chats,
+excluding maintenance/Coordinator, before live replacement and restart, retaining
+native request/history gates. Do not ask that scope question again or introduce
+a scheduler. This supersedes the pending-scope wording in the prior entry.
+
+Implementation: `6e5ca51f2cf61442534709e41d2bc326d47a46aa`.
