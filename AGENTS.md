@@ -200,6 +200,19 @@ accepting possible loss of memory-only queued Coordinator notices. Preserve
 native approvals, permissions, pauses/stops, protected configuration and all
 unrelated restart boundaries. This does not authorize replaying lost messages.
 
+## Maintenance quiet period — 2026-12-06
+
+The user requires a two-minute idle period before the next CCNG restart. Source
+checkout updates and tests may proceed separately. The existing installer builds
+in a temporary directory, then replaces the live installation before service
+restart; wait before that live replacement too, since browser assets are read
+from disk. Preserve the existing fresh native-state and history checks.
+
+The exact worker coverage for the idle period remains a pending user decision.
+Do not choose it silently or perform another live installation/restart until it
+is resolved. Observe elapsed idle time; do not claim a future quiet window is
+predictable. This adds no scheduler, timer, service or permission exception.
+
 ## Interface
 
 Keep workspace branding at the right of the full-width navigation bar, with

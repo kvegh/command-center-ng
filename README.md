@@ -411,7 +411,11 @@ before changing code; active work is tracked in Beads, not a Markdown backlog.
 
 Maintainers deploy published minor releases to the existing authorized production
 installation through AAP ad hoc commands, verify the result and preserve its
-settings. Native permission gates still apply; this is not automatic self-updating.
+settings. Live replacement and restart now require a two-minute observed idle
+period; its exact worker coverage is awaiting the user’s decision, so further
+live updates wait for that answer. Preparing a separate checkout does not replace
+the running installation. Native permission gates still apply; this is not
+automatic self-updating.
 See the [contributor workflow](AGENTS.md#workflow) and
 [current handover](current_status_for_handover.md) for development status.
 
