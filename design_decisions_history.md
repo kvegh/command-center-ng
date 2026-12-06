@@ -3620,3 +3620,23 @@ while applying the user's go-ahead through the existing deployment route.
 
 Implementation: `b6027da6be6fe9149524f02b9cb6efe3d90c3247`. Restored runtime/UI files match
 pre-pullable baseline `71c6af35b8c72cf2d55296acec697873dd1a9e04`.
+
+
+### 1.49.1 rollback delivery outcome
+
+Recorded 2026-12-06 09:09 CET. Both maintained branches published the rollback; the
+existing stable installation now runs 1.49.1 from main payload
+`faed723ba999c51d4641613a51c811127d158815`. The existing guarded update
+succeeded after 127.824 seconds of observed native idle, with fresh native
+history/activity checks before restart. Saved worker settings, native profiles,
+permissions and protected configuration were preserved. No active native work
+was interrupted or pending native request answered.
+
+Post-deployment checks passed: 127 frozen installed files and complete lockfile
+JSON match; strict HTTPS, authentication gates, both served assets and restored
+Jump control anchors verified. All 257 installed-component cases across 18 suites
+passed, zero failures or skips. Source checks passed 95 targeted cases and the
+production build. These checks establish deployed artifacts/components, not
+physical phone geometry or native provider workflow acceptance. The user's
+negative feedback on the withdrawn layout remains the actual phone evidence;
+further phone acceptance stays open. No replacement panel experiment is selected.
