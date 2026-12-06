@@ -3709,3 +3709,27 @@ native request/history gates. Do not ask that scope question again or introduce
 a scheduler. This supersedes the pending-scope wording in the prior entry.
 
 Implementation: `6e5ca51f2cf61442534709e41d2bc326d47a46aa`.
+
+## 2026-12-06 — Roll back the rejected pullable mobile layout
+
+Recorded 2026-12-06 09:02 CET. The user reported that the pullable change was not usable
+and explicitly requested rollback, then directed immediate action because no
+one was working. This withdraws the 1.49.0 bounded mobile sections; the earlier
+swipe clarification is not permission to reapply or redesign those panels.
+
+Restore the pre-pullable 1.48.5 UI and associated tests exactly: natural page
+scrolling through overview, chat and six-line input; document Jump controls;
+previous viewport declaration and desktop/mobile position behavior. Remove the
+pullable-specific mobile position maps, history resize observer and their test.
+Retain the earlier gesture-cancelled composer reveal and Load earlier messages
+placement before the status overlay. This is a rollback, not another layout
+experiment. Keep current maintenance safeguards and native permissions intact.
+
+Publish the correction as 1.49.1 on both maintained branches rather than reset
+version history. Source/installed checks are distinct from phone usability; the
+actual negative phone feedback supersedes any implication that 1.49.0 component
+passes established usable geometry. Preserve the two-minute native idle gate
+while applying the user's go-ahead through the existing deployment route.
+
+Implementation: `3c810c1b1dbbf142dbd5ba81e973cc2926e6298e`. Restored runtime/UI files match
+pre-pullable baseline `71c6af35b8c72cf2d55296acec697873dd1a9e04`.
