@@ -134,9 +134,11 @@ test('handoff locks ordinary drafts while retaining failed and native-question s
 test('actual app wiring keeps background acceptance separate from navigation and preserves native answer controls', async () => {
   const main = await readFile(new URL('../src/main.tsx', import.meta.url), 'utf8');
   const ast = ts.createSourceFile('main.tsx', main, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-  const controls = new Map(); let start;
+  const controls = new Map(); let start, completionEffect;
   const visit = node => {
     if (ts.isVariableDeclaration(node) && node.name.getText(ast) === 'startHandoff') start = node.initializer.getText(ast);
+    if (ts.isCallExpression(node) && node.expression.getText(ast) === 'useLayoutEffect'
+      && node.arguments[0]?.getText(ast).includes('const parentId = handoffDestination(')) completionEffect = node.arguments[0].getText(ast);
     if (ts.isJsxSelfClosingElement(node) && ['BranchHandoff', 'ChatDraft', 'NativeRequestCard', 'TaskDiscussion'].includes(node.tagName.getText(ast))) {
       controls.set(node.tagName.getText(ast), Object.fromEntries(node.attributes.properties.filter(ts.isJsxAttribute).map(attribute => [attribute.name.getText(ast), attribute.initializer?.expression?.getText(ast)])));
     }
@@ -153,7 +155,7 @@ test('actual app wiring keeps background acceptance separate from navigation and
   assert.equal(controls.get('NativeRequestCard').act, 'act', 'answering a current native question must remain available');
   assert.equal(controls.get('NativeRequestCard').disabled, undefined);
   assert.match(main, /handoffDestination\(selected, state.agents, state.handoffCompletions\)/);
-  const completionEffect = main.slice(main.indexOf('const parentId = handoffDestination('), main.indexOf('}, [selected, state.agents, state.handoffCompletions]'));
+  assert.ok(completionEffect, 'inspect the actual handoff effect independently of its dependency list');
   assert.match(completionEffect, /if \(!parentId\) return/);
   assert.match(completionEffect, /focusTarget.current = parentId;\s*setSelected\(parentId\)/);
   assert.doesNotMatch(completionEffect, /previous.current|flushSync|choose\(/);

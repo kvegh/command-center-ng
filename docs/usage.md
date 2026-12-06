@@ -1079,7 +1079,7 @@ Report and model controls stay at the bottom; the upper content, tasks and open
 questions scroll when necessary. Saved section heights remain bounded by the
 pane, so enlarging a section cannot push settings beyond the browser. Short
 windows and long feedback can scroll within the settings area. Existing divider
-keyboard controls and reset remain available. Mobile keeps its continuous page
+keyboard controls and reset remain available. Mobile keeps its bounded swipeable sections
 and compact expandable settings rather than a pinned desktop footer.
 
 Desktop tabs share the available strip width up to Coordinator. On hover they
@@ -1094,33 +1094,32 @@ than the strip are shortened with an ellipsis; hover the title for its full
 tooltip. Close and selected-tab reorder controls retain their width.
 
 Mobile keeps one horizontally scrollable tab row, without hover expansion or
-row switching. It uses one naturally scrolling full-width page with compact
-overview and the chat history in the page flow, followed by a six-line input.
-There is no separate 30-line history scroll area. Long input scrolls internally.
-The mobile action row reserves space for **Send** on the right alongside Attach,
-Branch and Interrupt; the other buttons can wrap their labels within their own
-space instead of pushing Send onto a separate lower row. When the chat input
-has focus, focusing it or reducing the visible viewport reveals the action row
-using native page scrolling. Closing the keyboard does not pull the page back
-to the composer. A touch swipe, mouse wheel or pointer interaction outside the
-draft cancels pending reveals and pauses automatic scrolling, even if the draft
-retains focus. Later browser toolbar or viewport changes therefore leave your
-reading position alone. Tap the draft (including an already focused one) or focus
-it again to restore keyboard assistance. Pinch zoom remains under browser control.
-Accessible navigation controls stay at opposite edges of the mobile viewport
-while the page scrolls: **Jump to top** at the top right and **Jump to bottom**
-at the bottom right, respecting device safe areas. The space between them remains
-available for normal scrolling and interaction. **Jump to top** appears when the app section above history is out of
-view and returns to the page beginning. **Jump to bottom** appears independently
-when the end of the chat is out of view, revealing the latest chat and its
-composer without focusing the input. Both buttons appear in the middle; neither
-is needed when both ends are visible. They follow the selected conversation and
-its current height as messages arrive. Earlier messages still load only through
-**Load earlier messages**. Desktop scrolling and saved positions are unchanged.
-Mobile hides resize handles and worker coordinator recaps,
-ignores desktop sizes without erasing them, and keeps the actual coordinator
-dashboard. Worker settings collapse to a cadence/Report now row; expand for the
-other controls. Phone keyboard and rotation acceptance remain separate checks.
+row switching. Small overview and composer sections stay above and below a
+bounded chat-history area. **Swipe inside a section to reveal more**: each uses
+native scrolling, so reading history does not send the overview or input off
+the page. There are no draggable panel borders or floating Jump to top/bottom
+controls in this layout. To fetch older history, use **Load earlier messages**
+at the beginning of the history area, before the floating status strip.
+
+Focusing the draft gives the composer more room while keeping the overview and
+history present. Its textarea has a six-line maximum and shrinks to fit smaller
+sections; longer drafts scroll inside it. Mobile Enter inserts a newline; use
+Send to submit. Attach, Branch and Interrupt remain in the composer, with Send
+reserved on the right. Swipe the composer if short windows or extra content
+require more room. Native keyboard content resizing is requested on supporting
+browsers; actual keyboard/rotation behavior still needs phone acceptance.
+
+Each chat's mobile reading position and follow-at-end intent stay separate from
+saved desktop positions. Background updates and panel/viewport resizing leave
+older reading positions alone. New messages follow when already at the end.
+Typing/focus assistance targets the composer without moving the sibling
+history. Swiping or using a wheel cancels queued action reveals until a fresh
+draft focus/tap. Pinch zoom stays under browser control.
+
+Mobile hides resize handles and worker Coordinator recaps, ignores desktop sizes
+without erasing them, and keeps the actual Coordinator dashboard. Worker settings
+collapse to a cadence/Report now row; expand for the other controls. Desktop
+layout, saved sizes, shortcuts and its independent reading positions remain.
 
 Codex owns its native conversations and execution. Closing a browser or tab does
 not end native work. CCNG currently owns its Claude SDK
