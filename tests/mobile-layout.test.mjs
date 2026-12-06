@@ -62,15 +62,12 @@ test('Tasks allows vertical boundary scrolling through its nested regions while 
   assert.equal(verticalOverscroll(['.overview-section-body.sized'], [desktopQuery]), 'contain', 'other resized sections keep their own behavior');
   assert.equal(verticalOverscroll(['.conversation'], [desktopQuery]), 'contain', 'desktop chat keeps its independent scrolling');
   for (const media of [[compactQuery], [desktopQuery, compactQuery]]) {
-    assert.equal(verticalOverscroll(list, media), 'auto', 'mobile task boundaries may hand off to the overview scroller');
+    assert.equal(verticalOverscroll(list, media), 'auto', 'mobile task boundaries may hand off to natural page scrolling');
   }
 });
 
-test('mobile CSS and composer share the width/coarse-pointer query and responsive state', async () => {
+test('mobile CSS and composer share the width/coarse-pointer query and responsive state', () => {
   assert.equal(compactQuery, '(max-width: 900px), (hover: none) and (pointer: coarse)');
-  const entry = await readFile(new URL('../index.html', import.meta.url), 'utf8');
-  assert.match(entry, /interactive-widget=resizes-content/, 'supporting browsers resize the layout viewport for the keyboard');
-  assert.doesNotMatch(entry, /user-scalable=no|maximum-scale=1(?:[,"\s])/, 'native pinch zoom remains available');
   assert.equal(sheet.nodes.filter(node => node.type === 'atrule' && node.name === 'media' && node.params === compactQuery).length, 1);
   for (const name of ['ResizableComposer', 'ChatDraft', 'WorkerSettings', 'CoordinatorContext']) {
     const elements = findNodes(node => (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && node.tagName.getText(main) === name);
@@ -83,29 +80,39 @@ test('mobile CSS and composer share the width/coarse-pointer query and responsiv
   assert.equal(matchingQueries.length, 2, 'initial state and responsive updates use the same query');
 });
 
-test('persistent mobile sections replace the floating document-jump layer', () => {
-  const jumps = [];
-  sheet.walkRules(rule => { if (rule.selector.includes('.mobile-chat-jump')) jumps.push(rule.selector); });
-  assert.deepEqual(jumps, [], 'obsolete fixed controls must not cover the persistent overview or input');
+test('mobile chat jumps sit at opposite viewport ends without blocking the page between them', () => {
+  assert.equal(declarations('.mobile-chat-jump', [desktopQuery]).display, 'none', 'desktop has no floating mobile controls');
+  for (const media of [[compactQuery], [desktopQuery, compactQuery]]) {
+    const container = declarations('.mobile-chat-jump', media);
+    assert.notEqual(container.display, 'none');
+    assert.equal(container.position, 'fixed', 'scrolling the page cannot pull both controls into the same sticky row');
+    assert.equal(container['pointer-events'], 'none', 'the full-height positioning layer must not intercept history or composer taps');
+    assert.match(container.top, /safe-area-inset-top/); assert.match(container.bottom, /safe-area-inset-bottom/);
+    assert.match(container.top, /^max\([1-9]\d*px,/); assert.match(container.bottom, /^max\([1-9]\d*px,/);
+    const common = declarations('.mobile-chat-jump button', media);
+    assert.equal(common.position, 'absolute'); assert.equal(common['pointer-events'], 'auto');
+    assert.ok(parseFloat(common['min-height']) >= 44, 'each control retains a usable touch target');
+    const top = { ...common, ...declarations('.mobile-chat-jump-top', media) };
+    const bottom = { ...common, ...declarations('.mobile-chat-jump-bottom', media) };
+    assert.equal(top.top, '0'); assert.ok(top.bottom === undefined || top.bottom === 'auto');
+    assert.equal(bottom.bottom, '0'); assert.ok(bottom.top === undefined || bottom.top === 'auto');
+  }
   assert.ok(declarations('button:focus-visible').outline, 'native keyboard focus remains visible');
 });
 
-test('compact layout bounds three native swipe regions and keeps one scrollable tab row', () => {
+test('compact layout uses normal page flow, full-width overview and one scrollable tab row', () => {
   const attribute = (element, name) => element.attributes.properties.find(value => ts.isJsxAttribute(value) && value.name.text === name)?.initializer;
   const panel = findNodes(node => ts.isJsxElement(node) && attribute(node.openingElement, 'id')?.text === 'agent-panel')[0];
   const historyIndex = panel.children.findIndex(node => ts.isJsxElement(node) && attribute(node.openingElement, 'className')?.text === 'conversation');
   const overviewIndex = panel.children.findIndex(node => ts.isJsxExpression(node) && ts.isConditionalExpression(node.expression)
     && node.expression.whenTrue.getText(main).startsWith('<CoordinatorContext')
     && ts.isJsxElement(node.expression.whenFalse) && attribute(node.expression.whenFalse.openingElement, 'id')?.text === 'overview-panel');
-  assert.ok(overviewIndex >= 0 && historyIndex > overviewIndex, 'worker and coordinator overview branches precede bounded history');
+  assert.ok(overviewIndex >= 0 && historyIndex > overviewIndex, 'worker and coordinator overview branches precede messages in column page flow');
   for (const media of [[compactQuery], [desktopQuery, compactQuery]]) {
-    assert.deepEqual(properties('.app-shell', ['height', 'min-height', 'overflow'], media), { height: '100dvh', 'min-height': '0', overflow: 'hidden' });
-    assert.deepEqual(properties('.workspace', ['flex', 'min-height'], media), { flex: '1', 'min-height': '0' });
-    assert.deepEqual(properties('.topbar', ['min-height', 'max-height', 'overflow-y'], media), { 'min-height': '0', 'max-height': '30%', 'overflow-y': 'auto' }, 'wrapped navigation leaves room for work on short keyboard-sized windows');
-    assert.deepEqual(properties('.workspace-frame', ['flex', 'min-height', 'overflow'], media), { flex: '1', 'min-height': '0', overflow: 'hidden' });
-    assert.deepEqual(properties('.workspace-frame .agent-panel', ['display', 'grid-template-columns', 'height', 'min-height', 'max-height'], media), { display: 'grid', 'grid-template-columns': 'minmax(0, 1fr)', height: '100%', 'min-height': '0', 'max-height': 'none' });
-    assert.deepEqual(properties('.context', ['width', 'min-height', 'max-height', 'overflow', 'grid-column', 'grid-row'], media), { width: '100%', 'min-height': '0', 'max-height': 'none', overflow: 'auto', 'grid-column': '1', 'grid-row': '1' });
-    assert.equal(verticalOverscroll(['.context'], media), 'contain', 'overview swipes stay in their own section');
+    assert.deepEqual(properties('.app-shell', ['height', 'min-height', 'overflow'], media), { height: 'auto', 'min-height': '100dvh', overflow: 'visible' });
+    assert.deepEqual(properties('.workspace-frame', ['flex', 'overflow'], media), { flex: 'none', overflow: 'visible' });
+    assert.deepEqual(properties('.workspace-frame .agent-panel', ['display', 'flex-direction', 'height', 'max-height'], media), { display: 'flex', 'flex-direction': 'column', height: 'auto', 'max-height': 'none' });
+    assert.deepEqual(properties('.context', ['width', 'max-height', 'overflow'], media), { width: '100%', 'max-height': 'none', overflow: 'visible' });
     assert.equal(declarations('.task-summary', media)['flex-direction'], 'column', 'task header, list and notification controls stack without competing for mobile width');
     assert.deepEqual(properties('.topbar > .tabs-row .tabs', ['display', 'width', 'flex-wrap', 'overflow'], media), { display: 'flex', width: 'auto', 'flex-wrap': 'nowrap', overflow: 'auto hidden' });
     assert.equal(declarations('.topbar > .tabs-row', media).display, 'flex', 'Coordinator remains beside the same scrolling row');
@@ -119,44 +126,20 @@ test('compact layout bounds three native swipe regions and keeps one scrollable 
   }
 });
 
-test('mobile history scrolls independently while a focused composer gets more of the bounded pane', () => {
+test('mobile history uses document scrolling while the input retains six internally scrolling lines', () => {
   for (const media of [[compactQuery], [desktopQuery, compactQuery]]) {
-    assert.deepEqual(properties('.conversation', ['min-height', 'max-height', 'overflow', 'grid-column', 'grid-row'], media), {
-      'min-height': '0', 'max-height': 'none', overflow: 'auto', 'grid-column': '1', 'grid-row': '2',
-    });
-    assert.deepEqual(properties('.composer', ['min-height', 'max-height', 'overflow', 'grid-column', 'grid-row'], media), {
-      'min-height': '0', 'max-height': 'none', overflow: 'auto', 'grid-column': '1', 'grid-row': '3',
-    });
-    const rows = declarations('.workspace-frame .agent-panel', media)['grid-template-rows'];
-    const focused = declarations('.workspace-frame .agent-panel:has(.composer textarea:focus)', media)['grid-template-rows'];
-    const tracks = value => {
-      const match = value.match(/^minmax\(0, (\d+)%\) minmax\(0, 1fr\) minmax\(0, (\d+)%\)$/);
-      assert.ok(match, 'row floors must remain zero rather than forcing short panes to overflow');
-      return match.slice(1).map(Number);
-    };
-    const normal = tracks(rows), typing = tracks(focused);
-    assert.ok(normal[0] > 0 && normal[0] <= 25 && normal[1] > 0 && normal[1] <= 30, 'small persistent sections leave most space to chat');
-    assert.ok(typing[0] > 0 && typing[1] >= 50 && typing[1] <= 55, 'typing gets more input space without removing overview');
-    // Verify only CSS track budgets, not physical viewport or keyboard geometry.
-    for (const available of [80, 160, 320, 640]) for (const [upper, lower] of [normal, typing]) {
-      const history = available * (100 - upper - lower) / 100;
-      assert.ok(history > 0 && available * upper / 100 > 0 && available * lower / 100 > 0);
-      assert.equal(available * upper / 100 + history + available * lower / 100, available);
-    }
-    assert.equal(verticalOverscroll(['.conversation'], media), 'contain');
-    assert.equal(verticalOverscroll(['.composer'], media), 'contain');
+    assert.deepEqual(properties('.conversation', ['flex', 'min-height', 'max-height', 'overflow'], media), {
+      flex: 'none', 'min-height': '0', 'max-height': 'none', overflow: 'visible',
+    }, 'narrow and landscape coarse-pointer devices have no nested history scroll region');
   }
   assert.equal(declarations('.conversation', [desktopQuery]).overflow, 'auto', 'desktop keeps its independent history scroller');
-  assert.equal(declarations('.workspace-frame .agent-panel:has(.composer textarea:focus)', [desktopQuery])['grid-template-rows'], undefined, 'desktop rows never change on draft focus');
   const input = declarations('.composer textarea', [compactQuery]);
-  assert.ok(Math.abs(parseFloat(input['max-height']) / Number(input['line-height']) - 6) < 1e-9);
-  assert.ok(Math.abs(parseFloat(input['min-height']) / Number(input['line-height']) - 1) < 1e-9);
+  const inputLines = parseFloat(input['max-height']) / Number(input['line-height']);
+  assert.ok(Math.abs(inputLines - 6) < 1e-9);
   assert.equal(input.height, input['max-height']);
-  assert.equal(input.flex, '1 1 auto');
+  assert.equal(input['min-height'], input['max-height']);
   assert.equal(input['overflow-y'], 'auto');
   assert.equal(input.resize, 'none');
-  assert.equal(declarations('.composer-box', [compactQuery]).display, 'flex');
-  assert.equal(declarations('.composer-controls', [compactQuery])['flex-shrink'], '0', 'short input panes keep actions reachable by native overflow');
 });
 
 test('crowded mobile actions keep Send on the first row without changing native submission order', () => {
@@ -206,7 +189,7 @@ test('crowded mobile actions keep Send on the first row without changing native 
         assert.equal(auxiliary['white-space'], 'normal'); assert.equal(auxiliary['flex-wrap'], 'wrap');
         assert.equal(auxiliary['overflow-wrap'], 'anywhere', 'long action labels cannot spill into the reserved Send cell');
         assert.equal(auxiliary['min-width'], '0'); assert.ok(parseFloat(auxiliary['min-height']) >= 44);
-        assert.equal(declarations('.composer', media).overflow, 'auto', 'short keyboard panes can swipe through input and controls');
+        assert.equal(declarations('.composer', media).overflow, 'visible', 'the shorter keyboard viewport retains document scrolling');
         assert.equal(declarations('.composer', media)['max-height'], 'none');
       }
     }
@@ -330,7 +313,7 @@ test('empty native questions disappear only on mobile; pending and undelivered a
 });
 
 
-test('bounded mobile history preserves separate desktop chat positions across tab changes', () => {
+test('mobile page scrolling preserves saved desktop chat positions across tab changes', () => {
   const restore = findNodes(node => ts.isCallExpression(node) && node.expression.getText(main) === 'useLayoutEffect'
     && node.arguments[0]?.getText(main).includes('node.scrollTop'))[0];
   const chooseHook = findNodes(node => ts.isVariableDeclaration(node) && node.name.getText(main) === 'choose')[0].initializer;
@@ -344,28 +327,23 @@ test('bounded mobile history preserves separate desktop chat positions across ta
   };
   const positions = { current: { first: 240, second: 480 } }, bottom = { current: { first: false, second: false } };
   const node = { scrollTop: 0, scrollHeight: 1200, clientHeight: 600 };
-  const mobilePositions = { current: { first: 80, second: 160 } }, mobileBottom = { current: { first: false, second: false } };
-  const previousCompactLayout = { current: true };
-  const previous = { current: '' }, nearBottom = { current: false }, focusTarget = { current: null };
+  const desktopScrollNeedsRestore = { current: false };
+  const previous = { current: 'first' }, nearBottom = { current: false }, focusTarget = { current: null };
   let selected, saves = 0;
-  const environment = { compactLayout: true, scroll: { current: node }, active: { id: 'first' }, positions, bottom, mobilePositions, mobileBottom, previous, nearBottom, focusTarget, previousCompactLayout,
+  const environment = { compactLayout: true, scroll: { current: node }, active: { id: 'first' }, positions, bottom, previous, nearBottom, focusTarget, desktopScrollNeedsRestore,
     flushSync: callback => callback(), setSelected: id => { selected = id; }, focusComposer() {}, scheduleBrowserSave: () => { saves++; } };
   compile(restore.arguments[0], environment)();
   assert.equal(previous.current, 'first', 'mobile keeps current-chat tracking for branch return');
-  assert.equal(node.scrollTop, 80, 'mobile restores its own position');
   environment.compactLayout = false; compile(restore.arguments[0], environment)();
   assert.equal(node.scrollTop, 240, 'same chat restores after desktop to mobile to desktop rotation');
   environment.compactLayout = true; node.scrollTop = 0; compile(restore.arguments[0], environment)();
-  assert.equal(node.scrollTop, 80, 'returning to mobile does not use a desktop offset');
-  node.scrollTop = 120; compile(onScroll, environment)({ currentTarget: node });
+  compile(onScroll, environment)({ currentTarget: node });
   compile(choose, environment)('second');
   assert.deepEqual(positions.current, { first: 240, second: 480 });
   assert.deepEqual(bottom.current, { first: false, second: false });
-  assert.equal(saves, 0); assert.equal(selected, 'second'); assert.equal(node.scrollTop, 120);
-  assert.equal(mobilePositions.current.first, 120);
+  assert.equal(saves, 0); assert.equal(selected, 'second'); assert.equal(node.scrollTop, 0);
   environment.active = { id: 'second' }; compile(restore.arguments[0], environment)();
   assert.equal(previous.current, 'second', 'mobile branch return follows the actual current chat');
-  assert.equal(node.scrollTop, 160, 'mobile restores the selected chat independently');
   environment.compactLayout = false; environment.active = { id: 'second' };
   compile(restore.arguments[0], environment)();
   assert.equal(node.scrollTop, 480, 'desktop restores its saved position after mobile use');

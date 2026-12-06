@@ -1043,27 +1043,28 @@ kbd { font-family: inherit; }
   .context .goal-row h2 { font-size: 16px; }
 }
 
-/* Mobile keeps bounded overview, history and input sections for native swipes.
-   Match compactLayoutQuery in main.tsx, including landscape phones. Saved
-   desktop sizes remain stored but do not constrain these sections. */
+/* Mobile is one natural page. Match compactLayoutQuery in main.tsx, including
+   landscape phones. Saved desktop sizes remain stored but do not constrain it. */
+.mobile-chat-jump { display: none; }
 @media (max-width: 900px), (hover: none) and (pointer: coarse) {
-  .app-shell { height: 100dvh; min-height: 0; overflow: hidden; }
-  /* Navigation can wrap taller than a keyboard-sized window. Scroll it within
-     its own share rather than letting it displace all three work sections. */
-  .topbar { display: flex; flex-wrap: wrap; align-items: flex-end; min-height: 0; max-height: 30%; overflow-y: auto; overscroll-behavior: contain; gap: 8px; padding: 16px 8px 8px; }
+  .app-shell { height: auto; min-height: 100dvh; overflow: visible; }
+  /* Keep navigation at opposite viewport edges without shifting the page or
+     intercepting touches in the space between the controls. */
+  .mobile-chat-jump { display: block; position: fixed; top: max(8px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); left: max(12px, env(safe-area-inset-left)); z-index: 8; pointer-events: none; }
+  .mobile-chat-jump button { position: absolute; right: 0; max-width: 100%; pointer-events: auto; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-raised); color: var(--ink); font-size: 13px; font-weight: 600; }
+  .mobile-chat-jump-top { top: 0; }
+  .mobile-chat-jump-bottom { bottom: 0; }
+  .topbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; padding: 16px 8px 8px; }
   .topbar > .tabs-row { display: flex; flex: 1 0 100%; width: 100%; min-width: 0; }
   .topbar > .tabs-row .tabs { display: flex; flex: 1 1 0; width: auto; flex-wrap: nowrap; overflow: auto hidden; align-items: flex-end; touch-action: pan-x pan-y pinch-zoom; }
   .topbar .tabs .tab-wrap { flex: 0 0 170px; width: 170px; min-width: 0; max-width: none; }
   .tab-wrap[data-worker-tab] > .agent-tab { cursor: pointer; touch-action: pan-x pan-y pinch-zoom; }
   .coordinator-tab-group { align-self: auto; margin-left: 4px; padding-left: 6px; }
   .overview-header { flex: 1 1 200px; flex-wrap: wrap; container-type: normal; padding-left: 0; gap: 6px; }
-  .workspace { flex: 1; min-height: 0; padding: 0 8px 8px; }
-  .workspace-frame { flex: 1; min-height: 0; overflow: hidden; }
-  /* Native swipes reveal each section without moving its neighbours away.
-     Zero row floors keep a short keyboard/landscape pane inside the viewport. */
-  .workspace-frame .agent-panel { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 20%) minmax(0, 1fr) minmax(0, 25%); height: 100%; min-height: 0; max-height: none; }
-  .workspace-frame .agent-panel:has(.composer textarea:focus) { grid-template-rows: minmax(0, 12%) minmax(0, 1fr) minmax(0, 55%); }
-  .context { grid-column: 1; grid-row: 1; display: block; flex: none; width: 100%; height: auto; min-height: 0; max-height: none; overflow: auto; overscroll-behavior: contain; border-left: 0; border-bottom: 1px solid var(--line); padding: 8px 12px; }
+  .workspace { flex: none; padding: 0 8px 8px; }
+  .workspace-frame { flex: none; overflow: visible; }
+  .workspace-frame .agent-panel { display: flex; flex-direction: column; height: auto; min-height: 0; max-height: none; }
+  .context { display: block; flex: none; width: 100%; height: auto; max-height: none; overflow: visible; border-left: 0; border-bottom: 1px solid var(--line); padding: 8px 12px; }
   .overview-sections { flex: none; min-height: 0; overflow: visible; gap: 8px; }
   .overview-scroll-sections { display: contents; }
   .overview-section-bottom { display: block; flex: none; max-height: none; overflow: visible; }
@@ -1094,18 +1095,16 @@ kbd { font-family: inherit; }
   .overview-section[data-section="tasks"] .overview-section-body.sized > .task-summary { height: auto; }
   .overview-section[data-section="tasks"] .overview-section-body.sized .task-scroll { max-height: var(--task-viewport-height); flex: none; }
   .overview-section[data-section="recap"], .sidebar-divider, .overview-section-divider, .composer-divider { display: none; }
-  .conversation { grid-column: 1; grid-row: 2; flex: none; min-height: 0; max-height: none; margin-top: 0; overflow: auto; padding: 17px 13px 23px; }
-  .composer { grid-column: 1; grid-row: 3; flex: none; height: auto; min-height: 0; max-height: none; overflow: auto; overscroll-behavior: contain; padding: 6px 8px; }
-  .composer-box { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
-  .composer-controls { flex-shrink: 0; }
+  /* Let document swipes reach page controls without a nested history scroller.
+     Reset both overflow axes so the desktop shorthand cannot retain a trap. */
+  .conversation { flex: none; min-height: 0; max-height: none; overflow: visible; padding: 17px 13px 23px; }
+  .composer { flex: none; height: auto; max-height: none; overflow: visible; }
   /* Keep Send in the first action row when the keyboard reduces visible space.
      Auxiliary labels wrap inside their cells instead of pushing Send below them. */
   .composer-controls > div { display: grid; width: 100%; min-width: 0; grid-template-columns: repeat(3, minmax(44px, 1fr)) 44px; align-items: start; }
   .composer-controls > div > .button { min-width: 0; min-height: 44px; flex-wrap: wrap; white-space: normal; overflow-wrap: anywhere; gap: 4px; padding: 6px; }
   .composer-controls .send-button { grid-column: 4; grid-row: 1; width: 44px; height: 44px; }
-  /* Keep actions intact while the draft shrinks from six lines to one. Any
-     extra content remains reachable through the composer's native scroll. */
-  .composer textarea { flex: 1 1 auto; font-size: 16px; height: 9.6em; min-height: 1.6em; max-height: 9.6em; line-height: 1.6; overflow-y: auto; resize: none; }
+  .composer textarea { font-size: 16px; height: 9.6em; min-height: 9.6em; max-height: 9.6em; line-height: 1.6; overflow-y: auto; resize: none; }
 }
 
 /* Keep activity below the selected top tab without taking space from history. */

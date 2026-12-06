@@ -7,7 +7,15 @@ For design rationale, alternatives and implementation references, see the
 [decision history](../design_decisions_history.md). Earlier detailed release
 text remains available in the [archived README](https://github.com/kvegh/command-center-ng/blob/12ce91bd35a2a4f0b7446af63d1977605c5a1c21/README.md).
 
+## 1.49.1 — Restore mobile page scrolling
+
+The pullable mobile layout is rolled back. Overview, chat and the six-line input
+return to normal page scrolling, with the previous Jump controls restored. The
+earlier scroll-jump correction and visible Load earlier messages button remain.
+
 ## 1.49.0 — Keep mobile context and input beside the history
+
+This layout was withdrawn and rolled back in 1.49.1.
 
 Small overview and input sections remain above and below the chat. Swipe inside
 each section to reveal more; the history scrolls independently between them.
