@@ -3739,3 +3739,21 @@ usage, requirements and the repeatable deployed-history check accompany the fix.
 
 Implementation (1.51.0): main `e251cd4c1343cc9229f6f4740cd0abc56afa61ad`;
 maintained beta `6f62ed36f25edfb799830c89f423a04ebf9d4df1`.
+
+
+## 2026-12-07 — Size earlier-history batches for the actual conversation gap
+
+Recorded 2026-12-07, 21:51 CET. The reported Codex conversation has a gap of 43 native
+pages containing hidden controls and tool activity before older dialogue. The
+initial ten-page limit required several clicks, so it was too small for this
+reported case despite correctly preserving history and showing its limit.
+
+Implementation choice: raise the finite per-click bound to fifty pages, stopping
+as soon as an earlier displayed exchange appears. This supersedes only the
+ten-page bound in the preceding 1.51.0 decision. Retain the same native paging,
+visibility, order, errors and limit feedback. An unbounded scan is unnecessary;
+the measured gap provides a concrete size for a useful bounded action. No new
+architecture or native execution authority is selected.
+
+Implementation (1.51.1): main `3f6a1199783b33c40aa040cff69ddc5ae2c35809`;
+maintained beta `1af802cd2e66b4380db7f13e86cc8472e7796ebb`.
