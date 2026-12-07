@@ -3815,3 +3815,35 @@ existing boundaries. The application still connects to the native daemon and
 does not manage it from its chat reader or restoration path.
 
 Implementation: `17c331be5d6df42a8714d423cf462bd398a52d23`.
+
+
+## 2026-12-07 — Keep older conversation reachable on phones
+
+Recorded 2026-12-07, 21:38 CET; exact user-report times are unknown. The user reported
+missing content at the top of a Claude chat and a mobile Codex earlier-history
+action that appeared to return no older messages. Preserve native histories and
+the existing continuous mobile page while correcting both loading paths.
+
+Claude uses an initial window of 600 native messages and explicit older windows
+anchored to native message UUIDs. Retain messages already loaded across native
+refreshes and live activity. Raising a fixed cutoff would only postpone the
+same failure; eager display of every message would increase routine view cost.
+The existing SDK full-session projection remains necessary for chain filtering
+and provenance; these are bounded display windows, not incremental disk reads.
+
+An explicit Load earlier action traverses at most ten native pages to find an
+older displayed exchange, passing over hidden controls and collapsed tool-only
+activity. Reuse one visibility predicate for rendering and counting; an
+unanswered question inside activity is not a displayed conversation exchange.
+The finite bound limits work, with loading, limit, error and beginning feedback
+in the same control. Already fetched records and native order remain intact.
+This uses existing native reads without starting an agent turn or changing
+permissions, pending requests or session ownership.
+
+On phones, reserve the status strip's actual height above the first message;
+keep the existing desktop overlay and natural phone document scrolling. Avoid
+another viewport controller or a replacement transcript store. Project guidance,
+usage, requirements and the repeatable deployed-history check accompany the fix.
+
+Implementation (1.51.0): main `e251cd4c1343cc9229f6f4740cd0abc56afa61ad`;
+maintained beta `6f62ed36f25edfb799830c89f423a04ebf9d4df1`.
