@@ -3640,3 +3640,28 @@ production build. These checks establish deployed artifacts/components, not
 physical phone geometry or native provider workflow acceptance. The user's
 negative feedback on the withdrawn layout remains the actual phone evidence;
 further phone acceptance stays open. No replacement panel experiment is selected.
+
+
+## 2026-12-07 — Request native keyboard content resizing without mobile panels
+
+Recorded 2026-12-07 08:29 CET. A new Android Firefox screenshot shows the Send/action
+row still clipped with the keyboard open. Prior component checks did not
+establish device acceptance. The 1.49.1 rollback restored the pre-pullable viewport
+metadata along with the rejected layout, removing the native content-resize hint.
+
+Use only `interactive-widget=resizes-content` in the existing static viewport
+metadata, retaining device width, initial scale and unrestricted pinch zoom.
+Firefox supports this hint from version 133; its default visual-only resize can
+leave the layout viewport taller than the visible area above the keyboard.
+See [MDN viewport metadata](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/meta/name/viewport)
+and [Firefox 133 release notes](https://developer.mozilla.org/en-US/docs/Mozilla/Firefox/Releases/133).
+This native sizing request addresses a documented browser behavior; the exact
+reported device cause and corrected geometry still require actual observation.
+
+Keep the restored continuous page, six-line draft, document Jump controls and
+reading-gesture cancellation unchanged. Prefer the browser's native sizing option
+to extra scroll offsets, keyboard detectors, spacers, observers or another panel
+design. Browsers ignoring the hint retain their own behavior. This focused patch
+does not reinstate the withdrawn pullable layout or change native permissions.
+Record source/deployed checks and remaining phone acceptance in the existing
+Beads issue. Implementation: `c7fde4bf45dca7978aa8cb86fe238d107f60637f`.
