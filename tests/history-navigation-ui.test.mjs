@@ -58,10 +58,10 @@ test('loading is an explicit single click and feedback distinguishes real earlie
 test('bounded invisible pages explain how to continue and actual exhaustion removes the control', async () => {
   let reads = 0;
   const f = fixture(async () => ++reads === 1
-    ? result({ pagesRead: 10, addedMessages: 20, addedConversationMessages: 0, limitReached: true })
+    ? result({ pagesRead: 50, addedMessages: 100, addedConversationMessages: 0, limitReached: true })
     : result({ addedMessages: 1, addedConversationMessages: 1, hasMore: false }));
-  f.button().props.onClick(); await tick(); f.props.cursor = 'page-11';
-  assert.match(f.html(), /Checked 10 history pages containing no earlier conversation messages/);
+  f.button().props.onClick(); await tick(); f.props.cursor = 'page-51';
+  assert.match(f.html(), /Checked 50 history pages containing no earlier conversation messages/);
   assert.match(f.html(), /Load earlier again to continue/); assert.equal(f.button().props.disabled, false);
   f.button().props.onClick(); await tick();
   assert.equal(f.button(), undefined, 'the result can hide an exhausted control before its SSE cursor update arrives');

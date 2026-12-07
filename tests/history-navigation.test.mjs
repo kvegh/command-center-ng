@@ -66,16 +66,28 @@ test('the existing show-subagent choice controls which new dialogue stops paging
   }
 });
 
-test('a click stops at ten pages and the next click can continue from its exact boundary', async () => {
+test('a click stops at fifty pages and the next click can continue from its exact boundary', async () => {
   const pages = {};
   for (let i = 1; i <= MAX_HISTORY_PAGES; i++) pages['page-' + i] = { messages: [message('ping-' + i, { internalTaskPing: true })], nextCursor: 'page-' + (i + 1) };
   pages['page-' + (MAX_HISTORY_PAGES + 1)] = { messages: [message('oldest')] };
   const f = fixture(pages);
   const first = await loadEarlierHistory(f.workspace, 'worker', 'page-1');
-  assert.equal(first.pagesRead, 10); assert.equal(first.addedConversationMessages, 0);
-  assert.equal(first.limitReached, true); assert.equal(first.hasMore, true); assert.equal(f.calls.length, 10);
+  assert.equal(first.pagesRead, 50); assert.equal(first.addedConversationMessages, 0);
+  assert.equal(first.limitReached, true); assert.equal(first.hasMore, true); assert.equal(f.calls.length, 50);
   const next = await loadEarlierHistory(f.workspace, 'worker', f.worker.olderCursor);
   assert.equal(next.pagesRead, 1); assert.equal(next.addedConversationMessages, 1); assert.equal(next.hasMore, false);
+});
+
+test('one click crosses a measured forty-three-page control gap before returning earlier dialogue', async () => {
+  const pages = {};
+  for (let i = 1; i < 43; i++) pages['page-' + i] = { messages: [message('ping-' + i, { internalTaskPing: true })], nextCursor: 'page-' + (i + 1) };
+  pages['page-43'] = { messages: [message('earlier-dialogue')], nextCursor: 'page-44' };
+  const f = fixture(pages);
+  const result = await loadEarlierHistory(f.workspace, 'worker', 'page-1');
+  assert.equal(result.pagesRead, 43); assert.equal(result.addedConversationMessages, 1);
+  assert.equal(result.limitReached, false); assert.equal(result.hasMore, true);
+  assert.equal(f.calls.length, 43); assert.equal(f.worker.olderCursor, 'page-44');
+  assert.equal(f.worker.messages.at(-1).id, 'existing');
 });
 
 test('a new live reply is retained but cannot masquerade as fetched earlier dialogue', async () => {

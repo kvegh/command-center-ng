@@ -55,7 +55,8 @@ its Send row when the keyboard reduces the visible page. Scrolling back to read
 history pauses this automatic reveal until you tap or refocus the draft. Earlier-history navigation
 stays above the status strip, which occupies its own space on phones instead of
 covering the first message. Claude chats can load older native history without
-dropping messages already loaded. Desktop shortcuts remain available.
+dropping messages already loaded. Earlier-history loading works through long
+background-only gaps and reports progress. Desktop shortcuts remain available.
 See [mobile layout and controls](docs/usage.md#layout-and-lifecycle).
 
 Agents discuss and clarify proposals in chat before requesting approval through

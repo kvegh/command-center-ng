@@ -3,6 +3,13 @@
 The [README](../README.md) is for installation and first use. These notes keep
 version history separate from current [usage](usage.md).
 
+## 1.51.1 — Reach dialogue beyond long background-only gaps
+
+One earlier-history action can read up to fifty native pages, so long stretches
+of hidden background checks do not require repeated clicks before an older
+exchange appears. The action remains bounded and keeps its progress and limit
+feedback.
+
 ## 1.51.0 — Reach older Claude messages and keep mobile text visible
 
 Claude chats now provide **Load earlier messages** when older native history is

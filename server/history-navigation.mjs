@@ -1,6 +1,8 @@
 import { isDisplayedMessage } from './message-visibility.mjs';
 
-export const MAX_HISTORY_PAGES = 10;
+// A measured silent-control gap needed 43 fast native pages. Let one explicit
+// click cross it while keeping a finite read bound and unchanged normal paging.
+export const MAX_HISTORY_PAGES = 50;
 const identity = message => JSON.stringify([message.turnId ?? null, message.id]);
 const failure = (message, status = 400) => Object.assign(new Error(message), { status });
 

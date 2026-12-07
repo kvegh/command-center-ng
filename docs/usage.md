@@ -359,7 +359,7 @@ explicit operational handoff is reconciled. Holds, withdrawals and pauses remain
 **Load earlier messages** is available for Codex and Claude chats when the native
 history has older content. A click keeps history already loaded and moves past
 pages containing only hidden background controls or tool activity to find an
-older user/assistant exchange. Each action reads at most ten native pages and
+older user/assistant exchange. Each action reads at most fifty native pages and
 shows loading, failure, end-of-history or the bounded-scan result. If it reaches
 the limit, use the same control again to continue; no background loop runs.
 The **Show subagent messages** choice also applies to what counts as an older
