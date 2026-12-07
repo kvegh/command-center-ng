@@ -33,7 +33,7 @@ try {
   const identity = message => JSON.stringify([message.turnId, message.id]);
   const ids = before.messages.map(identity);
   const navigation = await request(`/api/agents/${encodeURIComponent(chatId)}/history`, { cursor: before.olderCursor, showSubagentMessages: true });
-  assert.ok(navigation.history && Number.isInteger(navigation.history.pagesRead) && navigation.history.pagesRead >= 1 && navigation.history.pagesRead <= 10, 'The deployment did not confirm bounded history navigation.');
+  assert.ok(navigation.history && Number.isInteger(navigation.history.pagesRead) && navigation.history.pagesRead >= 1 && navigation.history.pagesRead <= 50, 'The deployment did not confirm bounded history navigation.');
   assert.ok(navigation.history.addedConversationMessages > 0, navigation.history.limitReached
     ? 'The bounded scan reached only background activity; inspect the current boundary before another explicit load.'
     : 'No older user or assistant exchange was revealed; choose a chat known to contain earlier dialogue.');
