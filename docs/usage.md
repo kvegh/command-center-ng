@@ -1097,6 +1097,14 @@ Mobile keeps one horizontally scrollable tab row, without hover expansion or
 row switching. It uses one naturally scrolling full-width page with compact
 overview and the chat history in the page flow, followed by a six-line input.
 There is no separate 30-line history scroll area. Long input scrolls internally.
+
+The page requests native content resizing when the software keyboard opens
+([native viewport setting](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/meta/name/viewport#interactive-widget),
+supported by Firefox 133 and later). This
+lets the document use the area above the keyboard while preserving normal page
+scrolling and pinch zoom. Browsers that ignore the hint retain their native
+keyboard behavior. Actual phone visibility still needs device verification.
+
 The mobile action row reserves space for **Send** on the right alongside Attach,
 Branch and Interrupt; the other buttons can wrap their labels within their own
 space instead of pushing Send onto a separate lower row. When the chat input

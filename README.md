@@ -49,9 +49,10 @@ states are historical. EXIF metadata was removed without changing image pixels.
 
 ## What you can do
 
-On phones, the chat input keeps Enter for newlines and reveals its Send row when
-the keyboard reduces the visible page. Scrolling back to read history pauses this
-automatic reveal until you tap or refocus the draft. Earlier-history navigation
+On phones, the page requests native content resizing when the keyboard opens,
+including on Android Firefox. The chat input keeps Enter for newlines and reveals
+its Send row when the keyboard reduces the visible page. Scrolling back to read
+history pauses this automatic reveal until you tap or refocus the draft. Earlier-history navigation
 stays above the floating activity strip. Desktop shortcuts remain available.
 See [mobile layout and controls](docs/usage.md#layout-and-lifecycle).
 

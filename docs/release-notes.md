@@ -3,6 +3,13 @@
 The [README](../README.md) is for installation and first use. These notes keep
 version history separate from current [usage](usage.md).
 
+## 1.49.2 — Resize the page above the mobile keyboard
+
+Request native keyboard content resizing on supporting browsers, including
+Android Firefox, so page scrolling can reveal the Send row above the keyboard.
+Keep the continuous mobile layout, six-line draft, pinch zoom and reading-gesture
+scroll protection.
+
 For design rationale, alternatives and implementation references, see the
 [decision history](../design_decisions_history.md). Earlier detailed release
 text remains available in the [archived README](https://github.com/kvegh/command-center-ng/blob/12ce91bd35a2a4f0b7446af63d1977605c5a1c21/README.md).
