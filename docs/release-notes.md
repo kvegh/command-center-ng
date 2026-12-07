@@ -3,6 +3,15 @@
 The [README](../README.md) is for installation and first use. These notes keep
 version history separate from current [usage](usage.md).
 
+## 1.51.0 — Reach older Claude messages and keep mobile text visible
+
+Claude chats now provide **Load earlier messages** when older native history is
+available. Loading or receiving newer messages retains history already opened.
+For Codex and Claude, the action can pass through background-only pages to find
+earlier conversation, with bounded loading and clear progress/end feedback.
+On phones, the activity strip reserves its own space above the conversation
+instead of covering the first message header.
+
 ## 1.50.0 — Register native Codex startup after reboot
 
 The Ansible deployment adds optional `command_center_codex_boot_start`, disabled

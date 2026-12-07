@@ -1043,6 +1043,10 @@ kbd { font-family: inherit; }
   .context .goal-row h2 { font-size: 16px; }
 }
 
+/* Desktop keeps activity below the selected tab without shrinking history. */
+.conversation-status { position: sticky; top: 0; height: 0; z-index: 2; pointer-events: none; }
+.conversation-status > .worker-status { width: fit-content; max-width: 100%; margin-left: 0; justify-content: flex-start; padding: 6px 10px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface); }
+
 /* Mobile is one natural page. Match compactLayoutQuery in main.tsx, including
    landscape phones. Saved desktop sizes remain stored but do not constrain it. */
 .mobile-chat-jump { display: none; }
@@ -1098,6 +1102,8 @@ kbd { font-family: inherit; }
   /* Let document swipes reach page controls without a nested history scroller.
      Reset both overflow axes so the desktop shorthand cannot retain a trap. */
   .conversation { flex: none; min-height: 0; max-height: none; overflow: visible; padding: 17px 13px 23px; }
+  /* Reserve the wrapped status height so it cannot cover the first message. */
+  .conversation-status { position: static; height: auto; margin-bottom: 12px; }
   .composer { flex: none; height: auto; max-height: none; overflow: visible; }
   /* Keep Send in the first action row when the keyboard reduces visible space.
      Auxiliary labels wrap inside their cells instead of pushing Send below them. */
@@ -1107,9 +1113,6 @@ kbd { font-family: inherit; }
   .composer textarea { font-size: 16px; height: 9.6em; min-height: 9.6em; max-height: 9.6em; line-height: 1.6; overflow-y: auto; resize: none; }
 }
 
-/* Keep activity below the selected top tab without taking space from history. */
-.conversation-status { position: sticky; top: 0; height: 0; z-index: 2; pointer-events: none; }
-.conversation-status > .worker-status { width: fit-content; max-width: 100%; margin-left: 0; justify-content: flex-start; padding: 6px 10px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface); }
 .overview-header > .topbar-version { display: inline-flex; flex-shrink: 0; white-space: nowrap; padding: 4px 6px; letter-spacing: 0; }
 
 .subagent-message-source { color: var(--muted); font-size: 12px; line-height: 1.6; margin-bottom: 6px; overflow-wrap: anywhere; }

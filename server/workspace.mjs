@@ -735,7 +735,10 @@ export class Workspace extends EventEmitter {
   }
   async history(id, cursor, { replace = false, parent } = {}) {
     const agent = parent ? this.resolveRequestContext(parent, id) : this.agent(id);
-    if (localProvider(agent)) { if (cursor) throw Object.assign(new Error(agent.provider === 'mistral' ? 'Mistral history uses its native current session view.' : 'Claude history uses its native current transcript.'), { status: 400 }); await this.localRuntime(agent).refresh(agent); return; }
+    if (localProvider(agent)) {
+      if (cursor && agent.provider === 'mistral') throw Object.assign(new Error('Mistral history uses its native current session view.'), { status: 400 });
+      await this.localRuntime(agent).refresh(agent, agent.provider === 'claude' ? { cursor } : undefined); return;
+    }
     const before = { turnId: agent.turnId, finishedTurn: agent.finishedTurn, status: agent.thread.status, revision: agent.historyRevision || 0, pagingRevision: agent.historyPagingRevision || 0 };
     const beforeItems = new Map(agent.messages.map(message => [JSON.stringify([message.turnId, message.id]), message]));
     const page = await this.rpc.call('thread/turns/list', { threadId: id, limit: 20, itemsView: 'full', ...(cursor ? { cursor } : {}) });

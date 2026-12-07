@@ -185,7 +185,7 @@ test('SDKs without the import capability use the existing history API exactly on
   assert.deepEqual(calls, [[sessionId, options]]);
 });
 
-test('read-only restoration classifies history and leaves last-600 cap, questions and permission state intact', async () => {
+test('read-only restoration classifies a bounded initial history page without changing questions or permission state', async () => {
   let reads = 0, projections = 0;
   const rows = Array.from({ length: 605 }, (_, index) => ({ type: 'user', uuid: 'row-' + index, sessionId,
     origin: index === 604 ? { kind: 'task-notification' } : { kind: 'human' }, message: { content: index === 604 ? text : 'Original user input ' + index } }));
@@ -198,6 +198,7 @@ test('read-only restoration classifies history and leaves last-600 cap, question
   try {
     await runtime.initialize(); const worker = await runtime.open('claude-' + sessionId);
     assert.equal(worker.messages.length, 600); assert.equal(worker.messages[0].nativeMessageId, 'row-5');
+    assert.equal(worker.olderCursor, 'row-5');
     assert.equal(worker.messages.at(-1).type, 'activity'); assert.equal(worker.messages.at(-1).text, text);
     assert.equal(worker.messages.at(-1).activityTitle, 'Claude task completed — Host check finished');
     assert.equal(worker.permissionMode, null); assert.deepEqual(worker.questions, []);

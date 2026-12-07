@@ -648,8 +648,9 @@ and all existing permissions, local-only boundaries and pause/stop controls.
 Keep the compact title folder tab and six-colour selector attached above the
 input. Show the existing WorkerStatus once in a compact, theme-backed overlay
 at the top of the conversation, below the selected top tab. It may cover older
-text; keep its clock child-local and the overlay clear of input and native
-controls. Preserve exact native receipts, progress provenance and last-known
+text on desktop. On mobile, give the strip its actual height in normal page
+flow above messages so it cannot hide their headers. Keep its clock child-local
+and clear of input and native controls. Preserve exact native receipts, progress provenance and last-known
 connection evidence. Keep cyan, violet, green, blue, teal and rose in existing
 per-chat browser preferences; amber remains attention-only. Do not add probes,
 automatic sends, interruption or restart for status display.

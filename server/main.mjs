@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { CodexRpc } from './rpc.mjs';
 import { Workspace } from './workspace.mjs';
+import { loadEarlierHistory } from './history-navigation.mjs';
 import { isHumanCommandApproval, isSupportedCommandApprovalKind } from './approval-choices.mjs';
 import { defaultAuthFile, loadAuthState, setPassword, Sessions, clearAllLogins } from './auth.mjs';
 import { authenticationUnavailable } from './session-store.mjs';
@@ -327,7 +328,10 @@ export async function createApp({ rpc, workspace, authFile = defaultAuthFile(), 
           if (action === 'handover-create') return savedWorkspaceJson(response, await workspace.createHandover(id, data), 202);
           if (action === 'message-question-answer') return json(response, await workspace.answerMessageQuestion(id, data));
           if (action === 'interrupt') await workspace.interrupt(id);
-          if (action === 'history') await workspace.history(id, data.cursor);
+          if (action === 'history') {
+            if (data.cursor === undefined) await workspace.history(id);
+            else return json(response, { ok: true, history: await loadEarlierHistory(workspace, id, data.cursor, data.showSubagentMessages === undefined ? true : data.showSubagentMessages) });
+          }
           if (action === 'requests') {
             if (data.requestThreadId !== undefined && data.requestThreadId !== id) {
               if (data.requestId !== undefined || data.reviewToken !== undefined) {

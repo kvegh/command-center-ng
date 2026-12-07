@@ -125,8 +125,11 @@ bottom reveals the latest chat and its composer. Use the existing document
 scroller, preserve desktop reading positions and do not focus the input or open
 the phone keyboard merely to navigate. Earlier history remains available through
 the existing explicit Load earlier messages action. Place that control before
-the floating status overlay so its opaque background cannot obscure history
-navigation on mobile or desktop. Keep native pagination and cursor conditions.
+the status strip. On mobile, give the strip its actual height in the normal page
+flow so it cannot cover message headers or text. Keep the desktop overlay.
+Claude history must retain loaded messages and expose older native content
+through the same explicit action; a recent-message window must not become an
+unreachable cutoff. Preserve native provenance, paging order and pending requests.
 
 Compact the overview on mobile only: reduce padding and gaps and put task labels,
 totals and Link tasks in a wrapping row. Omit empty native Open questions only
@@ -311,7 +314,8 @@ to blue without losing other browser preferences; reserve amber for attention.
 Keep the compact chat title and six-colour selector attached above the input.
 Show activity, native input receipt, connection state and last real update age
 in a compact, theme-backed overlay at the top of the conversation, below the
-selected top tab. It may cover older text without consuming composer space.
+selected top tab on desktop. Desktop may cover older text without consuming
+composer space; mobile reserves the strip's normal-flow height above messages.
 Keep status updates isolated from message rendering and preserve truthful
 unknown/last-known evidence. Place the version badge between the top-right
 branding and Sign out; omit the redundant local-workspace footer.

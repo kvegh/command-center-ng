@@ -53,7 +53,9 @@ On phones, the page requests native content resizing when the keyboard opens,
 including on Android Firefox. The chat input keeps Enter for newlines and reveals
 its Send row when the keyboard reduces the visible page. Scrolling back to read
 history pauses this automatic reveal until you tap or refocus the draft. Earlier-history navigation
-stays above the floating activity strip. Desktop shortcuts remain available.
+stays above the status strip, which occupies its own space on phones instead of
+covering the first message. Claude chats can load older native history without
+dropping messages already loaded. Desktop shortcuts remain available.
 See [mobile layout and controls](docs/usage.md#layout-and-lifecycle).
 
 Agents discuss and clarify proposals in chat before requesting approval through
@@ -525,6 +527,26 @@ installed modules in the same temporary harness described below. For a real
 history read, target an existing local session with known notification metadata
 and report counts/IDs only; never print its conversation contents. A user's
 post-update typing check or browser profiling is still needed to assess latency.
+
+### Verify deployed earlier-history loading
+
+Use an existing open Codex or Claude chat with **Load earlier messages** still
+available and an existing authenticated application session:
+
+```sh
+node tests/verify-deployed-history.mjs https://ccng.example.invalid CHAT_ID /private/path/test-auth.json
+```
+
+The owner-private mode-600 JSON file contains `cookie` and, when needed,
+`authorization` headers from the existing protected login. Keep it outside Git;
+never paste credentials into chat or put them in the URL. Retain normal TLS
+validation and supply the deployment CA through the usual Node trust settings.
+The check performs one bounded earlier-history action on that view and verifies
+that older dialogue is found, the cursor advances and loaded message order is retained. It sends no agent input, creates
+no native conversation and answers no request. Output is counts and pass/fail,
+with a nonzero exit on failure. Repeating it continues from the next available page;
+choose another eligible chat once its beginning is reached. Actual phone
+scrolling, visible text and taps remain a separate browser acceptance check.
 
 ### Verify local Mistral integration
 

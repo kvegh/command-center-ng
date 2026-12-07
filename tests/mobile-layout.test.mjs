@@ -142,6 +142,19 @@ test('mobile history uses document scrolling while the input retains six interna
   assert.equal(input.resize, 'none');
 });
 
+test('mobile status occupies its own row so the first message cannot sit underneath it', () => {
+  const desktop = declarations('.conversation-status', [desktopQuery]);
+  assert.equal(desktop.position, 'sticky', 'desktop retains its existing overlay');
+  assert.equal(desktop.height, '0', 'desktop history sizing remains unchanged');
+  for (const media of [[compactQuery], [desktopQuery, compactQuery]]) {
+    const status = declarations('.conversation-status', media);
+    assert.equal(status.position, 'static', 'the status scrolls with the natural phone page');
+    assert.equal(status.height, 'auto', 'wrapped status lines must reserve their actual height');
+    assert.ok(parseFloat(status['margin-bottom']) > 0, 'the first message begins below the entire status strip');
+    assert.equal(declarations('.conversation', media).overflow, 'visible', 'the fix adds no separate phone history scroller');
+  }
+});
+
 test('crowded mobile actions keep Send on the first row without changing native submission order', () => {
   const classes = node => node.attributes?.properties.find(attribute => ts.isJsxAttribute(attribute)
     && attribute.name.text === 'className')?.initializer?.text;

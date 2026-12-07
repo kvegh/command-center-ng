@@ -23,6 +23,7 @@ export const isClaudeId = id => typeof id === 'string' && id.startsWith('claude-
 export const MAX_CLAUDE_BRANCH_LINKS = 256;
 const sessionId = id => { if (!isClaudeId(id)) throw fail('Choose a valid local Claude session.', 400); return id.slice(7); };
 const subagentNames = new WeakMap();
+const historyPageSize = 600;
 
 function rememberSubagents(agent, message) {
   if (!agent.nativeSessionId || message.session_id !== agent.nativeSessionId) return;
@@ -85,8 +86,10 @@ function put(agent, record) {
   const index = agent.messages.findIndex(item => item.id === record.id);
   const previous = agent.messages[index];
   if (previous?.timestamp && record.timestampSource === 'received') record = { ...record, timestamp: previous.timestamp, timestampSource: previous.timestampSource };
-  if (index < 0) agent.messages.push(record); else agent.messages[index] = { ...agent.messages[index], ...record };
-  agent.messages = agent.messages.slice(-600);
+  // Replace the list on live updates so pending history reads can detect them.
+  // Already loaded history must never disappear as new activity arrives.
+  agent.messages = index < 0 ? [...agent.messages, record]
+    : agent.messages.map((item, position) => position === index ? { ...item, ...record } : item);
   if (record.type === 'activity') agent.activity = { text: (record.activityTitle || record.text.split('\n')[0]).slice(0, 180), state: record.state };
 }
 
@@ -224,45 +227,93 @@ export class ClaudeSessions extends EventEmitter {
     branch.parentId = source.id; branch.name = name; branch.goal = source.goal; branch.freshBranch = true;
     this.changed(branch); return branch;
   }
-  async refresh(agent) {
-    this.ready(); if (this.runs.has(agent.id) || agent.newSession) return;
+  async refresh(agent, { cursor } = {}) {
+    this.ready();
+    const run = this.runs.get(agent.id);
+    if (cursor !== undefined && (typeof cursor !== 'string' || !cursor || cursor.length > 512 || cursor !== agent.olderCursor)) {
+      throw fail('This Claude history page is no longer current. Refresh the conversation before loading earlier messages.', 409);
+    }
+    if (!cursor && (run || agent.newSession)) return;
     const before = JSON.stringify([agent.canSend, agent.externalSession, agent.thread.status, agent.observeError, agent.managementNotice, agent.name]);
     const previousMessages = agent.messages;
-    // Disk observation must not overwrite a run or newer native messages received
-    // while SDK reads were pending. Collect first, then apply one current result.
-    const current = () => !this.runs.has(agent.id) && agent.messages === previousMessages;
+    // Disk observation must not overwrite live work or another history page
+    // applied while these native reads were pending.
+    const current = () => this.records.get(agent.id) === agent && this.runs.get(agent.id) === run && agent.messages === previousMessages;
     let info, version, messages, active, activeError;
     try {
       info = await this.sdk.getSessionInfo(agent.nativeSessionId, { dir: agent.cwd });
       if (!info) throw fail('This local Claude conversation is no longer available.', 404);
       version = Number.isFinite(info.lastModified) && Number.isFinite(info.fileSize) ? JSON.stringify([info.lastModified, info.fileSize]) : null;
-      if (version === null || version !== agent.historyVersion) {
+      if (cursor || version === null || version !== agent.historyVersion) {
         messages = await readClaudeMessages(this.sdk, agent.nativeSessionId, { dir: agent.cwd, includeSystemMessages: true });
       }
-      try { active = await this.active(); } catch (error) { activeError = error; }
+      if (!cursor) try { active = await this.active(); } catch (error) { activeError = error; }
     } catch (error) {
-      if (!current()) return;
-      if (error.status === 404) agent.canSend = false;
+      if (!current()) {
+        if (cursor) throw fail('Claude history changed while this page was loading. Try loading earlier messages again.', 409);
+        return;
+      }
+      if (!cursor && error.status === 404) agent.canSend = false;
       throw error;
     }
-    if (!current()) return;
-    if (messages) {
-      const previous = new Map(previousMessages.map(message => [message.id, message]));
-      agent.messages = []; subagentNames.delete(agent);
-      // A spawning Agent call may precede the visible history window.
-      for (const message of messages) rememberSubagents(agent, message);
-      for (const message of messages.slice(-600)) addClaudeMessage(agent, message);
-      for (const message of agent.messages) if (!message.timestamp && previous.get(message.id)?.timestamp) {
-        const before = previous.get(message.id); message.timestamp = before.timestamp; message.timestampSource = before.timestampSource;
-      }
-      agent.historyVersion = version;
+    if (!current()) {
+      if (cursor) throw fail('Claude history changed while this page was loading. Try loading earlier messages again.', 409);
+      return;
     }
-    if (info.customTitle) agent.name = info.customTitle;
-    if (activeError) { agent.canSend = false; agent.managementNotice = activeError.message; agent.observeError = activeError.message; }
-    else {
-      agent.externalSession = active.has(agent.nativeSessionId); agent.canSend = !agent.externalSession;
-      agent.managementNotice = agent.externalSession ? 'Claude is running in another local process. This tab follows its transcript; send and interrupt become available after that process releases the session.' : null;
-      agent.thread.status = { type: agent.externalSession ? 'active' : 'idle' }; agent.observeError = null;
+    if (messages) {
+      // SDK projection owns native chain filtering and still reads the session
+      // as before. Page the rendered view by UUID, not offsets that shift when
+      // new rows arrive. The boundary is in memory only, never another transcript.
+      const end = cursor ? messages.findIndex(message => message.uuid === cursor) : messages.length;
+      if (end < 0) throw fail('The earlier Claude history boundary is unavailable. Reopen the conversation to read its current native history.', 409);
+      const loadedStart = agent.historyStartId ? messages.findIndex(message => message.uuid === agent.historyStartId) : -1;
+      const start = cursor ? Math.max(0, end - historyPageSize)
+        : loadedStart >= 0 ? loadedStart : Math.max(0, messages.length - historyPageSize);
+      const projection = { ...agent, messages: [] };
+      // A spawning Agent call may precede the requested window.
+      for (const message of messages) rememberSubagents(projection, message);
+      for (const message of messages.slice(start, end)) addClaudeMessage(projection, message);
+      const previous = new Map(previousMessages.map(message => [message.id, message]));
+      for (const message of projection.messages) if (!message.timestamp && previous.get(message.id)?.timestamp) {
+        const old = previous.get(message.id); message.timestamp = old.timestamp; message.timestampSource = old.timestampSource;
+      }
+      if (cursor) {
+        // Prepending cannot replace newer live/tool results with an older tool
+        // request, or change the current model, activity, permissions or requests.
+        agent.messages = [...projection.messages.filter(message => !previous.has(message.id)), ...previousMessages];
+      } else {
+        const incomingIds = new Set(projection.messages.map(message => message.id));
+        const restored = []; let position = 0;
+        for (const message of projection.messages) {
+          if (previous.has(message.id)) {
+            while (position < previousMessages.length && previousMessages[position].id !== message.id) {
+              const retained = previousMessages[position++];
+              if (!incomingIds.has(retained.id)) restored.push(retained);
+            }
+            if (position < previousMessages.length) position++;
+          }
+          restored.push(message);
+        }
+        restored.push(...previousMessages.slice(position).filter(message => !incomingIds.has(message.id)));
+        agent.messages = restored;
+        agent.model = projection.model;
+        agent.currentTurnModel = projection.currentTurnModel;
+        agent.activity = projection.activity;
+        agent.historyVersion = version;
+      }
+      const names = subagentNames.get(projection);
+      if (names) subagentNames.set(agent, names);
+      agent.historyStartId = messages[start]?.uuid;
+      agent.olderCursor = start > 0 ? messages[start].uuid : null;
+    }
+    if (!cursor) {
+      if (info.customTitle) agent.name = info.customTitle;
+      if (activeError) { agent.canSend = false; agent.managementNotice = activeError.message; agent.observeError = activeError.message; }
+      else {
+        agent.externalSession = active.has(agent.nativeSessionId); agent.canSend = !agent.externalSession;
+        agent.managementNotice = agent.externalSession ? 'Claude is running in another local process. This tab follows its transcript; send and interrupt become available after that process releases the session.' : null;
+        agent.thread.status = { type: agent.externalSession ? 'active' : 'idle' }; agent.observeError = null;
+      }
     }
     const after = JSON.stringify([agent.canSend, agent.externalSession, agent.thread.status, agent.observeError, agent.managementNotice, agent.name]);
     if (messages || before !== after) this.changed(agent);
