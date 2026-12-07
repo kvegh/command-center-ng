@@ -155,9 +155,9 @@ python3.12 -m unittest discover -s tests -p 'test_command_center_codex_boot.py' 
 The Codex boot fixtures use disposable local files and command substitutes to
 check enable-only registration, native profile preservation, repeat behavior
 and refusal of conflicting units. They do not start a daemon or user manager;
-a real reboot remains a separate acceptance check. Use already available
-Python, Ansible, PyYAML and `systemd-analyze`; ask before installing anything
-missing.
+a real reboot remains a separate acceptance check. The fixtures need existing
+Python, Ansible and PyYAML. Check the rendered unit separately with an available
+host `systemd-analyze --user verify` command. Ask before installing missing tools.
 
 Passing these checks does not prove a real deployment; that needs a run of the
 job template against a disposable RHEL 9 VM, a health check, a browser login
