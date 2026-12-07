@@ -24,6 +24,7 @@ command_center_proxy_address: 192.0.2.1
 # command_center_port: 4242
 # command_center_project_dir: <home>/ccng-wd   # workspace of CCNG agents and Beads
 # command_center_codex_package: "@openai/codex@0.167.0"
+# command_center_codex_boot_start: false  # enable native Codex startup after reboot
 
 # Optional: saved Codex login (the whole ~/.codex/auth.json), restored only if
 # the account has none. Keep it encrypted (Ansible Vault or an AAP credential).

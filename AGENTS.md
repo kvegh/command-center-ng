@@ -1104,3 +1104,21 @@ ownership, unknown-delivery guards and native history. Claude has no archive API
 release its settled owned process with input EOF only after verified parent receipt.
 Other deferred Claude integration remains deferred. The user explicitly directed
 **deployment later** during this implementation; do not deploy 1.47.0 until asked.
+
+## Approved Codex daemon boot-start trigger — 2026-12-07
+
+The user approved one owner-level systemd boot-start unit invoking the existing
+`codex app-server daemon start`, with the same account, selected executable,
+`CODEX_HOME` and stable tool PATH. Enable it without `--now`; preserve the running
+daemon and active work. Native Codex retains its PID-based lifecycle. This is
+boot registration, not a replacement supervisor or a restart/retry loop.
+
+This narrowly supersedes the earlier native-bootstrap-only boundary for this
+approved trigger. Native bootstrap does not itself configure reboot startup.
+Do not bootstrap, upgrade, restart native work, enable remote control or change
+credentials/permissions as part of this setup. Existing user lingering remains
+unchanged. A user unit can order another user unit, not a system-manager service;
+retain CCNG's existing reconnect behavior for late native readiness. The
+explicit deployment opt-in defaults off and requires existing boot-manager
+availability. Document the approved selection and actual installation separately
+from next-boot acceptance. A host reboot still requires separate agreement.

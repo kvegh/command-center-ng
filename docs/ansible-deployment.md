@@ -19,7 +19,8 @@ the play provides what that installer cannot do without a terminal.
    Beads CLIs (npm) and the pinned Dolt binary into `~/.local/bin`, restores a
    saved Codex login if none exists, starts the Codex daemon, initializes the
    workspace tracker, runs `install.sh` when the checkout changed and writes
-   `etc/config.conf`.
+   `etc/config.conf`. An explicit Codex boot option registers future startup
+   without changing the existing start-if-absent behavior.
 6. Installs `/etc/systemd/system/command-center-ng.service` (launcher run
    through `/bin/sh`, because SELinux denies systemd executing files in the
    home directory), starts it and waits
@@ -42,6 +43,7 @@ See `ansible/examples/deployment-vars.example.yml`.
 | `command_center_port` | `4242` | Listener port. |
 | `command_center_project_dir` | `~/ccng-wd` | Workspace of CCNG agents and its Beads tracker. |
 | `command_center_codex_package` | `@openai/codex@0.167.0` | Codex CLI package. |
+| `command_center_codex_boot_start` | `false` | Register and enable the native Codex boot trigger; accepts YAML booleans only. |
 | `command_center_codex_auth_json` | unset | Whole saved `~/.codex/auth.json`; secret. |
 
 Fixed paths: source `~/.local/src/command-center-ng`, installation
@@ -76,7 +78,50 @@ Claude settings, not in the unit.
 The play creates `~/ccng-wd` and runs
 `bd init --shared-server --non-interactive --skip-agents --skip-hooks` there
 once (skipped when `.beads` exists). It sets no custom states, Beads settings
-or boot unit. Native Beads owns its shared Dolt server.
+or Beads boot unit. Native Beads owns its shared Dolt server.
+
+## Optional Codex startup after reboot
+
+Set `command_center_codex_boot_start: true` to register and enable the owner-level
+`codex-app-server-start.service`. Default `false` leaves any existing boot unit
+untouched. This play already enables user lingering; the opt-in also makes its
+user manager available to register the unit. It retains the existing default
+`~/.codex` profile, `~/.local/bin/codex` executable and application tool PATH.
+There is no new profile selector or change to the saved-login handling above.
+
+The `Type=oneshot`, `RemainAfterExit=yes` unit invokes native
+`codex app-server daemon start` at user-manager boot. Registration enables it
+without `--now` or a start/restart action, and refuses conflicting units. There
+is no stop command, restart policy, native bootstrap, upgrade or remote-control
+change. The play's separate existing start-if-absent step remains: a normal
+first deployment still starts an unavailable daemon and reuses a running one.
+Boot registration does not restart or adopt that running daemon.
+
+`Before=command-center-ng.service` orders startup only when CCNG also uses a
+user unit. This play installs CCNG under the system manager, so its existing
+native reconnection handles Codex becoming ready later. No cross-manager
+supervisor or startup wrapper is added.
+
+As the selected account, registration and current readiness can be checked with:
+
+```sh
+systemctl --user is-enabled codex-app-server-start.service
+codex app-server daemon version
+```
+
+Current readiness may come from an earlier manual or deployment start. It does
+not prove cold-boot startup. After a separately authorized reboot, inspect this
+boot's unit journal and native readiness before manually starting anything:
+
+```sh
+journalctl --user -b -u codex-app-server-start.service --no-pager
+codex app-server daemon version
+```
+
+Native `daemon start` and `daemon bootstrap` launch PID-backed processes rather
+than an OS boot service. Bootstrap is not a substitute for this registration and
+can restart a managed daemon. See the
+[native lifecycle documentation](https://github.com/openai/codex/blob/main/codex-rs/app-server-daemon/README.md).
 
 ## Native Codex questions
 
@@ -104,7 +149,15 @@ Do not run the playbook against the development machine.
 ansible-playbook --syntax-check -i ansible/examples/inventory.example.yml \
   ansible/deploy_command_center.yml
 ansible-lint --offline ansible/ collections/
+python3.12 -m unittest discover -s tests -p 'test_command_center_codex_boot.py' -v
 ```
+
+The Codex boot fixtures use disposable local files and command substitutes to
+check enable-only registration, native profile preservation, repeat behavior
+and refusal of conflicting units. They do not start a daemon or user manager;
+a real reboot remains a separate acceptance check. Use already available
+Python, Ansible, PyYAML and `systemd-analyze`; ask before installing anything
+missing.
 
 Passing these checks does not prove a real deployment; that needs a run of the
 job template against a disposable RHEL 9 VM, a health check, a browser login

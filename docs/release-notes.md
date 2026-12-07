@@ -3,6 +3,14 @@
 The [README](../README.md) is for installation and first use. These notes keep
 version history separate from current [usage](usage.md).
 
+## 1.50.0 — Register native Codex startup after reboot
+
+The Ansible deployment adds optional `command_center_codex_boot_start`, disabled
+by default. It registers and enables an owner-level boot trigger for the existing
+native Codex daemon, retaining the account's default profile and tool PATH.
+Registration leaves a running daemon intact, without native bootstrap or remote
+control. The lean play keeps its existing lingering and start-if-absent setup.
+
 ## 1.49.2 — Resize the page above the mobile keyboard
 
 Request native keyboard content resizing on supporting browsers, including

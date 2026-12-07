@@ -188,7 +188,10 @@ The [Ansible deployment](docs/ansible-deployment.md) installs CCNG on RHEL 9 as 
 system service of one account (created if missing), with Codex, Beads and Dolt,
 a restored saved Codex login, the `~/ccng-wd` workspace and its first Beads
 tracker. It deploys no password: behind an HTTPS htpasswd proxy, the first visit
-sets it (the app's protected-proxy mode).
+sets it (the app's protected-proxy mode). An optional
+[Codex boot trigger](docs/ansible-deployment.md#optional-codex-startup-after-reboot)
+registers native daemon startup after reboot, retaining that account's profile
+and tool PATH; registration leaves a running daemon intact.
 
 ## Protect access before first start
 

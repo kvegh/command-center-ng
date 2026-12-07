@@ -50,6 +50,22 @@ actual Vibe/browser acceptance are distinct outcomes.
 The frontend direction is React, TypeScript, Vite, and plain CSS. Browser access
 does not imply any selected public hosting or remote-access arrangement.
 
+### Native Codex startup after reboot
+
+An explicit `command_center_codex_boot_start: true` deployment option registers
+an owner-level oneshot trigger for the existing native daemon. Default `false`
+preserves existing boot units. Retain the lean play's user-lingering setup,
+default native profile, local Codex executable and tool PATH. Registration
+enables the unit without `--now`; normal deployment still starts an absent
+daemon through its separate existing step and reuses a running one.
+
+Invoke only native `codex app-server daemon start` from the boot unit; add no
+daemon replacement, stop command, restart policy, bootstrap or remote-control
+change. Order before CCNG when both units belong to the user manager.
+System-managed CCNG retains its existing native reconnection instead of adding
+cross-manager startup machinery. Distinguish installed/enabled registration and
+current readiness from startup after a separately authorized reboot.
+
 ### Application password setup
 
 Fresh setups use a user-chosen application password; preserve existing passwords.

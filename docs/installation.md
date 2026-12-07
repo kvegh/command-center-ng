@@ -204,7 +204,9 @@ explicit opt-in and [Ansible deployment](ansible-deployment.md) for its guard.
    It runs in the background; its starting terminal can close. CCNG only connects
    to the existing daemon and never starts a replacement. Reuse a running daemon;
    do not restart it while agents are working. After reboot, start it again if
-   not already running; the installer does not configure native boot autostart.
+   not already running. The shell installer does not configure native boot autostart;
+   an explicit [Ansible Codex boot option](ansible-deployment.md#optional-codex-startup-after-reboot)
+   can register startup separately.
 5. Apply the [external access protection](#protect-access-before-first-start)
    appropriate for your listener before exposing CCNG. For local use, first run
    `node "$HOME/commandcenter-ng/server/password.mjs"`
@@ -601,12 +603,22 @@ for the listening options. Stop the foreground app with Ctrl+C.
 
 ## User-level systemd service
 
-This service starts CCNG only; it does not start or enable the native Codex
-daemon. A daemon process does not survive reboot. This installer does not enable
-native bootstrap or verify separately configured native boot autostart.
-After reboot, start the daemon separately if it is not already running, using
-the same account/tool PATH. Saved native login and history are not erased by
-the process stopping.
+This launcher-managed service starts CCNG only; it does not start or enable the
+native Codex daemon. A daemon process does not survive reboot. The shell installer
+does not configure native boot startup. Native `daemon bootstrap` also uses
+PID-backed processes rather than installing an OS boot service.
+
+The optional [Ansible Codex boot trigger](ansible-deployment.md#optional-codex-startup-after-reboot)
+registers a separate owner-level unit using that account's default native profile
+and tool PATH. Registration enables future startup without starting or restarting
+a current daemon; the play's existing start-if-absent step remains separate.
+Its ordering applies before a CCNG user unit; a system-managed CCNG service uses
+its existing reconnection when native Codex starts later. Registration checks do
+not establish that a real reboot has succeeded.
+
+Without separately configured boot startup, run `codex app-server daemon start`
+after reboot if the daemon is not already running, using the same account/tool
+PATH. Saved native login and history are not erased by the process stopping.
 
 The installed launcher can manage Command Center as a user service. No sudo is
 needed. Update the installation first so its launcher includes the service

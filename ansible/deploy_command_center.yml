@@ -33,6 +33,7 @@
         that:
           - ansible_facts.distribution == 'RedHat' and ansible_facts.distribution_major_version == '9'
           - ansible_facts.architecture in ccng_dolt
+          - command_center_codex_boot_start | default(false) is boolean
           - command_center_user is defined
           - command_center_revision is defined
           # The app refuses browser-first password setup without an HTTPS origin.
@@ -63,6 +64,13 @@
       ansible.builtin.command:
         argv: [loginctl, enable-linger, "{{ ccng_user }}"]
         creates: "/var/lib/systemd/linger/{{ ccng_user }}"
+
+    - name: Make the owner manager available for selected Codex boot registration
+      no_log: true
+      ansible.builtin.systemd_service:
+        name: "user@{{ ccng_account.uid }}.service"
+        state: started
+      when: command_center_codex_boot_start | default(false)
 
     # Plain HTTP on the internal network; TLS and Basic auth are on the proxy.
     # Only the proxy may reach the port (direct access would skip htpasswd).
@@ -156,6 +164,107 @@
           changed_when: true
           timeout: 120
           when: ccng_codex_daemon.rc != 0 or (ccng_codex_daemon.stdout | from_json).status | default('') != 'running'
+
+        # Native Codex owns daemon lifecycle; this optional owner unit supplies
+        # only boot startup. See docs/ansible-deployment.md#optional-codex-startup-after-reboot.
+        - name: Configure optional Codex startup after reboot
+          no_log: true
+          when: command_center_codex_boot_start | default(false)
+          block:
+            - name: Inspect owner unit directories without following links
+              ansible.builtin.stat:
+                path: "{{ item }}"
+                follow: false
+                get_checksum: false
+              loop:
+                - "{{ ccng_home }}/.config"
+                - "{{ ccng_home }}/.config/systemd"
+                - "{{ ccng_home }}/.config/systemd/user"
+              register: ccng_codex_boot_directories
+
+            - name: Preserve foreign or linked owner unit directories
+              ansible.builtin.assert:
+                that:
+                  - >-
+                    not item.stat.exists or
+                    (item.stat.isdir | default(false) and
+                     not (item.stat.islnk | default(false)) and
+                     item.stat.uid == ccng_account.uid | int)
+                quiet: true
+                fail_msg: User manager directories must be real directories owned by the selected account.
+              loop: "{{ ccng_codex_boot_directories.results }}"
+
+            - name: Inspect system-wide user-unit conflicts
+              ansible.builtin.stat:
+                path: "{{ item }}"
+                follow: false
+                get_checksum: false
+              loop:
+                - /etc/systemd/user/codex-app-server-start.service
+                - /usr/lib/systemd/user/codex-app-server-start.service
+              register: ccng_codex_boot_global_units
+
+            - name: Preserve unrelated system-wide user units
+              ansible.builtin.assert:
+                that: not item.stat.exists
+                quiet: true
+                fail_msg: A system-wide Codex boot unit already exists; choose its migration before owner registration.
+              loop: "{{ ccng_codex_boot_global_units.results }}"
+
+            - name: Inspect any existing Codex owner boot unit
+              ansible.builtin.stat:
+                path: "{{ ccng_home }}/.config/systemd/user/codex-app-server-start.service"
+                follow: false
+                get_checksum: false
+              register: ccng_codex_boot_unit
+
+            - name: Read an existing regular Codex boot unit
+              ansible.builtin.slurp:
+                src: "{{ ccng_home }}/.config/systemd/user/codex-app-server-start.service"
+              register: ccng_codex_boot_unit_content
+              when:
+                - ccng_codex_boot_unit.stat.isreg | default(false)
+                - not (ccng_codex_boot_unit.stat.islnk | default(false))
+                - ccng_codex_boot_unit.stat.uid == ccng_account.uid | int
+
+            - name: Preserve unrelated or linked Codex boot units
+              ansible.builtin.assert:
+                that:
+                  - >-
+                    not ccng_codex_boot_unit.stat.exists or
+                    (ccng_codex_boot_unit.stat.isreg | default(false) and
+                     not (ccng_codex_boot_unit.stat.islnk | default(false)) and
+                     ccng_codex_boot_unit.stat.uid == ccng_account.uid | int and
+                     (ccng_codex_boot_unit_content.content | default('') | b64decode).startswith(
+                       '# Managed by Command Center Ansible deployment\n# Codex owns the existing native app-server daemon;'))
+                quiet: true
+                fail_msg: An existing Codex boot unit needs deliberate migration before this playbook can manage it.
+
+            - name: Create missing private owner unit directories
+              ansible.builtin.file:
+                path: "{{ item.item }}"
+                state: directory
+                mode: "0700"
+              when: not item.stat.exists
+              loop: "{{ ccng_codex_boot_directories.results }}"
+
+            - name: Install the selected Codex owner boot-start unit
+              ansible.builtin.template:
+                src: templates/codex-app-server-start.service.j2
+                dest: "{{ ccng_home }}/.config/systemd/user/codex-app-server-start.service"
+                mode: "0600"
+              register: ccng_codex_boot_template
+
+            - name: Enable Codex at owner boot without starting or restarting native work
+              ansible.builtin.systemd_service:
+                name: codex-app-server-start.service
+                scope: user
+                enabled: true
+                daemon_reload: "{{ ccng_codex_boot_template.changed }}"
+              environment:
+                HOME: "{{ ccng_home }}"
+                XDG_RUNTIME_DIR: "/run/user/{{ ccng_account.uid }}"
+                DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ ccng_account.uid }}/bus"
 
         # Beads only: no custom states, settings or boot unit. The shell only
         # adds a private umask (command has none).
