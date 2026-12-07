@@ -9,7 +9,8 @@ import ts from 'typescript';
 
 const require = createRequire(import.meta.url);
 const compile = source => ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React } }).outputText
-  .replace(/from ['"]react['"]/, `from '${pathToFileURL(require.resolve('react')).href}'`);
+  .replace(/from ['"]react['"]/, `from '${pathToFileURL(require.resolve('react')).href}'`)
+  .replace(/from ['"]\.\.\/server\/message-visibility\.mjs['"]/g, `from '${new URL('../server/message-visibility.mjs', import.meta.url).href}'`);
 const source = await readFile(new URL('../src/native-message-questions.tsx', import.meta.url), 'utf8');
 const { NativeMessageQuestions, NativeMessageQuestionItem } = await import('data:text/javascript;base64,' + Buffer.from(compile(source)).toString('base64'));
 const groupsSource = await readFile(new URL('../src/activity-groups.tsx', import.meta.url), 'utf8');

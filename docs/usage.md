@@ -29,11 +29,10 @@ background tint of the compact title folder tab attached to the input below.
 Status/frame colours remain independent; inactive top tabs, the adjacent selector and status indicators
 stay on neutral backgrounds. Choose **cyan**, **violet**, **green**, **blue**,
 **teal** or **rose**. Older saved amber choices become blue, leaving amber for
-attention states and preserving other preferences. Live activity and input receipts appear in a compact overlay at the top of the
-conversation, below the selected top tab. Its background keeps the text readable
-while it can cover older history; it does not take space from the input. When
-more history is available, **Load earlier messages** sits before this overlay
-so the status background cannot cover the control at the start of the chat. The
+attention states and preserving other preferences. Live activity and input receipts appear at the top of the conversation.
+On phones, the status strip occupies its own space above the messages, including
+when its text wraps. Desktop retains its compact floating overlay. When more
+history is available, **Load earlier messages** sits before the strip. The
 version badge sits between the top-right branding and Sign out, including on
 narrow layouts. The redundant local-workspace footer is omitted.
 Tab order, chat colours, text drafts and reading positions use existing browser
@@ -354,6 +353,25 @@ steps. Original history/files/tasks stay in place. Native permissions, credentia
 callbacks and running operations are not transferred; task states/owners are not
 automatically copied. Original chats retain monitoring responsibility until an
 explicit operational handoff is reconciled. Holds, withdrawals and pauses remain.
+
+### Loading earlier conversation
+
+**Load earlier messages** is available for Codex and Claude chats when the native
+history has older content. A click keeps history already loaded and moves past
+pages containing only hidden background controls or tool activity to find an
+older user/assistant exchange. Each action reads at most ten native pages and
+shows loading, failure, end-of-history or the bounded-scan result. If it reaches
+the limit, use the same control again to continue; no background loop runs.
+The **Show subagent messages** choice also applies to what counts as an older
+visible exchange.
+
+Claude initially projects the latest 600 native messages, with earlier messages
+available through this control. Already loaded messages remain after native
+refreshes and new activity. CCNG still uses the existing SDK full-session read
+to preserve native chain filtering and provenance; the display pages are bounded,
+but this is not incremental disk reading. No second transcript store or native
+agent turn is created by loading history. Reloading the backend or closing and
+reopening a tab begins again with its recent window; native history stays intact.
 
 ### New-chat native review defaults
 
