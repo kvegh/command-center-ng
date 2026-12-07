@@ -3778,3 +3778,40 @@ design. Browsers ignoring the hint retain their own behavior. This focused patch
 does not reinstate the withdrawn pullable layout or change native permissions.
 Record source/deployed checks and remaining phone acceptance in the existing
 Beads issue. Implementation: `3683bb2c8c35ecc274d0b5e2bb87369b900c2267`.
+
+
+## 2026-12-07 — Start the existing native Codex daemon at user-manager boot
+
+Decision date: 2026-12-07, Europe/Vienna (CET); exact user-message time is unknown.
+After reporting that Codex chats appeared only after a manual daemon start
+following reboot, the user approved the prepared owner-level boot trigger and
+requested deployment-playbook, documentation and decision-history coverage.
+
+Use one optional `codex-app-server-start.service` to invoke the existing native
+`codex app-server daemon start` at user-manager startup. Native start/bootstrap
+use detached PID-backed processes; their durable installation state does not
+register an OS boot service. A boot trigger addresses that missing startup
+without replacing Codex lifecycle management or adding a supervisor.
+
+The deployment input `command_center_codex_boot_start` defaults to false. Explicit
+true uses the same account, default `~/.codex` profile, existing local executable
+and tool PATH. It installs/enables the oneshot unit without `--now`; add no stop
+command, restart policy, native bootstrap or remote-control enablement. Preserve
+the beta play's existing lingering, optional saved-login restoration and separate
+start-if-absent step. Boot registration itself does not execute or adopt the
+running daemon, upgrade a package or change authentication.
+
+The unit orders before CCNG only when both belong to the user manager. The lean
+deployment retains its system-managed CCNG service, whose existing native
+reconnection handles Codex becoming ready later. Do not add cross-manager
+startup dependencies, another task include or change service ownership. Enabled
+registration and current daemon readiness are separate from cold-boot acceptance;
+the approval does not authorize a reboot.
+
+This explicitly supersedes the native-bootstrap-only/no-substituted-startup
+boundary recorded on 2026-11-11 only for this approved Codex boot trigger.
+Other providers, daemon lifecycle operations and native permissions retain their
+existing boundaries. The application still connects to the native daemon and
+does not manage it from its chat reader or restoration path.
+
+Implementation: `17c331be5d6df42a8714d423cf462bd398a52d23`.
