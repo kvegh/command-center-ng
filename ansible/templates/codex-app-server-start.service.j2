@@ -1,0 +1,17 @@
+# Managed by Command Center Ansible deployment
+# Codex owns the existing native app-server daemon; this unit only starts it at boot.
+[Unit]
+Description=Start the existing local Codex app-server daemon
+Before=command-center-ng.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory={{ ccng_home | replace('%', '%%') }}
+Environment={{ ('HOME=' ~ ccng_home) | replace('%', '%%') | to_json }}
+Environment={{ ('CODEX_HOME=' ~ ccng_codex_home) | replace('%', '%%') | to_json }}
+Environment={{ ('PATH=' ~ command_center_path) | replace('%', '%%') | to_json }}
+ExecStart={{ ccng_codex_boot_executable.stdout | replace('%', '%%') | to_json }} app-server daemon start
+
+[Install]
+WantedBy=default.target

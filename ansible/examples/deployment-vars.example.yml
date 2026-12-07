@@ -20,5 +20,7 @@ command_center_first_password_setup: htpasswd-proxy
 #   auto_compact_enabled: 'false'
 #   compaction_enabled: 'false'
 # command_center_beads_boot_start: false
+# Requires an existing boot-enabled user manager; enables only, without starting Codex now.
+# command_center_codex_boot_start: false
 # Create the fresh application password through the protected browser opening.
 # Existing application authentication is preserved; no setup code is used.

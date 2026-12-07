@@ -20,6 +20,7 @@
     command_center_claude_environment: "{{ command_center_claude_environment | default(ccng_default_claude_environment) }}"
     command_center_beads_config: "{{ command_center_beads_config | default(ccng_default_beads_config) }}"
     command_center_beads_boot_start: "{{ command_center_beads_boot_start | default(ccng_default_beads_boot_start) }}"
+    command_center_codex_boot_start: "{{ command_center_codex_boot_start | default(ccng_default_codex_boot_start) }}"
 
 - name: Resolve the application PATH after installation paths are known
   ansible.builtin.set_fact:
@@ -29,6 +30,7 @@
   ansible.builtin.assert:
     that:
       - command_center_revision is match('^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$')
+      - command_center_codex_boot_start is boolean
       - command_center_connection_type in ['http', 'https']
       - command_center_first_password_setup in ['disabled', 'htpasswd-proxy']
       - >-

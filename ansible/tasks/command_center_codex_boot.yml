@@ -1,0 +1,118 @@
+---
+# Native Codex owns lifecycle; systemd supplies only the missing boot trigger.
+# See docs/ansible-deployment.md#optional-codex-startup-after-reboot.
+- name: Read the existing owner manager's boot availability
+  ansible.builtin.command:
+    argv: [/usr/bin/loginctl, show-user, "{{ command_center_user }}", --property=Linger, --value]
+  register: ccng_codex_boot_linger
+  changed_when: false
+  failed_when: false
+
+- name: Require an existing boot-enabled user manager without changing login policy
+  ansible.builtin.assert:
+    that:
+      - ccng_codex_boot_linger.rc == 0
+      - ccng_codex_boot_linger.stdout | trim == 'yes'
+    quiet: true
+    fail_msg: >-
+      Codex boot startup requires an existing lingering user manager. Provision it
+      deliberately first, or use the separately selected Beads boot setup.
+
+# Ansible has no PATH-lookup module. POSIX command -v resolves the same executable
+# the selected account already uses, without executing Codex or a login shell.
+# See docs/ansible-deployment.md#optional-codex-startup-after-reboot.
+- name: Resolve the existing Codex executable on the selected application PATH
+  ansible.builtin.command:
+    argv: [/bin/sh, -c, command -v codex]
+  register: ccng_codex_boot_executable
+  changed_when: false
+
+- name: Require one absolute native executable path for the boot unit
+  ansible.builtin.assert:
+    that:
+      - ccng_codex_boot_executable.stdout is match('^/[^\r\n]+$')
+    quiet: true
+    fail_msg: Codex must already be executable through the selected application's absolute PATH.
+
+- name: Inspect owner unit directories without following links
+  ansible.builtin.stat:
+    path: "{{ item }}"
+    follow: false
+    get_checksum: false
+  loop:
+    - "{{ ccng_home }}/.config"
+    - "{{ ccng_home }}/.config/systemd"
+    - "{{ ccng_home }}/.config/systemd/user"
+  register: ccng_codex_boot_directories
+
+- name: Preserve foreign or linked owner unit directories
+  ansible.builtin.assert:
+    that:
+      - >-
+        not item.stat.exists or
+        (item.stat.isdir | default(false) and not (item.stat.islnk | default(false)) and
+         item.stat.uid == ccng_user_uid | int)
+    quiet: true
+    fail_msg: User manager directories must be real directories owned by the selected account.
+  loop: "{{ ccng_codex_boot_directories.results }}"
+
+- name: Inspect the Codex owner unit and global user-unit conflicts
+  ansible.builtin.stat:
+    path: "{{ item }}"
+    follow: false
+    get_checksum: false
+  loop:
+    - "{{ ccng_home }}/.config/systemd/user/codex-app-server-start.service"
+    - /etc/systemd/user/codex-app-server-start.service
+    - /usr/lib/systemd/user/codex-app-server-start.service
+  register: ccng_codex_boot_units
+
+- name: Read an existing owned regular Codex boot unit
+  ansible.builtin.slurp:
+    src: "{{ ccng_home }}/.config/systemd/user/codex-app-server-start.service"
+  register: ccng_codex_boot_unit_content
+  when:
+    - ccng_codex_boot_units.results[0].stat.isreg | default(false)
+    - not (ccng_codex_boot_units.results[0].stat.islnk | default(false))
+    - ccng_codex_boot_units.results[0].stat.uid == ccng_user_uid | int
+
+- name: Refuse to replace an unrelated or linked Codex boot service
+  ansible.builtin.assert:
+    that:
+      - not ccng_codex_boot_units.results[1].stat.exists
+      - not ccng_codex_boot_units.results[2].stat.exists
+      - >-
+        not ccng_codex_boot_units.results[0].stat.exists or
+        (ccng_codex_boot_units.results[0].stat.isreg | default(false) and
+         not (ccng_codex_boot_units.results[0].stat.islnk | default(false)) and
+         ccng_codex_boot_units.results[0].stat.uid == ccng_user_uid | int and
+         (ccng_codex_boot_unit_content.content | default('') | b64decode).startswith(
+           '# Managed by Command Center Ansible deployment\n# Codex owns the existing native app-server daemon;'))
+    quiet: true
+    fail_msg: An existing Codex boot service needs deliberate migration before this playbook can manage it.
+
+- name: Create missing private owner unit directories
+  ansible.builtin.file:
+    path: "{{ item.item }}"
+    state: directory
+    mode: '0700'
+  when: not item.stat.exists
+  loop: "{{ ccng_codex_boot_directories.results }}"
+
+- name: Install the selected Codex owner boot-start unit
+  ansible.builtin.template:
+    src: codex-app-server-start.service.j2
+    dest: "{{ ccng_home }}/.config/systemd/user/codex-app-server-start.service"
+    mode: '0600'
+  register: ccng_codex_boot_template
+
+- name: Enable Codex at owner boot without starting or restarting native work
+  ansible.builtin.systemd_service:
+    name: codex-app-server-start.service
+    scope: user
+    enabled: true
+    daemon_reload: "{{ ccng_codex_boot_template.changed }}"
+  environment:
+    HOME: "{{ ccng_home }}"
+    XDG_RUNTIME_DIR: "/run/user/{{ ccng_user_uid }}"
+    DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ ccng_user_uid }}/bus"

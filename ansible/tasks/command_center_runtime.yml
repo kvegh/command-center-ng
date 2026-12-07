@@ -66,7 +66,7 @@
               'command_center_tls_server_name', 'command_center_tls_days',
               'command_center_codex_package', 'command_center_claude_environment',
               'command_center_beads_config',
-              'command_center_beads_boot_start']) | length == 0
+              'command_center_beads_boot_start', 'command_center_codex_boot_start']) | length == 0
         quiet: true
         fail_msg: Runtime settings may contain only documented Command Center deployment inputs.
 

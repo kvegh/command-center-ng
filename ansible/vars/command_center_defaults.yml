@@ -18,6 +18,7 @@ ccng_default_codex_package: "@openai/codex@0.167.0"
 ccng_default_claude_environment: {}
 ccng_default_beads_config: {}
 ccng_default_beads_boot_start: false
+ccng_default_codex_boot_start: false
 ccng_default_path: >-
   {{ [command_center_install_dir ~ '/tools/bin',
       command_center_install_dir ~ '/tools/node_modules/.bin',

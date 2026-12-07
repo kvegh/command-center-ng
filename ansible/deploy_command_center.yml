@@ -1,7 +1,7 @@
 ---
 # RHEL 9 only. Reuses an existing unprivileged account and native profiles.
 # Installs the app through its maintained installer, then enables its systemd
-# service. Codex/Beads services, login, permissions and project data are preserved.
+# service. Native work/profiles are preserved; owner boot units are opt-in.
 - name: Deploy Command Center NG on RHEL 9 using an existing account
   hosts: command_center
   gather_facts: false
@@ -479,6 +479,10 @@
 
         - name: Configure native structured questions with warning-only failures
           ansible.builtin.import_tasks: tasks/command_center_codex_questions.yml
+
+        - name: Enable the existing Codex daemon at owner boot only when requested
+          ansible.builtin.import_tasks: tasks/command_center_codex_boot.yml
+          when: command_center_codex_boot_start
 
         - name: Configure the application's selected HTTP or HTTPS connection
           ansible.builtin.import_tasks: tasks/command_center_tls.yml

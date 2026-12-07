@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import pwd
 import secrets
+import shlex
 import shutil
 import ssl
 import subprocess
@@ -140,6 +141,7 @@ class CommandCenterDeploymentTests(unittest.TestCase):
                 "command_center_install_dir == ccng_user_home ~ '/custom-app'",
                 "command_center_project_dir == ccng_user_home ~ '/ccng-wd'",
                 "command_center_path.startswith(command_center_install_dir ~ '/tools/')",
+                "command_center_codex_boot_start is sameas true",
                 "(command_center_install_dir ~ '/tools/bin') in command_center_path.split(':')",
                 "(command_center_install_dir ~ '/tools/node_modules/.bin') in command_center_path.split(':')",
             ]}},
@@ -148,7 +150,8 @@ class CommandCenterDeploymentTests(unittest.TestCase):
                                "command_center_port": 8181,
                                "command_center_revision": "selected-ref",
                                "command_center_manage_packages": False,
-                               "command_center_install_dir": str(self.work / "custom-app")})
+                               "command_center_install_dir": str(self.work / "custom-app"),
+                               "command_center_codex_boot_start": True})
 
     def test_fresh_deployment_uses_main_and_separate_default_app_and_workspace(self):
         self.run_tasks([
@@ -164,6 +167,7 @@ class CommandCenterDeploymentTests(unittest.TestCase):
                 "command_center_claude_environment == {}",
                 "command_center_beads_config == {}",
                 "command_center_beads_boot_start is sameas false",
+                "command_center_codex_boot_start is sameas false",
             ]}},
         ], {"ccng_user_home": str(self.work)})
 
@@ -532,6 +536,115 @@ esac
                 task["ansible.builtin.import_tasks"] = str(ANSIBLE / "tasks" / imported)
         return tasks
 
+    def codex_boot_fixture(self):
+        home, state, variables, environment = self.beads_boot_fixture()
+        (state / "linger").touch()
+        profile = home / "native profile%p"
+        profile.mkdir()
+        (profile / "auth.fixture").write_text("preserve existing native authentication")
+        (profile / "history.fixture").write_text("preserve existing native conversations")
+        variables.update({"ccng_codex_home": str(profile), "command_center_codex_boot_start": True})
+        native_calls = state / "codex-calls"
+        environment["CCNG_FIXTURE_CODEX_CALLS"] = str(native_calls)
+        codex = Path(environment["PATH"].split(":")[0]) / "codex"
+        codex.write_text('''#!/bin/sh
+set -eu
+printf '%s\\n' "$*" >> "$CCNG_FIXTURE_CODEX_CALLS"
+[ "$*" = 'app-server daemon start' ] || exit 99
+printf '{"status":"running","backend":"fixture-only"}\\n'
+''')
+        codex.chmod(0o755)
+        return home, state, variables, environment
+
+    def codex_boot_tasks(self, environment):
+        # Invoke actual Ansible task bodies with only manager executables and
+        # system unit search paths replaced by disposable fixtures.
+        tasks = yaml.safe_load((ANSIBLE / "tasks/command_center_codex_boot.yml").read_text())
+        binaries = Path(environment["PATH"].split(":")[0])
+        for task in tasks:
+            if "ansible.builtin.command" in task:
+                argv = task["ansible.builtin.command"]["argv"]
+                if argv[0] == "/usr/bin/loginctl":
+                    argv[0] = str(binaries / "loginctl")
+            if "ansible.builtin.template" in task:
+                task["ansible.builtin.template"]["src"] = str(
+                    ANSIBLE / "templates/codex-app-server-start.service.j2")
+            if task.get("register") == "ccng_codex_boot_units":
+                task["loop"] = [value if value.startswith("{{") else str(self.work / "global" / value.lstrip("/"))
+                                for value in task["loop"]]
+        return tasks
+
+    def test_codex_boot_enables_once_without_starting_native_work_and_preserves_profile(self):
+        home, state, variables, environment = self.codex_boot_fixture()
+        selected = {"name": "Exercise the opt-in boot registration", "block": self.codex_boot_tasks(environment),
+                    "when": "command_center_codex_boot_start | default(false)"}
+        self.run_tasks([selected], {**variables, "command_center_codex_boot_start": False}, environment)
+        self.assertFalse((home / ".config").exists())
+        self.assertFalse((state / "calls").exists())
+        self.run_tasks([selected], variables, environment)
+        repeated = self.run_tasks([selected], variables, environment)
+        self.assertRegex(repeated.stdout, r"changed=0\b")
+        calls = (state / "calls").read_text().splitlines()
+        self.assertEqual(calls.count("--user enable codex-app-server-start.service"), 1)
+        self.assertFalse(any(" start " in f" {call} " or " restart " in f" {call} "
+                             or call.startswith("enable-linger ") for call in calls))
+        self.assertFalse((state / "codex-calls").exists(), "registration must not execute native Codex")
+        profile = Path(variables["ccng_codex_home"])
+        self.assertEqual((profile / "auth.fixture").read_text(), "preserve existing native authentication")
+        self.assertEqual((profile / "history.fixture").read_text(), "preserve existing native conversations")
+        unit = home / ".config/systemd/user/codex-app-server-start.service"
+        self.assertEqual(unit.stat().st_mode & 0o777, 0o600)
+        # AAP EEs need no host-manager tools. Report this syntax-only subtest
+        # as skipped there; keep every native Ansible/preservation check running.
+        with self.subTest(check="host systemd unit syntax"):
+            if shutil.which("systemd-analyze") is None:
+                self.skipTest("systemd-analyze unavailable; verify the rendered unit separately on the host")
+            verify = subprocess.run(["systemd-analyze", "--user", "verify", "--man=no", str(unit)],
+                                    capture_output=True, text=True, timeout=30, check=False)
+            self.assertEqual(verify.returncode, 0, verify.stdout + verify.stderr)
+        directives = dict(line.split("=", 1) for line in unit.read_text().splitlines()
+                          if line.startswith(("Type=", "RemainAfterExit=", "Before=", "Exec", "WantedBy=")))
+        self.assertEqual(directives["Type"], "oneshot")
+        self.assertEqual(directives["RemainAfterExit"], "yes")
+        self.assertEqual(directives["Before"], "command-center-ng.service")
+        self.assertEqual(directives["WantedBy"], "default.target")
+        self.assertEqual([key for key in directives if key.startswith("Exec")], ["ExecStart"])
+        self.assertIn("native profile%%p", unit.read_text(), "native profile percent is literal")
+        # Simulate the boot trigger against the fixture executable, never the
+        # host's daemon or native profile. Registration above did not run it.
+        started = subprocess.run(shlex.split(directives["ExecStart"]), env={**os.environ, **environment},
+                                 capture_output=True, text=True, timeout=10, check=False)
+        self.assertEqual(started.returncode, 0, started.stderr)
+        self.assertEqual((state / "codex-calls").read_text().splitlines(), ["app-server daemon start"])
+
+    def test_codex_boot_refuses_missing_linger_or_foreign_unit_before_writes(self):
+        home, state, variables, environment = self.codex_boot_fixture()
+        (state / "linger").unlink()
+        self.run_tasks(self.codex_boot_tasks(environment), variables, environment, success=False)
+        self.assertFalse((home / ".config").exists())
+        self.assertNotIn("enable-linger", (state / "calls").read_text())
+        self.assertFalse((state / "codex-calls").exists())
+        (state / "linger").touch()
+        unit = home / ".config/systemd/user/codex-app-server-start.service"
+        unit.parent.mkdir(parents=True)
+        original = "[Service]\nExecStart=/unrelated-operator-command\n"
+        unit.write_text(original)
+        self.run_tasks(self.codex_boot_tasks(environment), variables, environment, success=False)
+        self.assertEqual(unit.read_text(), original)
+        self.assertNotIn("daemon-reload", (state / "calls").read_text())
+        self.assertFalse((state / "codex-calls").exists())
+
+    def test_codex_boot_rejects_non_boolean_selection_before_managed_writes(self):
+        sentinel = self.work / "unexpected-boot-write"
+        self.run_tasks([
+            {"name": "Load maintained defaults", "ansible.builtin.include_vars":
+             str(ANSIBLE / "vars/command_center_defaults.yml")},
+            self.include("command_center_defaults.yml"),
+            {"name": "Mark accepted input only", "ansible.builtin.copy": {
+                "dest": str(sentinel), "content": "accepted", "mode": "0600"}},
+        ], {"ccng_user_home": str(self.work), "command_center_codex_boot_start": "true"}, success=False)
+        self.assertFalse(sentinel.exists())
+
     def test_beads_owner_boot_unit_is_opt_in_native_idempotent_and_preserves_tracker(self):
         home, state, variables, environment = self.beads_boot_fixture()
         selected = {"name": "Run the isolated native boot tasks", "block": self.beads_boot_tasks(environment),
@@ -548,6 +661,14 @@ esac
         self.assertIn(f'Environment="BEADS_DIR={home}/workspace/.beads"', source)
         self.assertIn("Environment=BEADS_DOLT_SHARED_SERVER=1", source)
         self.assertEqual(unit.stat().st_mode & 0o777, 0o600)
+        # AAP EEs need no host-manager tools. Report this syntax-only subtest
+        # as skipped there; keep every native Ansible/preservation check running.
+        with self.subTest(check="host systemd unit syntax"):
+            if shutil.which("systemd-analyze") is None:
+                self.skipTest("systemd-analyze unavailable; verify the rendered unit separately on the host")
+            verify = subprocess.run(["systemd-analyze", "--user", "verify", "--man=no", str(unit)],
+                                    capture_output=True, text=True, timeout=30, check=False)
+            self.assertEqual(verify.returncode, 0, verify.stdout + verify.stderr)
         repeated = self.run_tasks([selected], variables, environment)
         self.assertRegex(repeated.stdout, r"changed=0\b")
         calls = (state / "calls").read_text().splitlines()
@@ -639,7 +760,7 @@ WantedBy=default.target
         self.run_tasks(self.beads_boot_tasks(environment), variables, environment)
         source = (home / ".config/systemd/user/beads-dolt.service").read_text()
         self.assertIn(f'Environment="BEADS_DIR={tracker}"', source)
-        self.assertIn(f'WorkingDirectory="{home}/workspace"', source)
+        self.assertIn(f'WorkingDirectory={home}/workspace\n', source)
         self.assertIn("/opt/native%%p/bin", source, "literal PATH percent must not become a systemd specifier")
         self.assertEqual((tracker / "metadata.json").read_text(), "preserve parent tracker")
 
@@ -808,6 +929,7 @@ WantedBy=default.target
                                                                       "ANTHROPIC_VERTEX_PROJECT_ID": "fixture-project"},
                                  "command_center_beads_config": {"auto_compact_enabled": "false", "compaction_enabled": "false"},
                                  "command_center_beads_boot_start": True,
+                                 "command_center_codex_boot_start": True,
                                  "command_center_password": "synthetic-runtime-canary"},
             "other-fixture": {"command_center_user": "must_not_select", "command_center_port": 9999},
         })
@@ -821,6 +943,7 @@ WantedBy=default.target
                     "command_center_claude_environment == {'CLAUDE_CODE_USE_VERTEX': '1', 'CLOUD_ML_REGION': 'global', 'ANTHROPIC_VERTEX_PROJECT_ID': 'fixture-project'}",
                     "command_center_beads_config == {'auto_compact_enabled': 'false', 'compaction_enabled': 'false'}",
                     "command_center_beads_boot_start is sameas true",
+                    "command_center_codex_boot_start is sameas true",
                 ]}},
                 {"name": "Inspect temporary ciphertext cleanup", "ansible.builtin.stat": {
                     "path": "{{ ccng_runtime_temporary_file.path }}"}, "register": "runtime_cleanup"},

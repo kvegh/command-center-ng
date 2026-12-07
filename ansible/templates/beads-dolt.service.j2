@@ -7,7 +7,7 @@ After=network.target
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-WorkingDirectory={{ ccng_project_dir | replace('%', '%%') | to_json }}
+WorkingDirectory={{ ccng_project_dir | replace('%', '%%') }}
 Environment={{ ('HOME=' ~ ccng_home) | replace('%', '%%') | to_json }}
 Environment={{ ('PATH=' ~ command_center_path) | replace('%', '%%') | to_json }}
 Environment={{ ('BEADS_DIR=' ~ ccng_beads_tracker_dir) | replace('%', '%%') | to_json }}

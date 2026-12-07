@@ -22,8 +22,8 @@ The playbook reuses an existing unprivileged Linux account and its home. The
 default agent workspace is `~/ccng-wd`; first setup creates that directory and
 initializes its native Beads tracker when none exists. Existing trackers and
 authentication are preserved. It does not create the account, migrate project
-data or manage a Codex service. Native Beads owns its shared Dolt server;
-the opt-in boot unit below invokes its existing start/stop commands.
+data or replace native daemon management. Optional user-level boot units invoke
+the existing native Beads lifecycle and Codex start commands, as described below.
 Compatible `bd` and `dolt` programs on the application PATH are reused. With
 package management enabled, missing programs are provisioned unattended using
 the same versions as the maintained installer, without answering terminal prompts.
@@ -96,6 +96,7 @@ variables.
 | `command_center_force_install` | Default `false`; rebuild the selected revision explicitly |
 | `command_center_beads_config` | Default `{}` preserves existing maintenance settings; only the nine documented native keys and string values are accepted |
 | `command_center_beads_boot_start` | Default `false`; explicit `true` enables the selected tracker's existing native Dolt server at user startup |
+| `command_center_codex_boot_start` | Default `false`; explicit `true` registers and enables native Codex startup at user-manager boot, without starting it during deployment; requires existing user lingering |
 
 All actual settings, inventory data and AAP configuration belong as whole-file
 Ansible Vault ciphertext in private `command-center-ng-secrets`. Keep the Vault
@@ -271,11 +272,10 @@ unit. Privileged manager commands use trusted system executables; the selected
 account's tool PATH is used only for its own Beads execution. Setting the option
 to false leaves any existing service untouched.
 
-This is the separately approved systemd startup mechanism, not an application
+This is the separately approved database startup mechanism, not an application
 task-reader capability or another database server. No credential, database,
-port, wrapper or Codex service is created. Native Codex boot setup remains a
-separate approved maintenance action requiring a safe idle checkpoint; this
-playbook does not run its unverified bootstrap during active work.
+port or wrapper is created. The separate Codex boot trigger below is opt-in;
+neither option runs native Codex bootstrap or restarts its daemon.
 
 When task programs are absent and package management is enabled, Ansible uses
 the installer's existing `@beads/bd@1.3.2` package and standalone Dolt 2.2.0
@@ -293,6 +293,54 @@ retained in `INSTALLDIR/tools`, then native tracker initialization uses that
 stable PATH. Temporary downloads are removed on success or failure. No tool
 installation, tracker or server is created on the Ansible operator machine.
 With package management disabled, missing programs stop with a clear error.
+
+### Optional Codex startup after reboot
+
+Set `command_center_codex_boot_start: true` to register and enable the owner-level
+`codex-app-server-start.service`. Only YAML booleans are accepted. The default
+`false` leaves any existing unit and daemon untouched. The selected account must already have lingering enabled
+(`loginctl show-user USER -p Linger` reports `Linger=yes`), so its user manager
+starts at boot without an interactive login. The existing Beads boot option can
+prepare lingering when separately selected; Codex-only setup does not change it.
+An absent or unusable native Codex installation must be fixed through its normal
+setup before enabling this option.
+
+The `Type=oneshot`, `RemainAfterExit=yes` unit invokes only the existing native
+`codex app-server daemon start`, with the same account, selected `CODEX_HOME`
+and declared tool PATH. It runs once at user-manager startup and leaves daemon
+lifecycle to Codex. There is no stop command, restart policy, native bootstrap,
+package upgrade, sign-in or remote-control change. Conflicting units are refused.
+Registration enables the unit without `--now`; the currently running daemon and
+its agents are not started, stopped or adopted during deployment.
+
+`Before=command-center-ng.service` orders startup when CCNG also uses an
+owner-level user unit, as on a manually configured user-service installation. This playbook's
+CCNG unit belongs to the system manager, so that relation does not order the two
+different managers. If system-managed CCNG starts first, its existing native
+connection recovery reconnects after Codex becomes ready; no cross-manager
+supervisor or startup wrapper is added.
+
+After registration, check enablement as the selected account:
+
+```sh
+systemctl --user is-enabled codex-app-server-start.service
+codex app-server daemon version
+```
+
+The first command establishes boot registration; the second checks current native
+readiness, which may come from an earlier manual start. Neither proves cold-boot
+startup. After a separately authorized reboot, inspect this boot's user-unit
+journal and native readiness before manually starting anything:
+
+```sh
+journalctl --user -b -u codex-app-server-start.service --no-pager
+codex app-server daemon version
+```
+
+Native `daemon start` and `daemon bootstrap` launch PID-backed processes rather
+than an OS boot service. Bootstrap is not a substitute for this registration and
+can restart a managed daemon. See the
+[native lifecycle documentation](https://github.com/openai/codex/blob/main/codex-rs/app-server-daemon/README.md).
 
 ## Backend certificates and native tools
 
@@ -436,7 +484,10 @@ Beads fixtures exercise the nine-setting map, repeat runs and refused reads
 without changing unrelated tasks or routing. Boot fixtures use isolated native
 command substitutes and disposable unit files for adoption, ordering, routing,
 failure and repeat behavior. They do not start a real user manager or database;
-a real deployment and reboot remain separate acceptance checks.
+a real deployment and reboot remain separate acceptance checks. Codex boot
+fixtures separately exercise enable-only registration, repeat behavior, native
+profile preservation and conflicting-unit refusal without starting a native
+daemon or user manager.
 
 Passing local checks does not prove a real RHEL 9 startup, an AAP execution
 environment's dependencies, browser access or a successful live deployment.
