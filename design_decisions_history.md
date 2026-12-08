@@ -1,5 +1,35 @@
 # Design decisions history
 
+## 2026-12-08 — AutoDeployer owns generic guest provisioning
+
+Recorded 2026-12-08 09:24:03 CET; the exact user-message time is unavailable. The user
+explicitly approved this ownership boundary in the current discussion.
+
+- Decision: the CCNG deployer installs the application into an existing VM and
+  never provisions its own VM. Both demo automation and development guests use
+  a generic VM-deployment capability owned by AutoDeploy.
+- Base configuration provides and registers the callable AAP provisioning job;
+  it does not automatically create the demo or development guests. Callers
+  request provisioning separately, before guest setup and application install.
+- Responsibility: AutoDeploy owns VM provisioning, existing setup/project
+  repositories own application-specific and development setup, and CCNG owns application
+  installation. The existing 2.0.0-beta target installer already has the
+  application-only boundary. This decision adds no VM creation to CCNG and
+  does not change the selected release branch or the stable maintenance track.
+- Reason and tradeoff: one generic provisioning capability serves both guest
+  roles without duplicating VM lifecycle logic in the application installer;
+  callers must arrange the VM prerequisite before deploying the application.
+  This supersedes any interpretation that CCNG should create its own VM.
+- Preserved decisions: separate local agent backends, private browser origins
+  and approved resource choices in protected inputs. CloudCLI remains until
+  clean CCNG redeployment on a new demo VM and successful AIOps demo
+  functionality testing with it; existing code/runtime stay until both hold.
+  No endpoint, host value, credential or permission is changed.
+- Status: approved requirements only. Generic-job registration and integration,
+  implementation testing and deployment remain pending. No runtime
+  implementation commit exists for this decision; no code or runtime change is
+  implied by this documentation record.
+
 ## 2026-12-08 — Separate local CCNG deployments and gate CloudCLI retirement
 
 The user selected separate demo automation and recreatable development hosts
