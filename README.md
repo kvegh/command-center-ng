@@ -588,6 +588,8 @@ history, requests and reports cannot fall through to Codex RPCs or approvals;
 reports wait for idle and retain exact native turn bindings. Existing Claude
 concern evidence is preserved. Tests exit nonzero on failure and clean up
 temporary fixtures; child-process and temporary-directory access are required.
+The handover fixture waits for its explicit preparation callback with a bounded
+failure, rather than assuming a fixed number of event-loop cycles is enough.
 No Vibe installation, authentication or model call is exercised. Actual native
 and deployed browser acceptance remain separate, unperformed checks.
 
