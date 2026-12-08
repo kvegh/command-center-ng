@@ -1,5 +1,33 @@
 # Design decisions history
 
+## 2026-12-08 — Separate local CCNG deployments and gate CloudCLI retirement
+
+The user selected separate demo automation and recreatable development hosts
+with distinct CCNG browser origins. Demo CCNG belongs on the replacement demo
+host alongside its matching AAP; development has no fixed placement. Each
+backend manages only local agents, with no remote session transport. Exact
+endpoints and later sizing belong in protected private inputs.
+
+Retire CloudCLI from AIOps only after BOTH clean CCNG redeployment on the NEW
+demo VM and successful AIOps demo functionality testing using it. Preserve
+current CloudCLI code/runtime until those conditions hold; unrelated uses are
+out of scope. The gate keeps the legacy path until the replacement demo works.
+
+The user's final recovery clarification selects IaC and necessary information
+retrieved from project repositories, superseding earlier file/application
+backup wording. No recurring backup or full-chat-history baseline is selected.
+Necessary chat and Beads facts belong in the appropriate existing project docs,
+classified between public-safe source and private sensitive documentation, with
+secret values encrypted under existing rules. Beads remains the live tracker;
+no new memory/export store or empty docs-internal directory is introduced.
+Optional one-off transfer tooling remains deferred, not a source of truth.
+
+Exact user-message times are unavailable; final clarification recorded
+2026-12-08 05:57:32 CET. This records approved requirements, not provisioning,
+endpoint changes, live resizing, retirement, backup implementation or successful
+recreation. Concrete IaC, required classified project information and recreation
+verification remain pending; no runtime implementation commit exists yet.
+
 ## 2026-11-19 — Discard Claude observations superseded by live work
 
 The refresh repair also needs to handle reads already pending when a managed

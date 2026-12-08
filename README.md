@@ -318,6 +318,13 @@ with the native Claude/Google configuration; no new login is created.
 ## Current scope and limits
 
 - Session management is **local to the backend host**; no SSH or remote-agent monitoring.
+- Approved separate demo/development hosts use distinct local CCNG deployments
+  and browser origins. Development recreation uses IaC and required information
+  in project repositories, not recurring backups or complete chat histories.
+  AIOps CloudCLI retirement waits for clean CCNG deployment on the NEW demo VM
+  and successful demo functionality testing with it; implementation remains
+  pending. See the
+  [decision record](design_decisions_history.md#2026-12-08--separate-local-ccng-deployments-and-gate-cloudcli-retirement).
 - Mistral uses the official local `vibe-acp` executable. Branching is unavailable;
   restored/external sessions remain metadata-only and cannot resume in CCNG after
   backend restart. See [Mistral usage](docs/usage.md#local-mistral-vibe) for native
