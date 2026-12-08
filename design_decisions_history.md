@@ -1,5 +1,28 @@
 # Design decisions history
 
+## 2026-12-08 — Preserve desktop reading intent during live chat updates
+
+Recorded 2026-12-08 10:01:06 CET; exact user-report time is unavailable.
+
+The user reported that live replies and newly displayed actions moved desktop
+history downward after scrolling up. The former 90-pixel proximity rule kept
+following enabled after a short upward movement; the next live render then
+returned to the end. Correct the existing behavior by retaining the reader's
+intent: upward gestures pause following before queued scroll events, passive
+layout changes cannot resume it, and deliberately returning to the bottom does.
+
+A small desktop-only helper tracks native wheel, keyboard and scrollbar input,
+including queued final events and clicks without scrolling. Keep browser scrolling,
+nested request fields, saved worker positions and the mobile document layout.
+Simply reducing the proximity threshold would leave input/render ordering and
+passive rearming unresolved. No dependency, observer, timer or new scrolling
+framework is introduced. This is the requested bug correction within the existing
+layout; it changes no native session, permission or deployment architecture.
+
+Implementation: `fb5ddcf0ea14c0c803b039d2cdb4842a8ef4fefb` on `main` and `9467c5704953f66406fe598d1a0777af1a1f61ea` on
+`2.0.0-beta`. Automated regression evidence covers production handlers with
+clamped positions; actual browser/overlay-scrollbar acceptance remains separate.
+
 ## 2026-12-04 — Run the launcher through /bin/sh in the system unit
 
 First AIOps deploy on aap27-v34 (bead bead-wd-0gnz.45.17): the service
