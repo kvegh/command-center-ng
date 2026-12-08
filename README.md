@@ -59,6 +59,10 @@ dropping messages already loaded. Earlier-history loading works through long
 background-only gaps and reports progress. Desktop shortcuts remain available.
 See [mobile layout and controls](docs/usage.md#layout-and-lifecycle).
 
+On desktop, scrolling up pauses automatic following of new replies and tool
+actions. Returning to the bottom resumes following; changing tabs retains each
+conversation's saved reading position. See [chat scrolling](docs/usage.md#desktop-chat-scrolling).
+
 Agents discuss and clarify proposals in chat before requesting approval through
 a card. Actual unanswered chat questions remain visible through Beads Tasks.
 
@@ -528,6 +532,27 @@ installed modules in the same temporary harness described below. For a real
 history read, target an existing local session with known notification metadata
 and report counts/IDs only; never print its conversation contents. A user's
 post-update typing check or browser profiling is still needed to assess latency.
+
+### Verify desktop reading position
+
+With the existing development dependencies, run:
+
+```sh
+node --test tests/desktop-chat-scroll.test.mjs tests/mobile-layout.test.mjs tests/message-history-ui.test.mjs
+```
+
+These regression checks execute the production scroll handlers and layout effect
+with controlled history positions. They cover short upward gestures during live
+updates, explicit return to the bottom, saved worker positions and the unchanged
+mobile document layout. They exit nonzero on failure and create no native agent
+turns or project data. They do not measure browser layout or establish actual
+Chrome input behavior.
+
+After deployment, verify in the browser while a chat is producing replies and
+actions: scroll up a short distance, keep reading through several updates, then
+scroll to the bottom and confirm following resumes. Switch chats and back to
+check the saved position. Use an existing authorized conversation; do not launch
+unrelated work or answer a native approval for this check.
 
 ### Verify deployed earlier-history loading
 

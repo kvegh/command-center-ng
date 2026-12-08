@@ -3,6 +3,13 @@
 The [README](../README.md) is for installation and first use. These notes keep
 version history separate from current [usage](usage.md).
 
+## 1.52.0 — Keep your place while reading live chats
+
+Scrolling up in a desktop chat pauses following even close to the latest
+message. Incoming replies and tool actions keep your earlier reading position;
+return to the bottom to follow new content again. Saved worker positions and
+the mobile page-scrolling layout remain available.
+
 ## 1.51.1 — Reach dialogue beyond long background-only gaps
 
 One earlier-history action can read up to fifty native pages, so long stretches

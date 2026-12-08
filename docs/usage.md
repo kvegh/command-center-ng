@@ -1083,6 +1083,17 @@ Pasted user text retains line breaks and spacing. Code examples remain literal.
 code block has a separate copy control. Copy never runs code or sends messages.
 Native clipboard denial is not bypassed; selectable text remains for manual copy.
 
+## Desktop chat scrolling
+
+The desktop history follows incoming replies and tool actions while you are at
+the bottom. Scrolling upward pauses following immediately, including a small
+movement near the latest message. Live updates and layout changes must not turn
+following back on while you are reading earlier content. Scroll back to the
+bottom to resume following. Each worker keeps its own saved reading position.
+
+Mobile continues to use the ordinary page scroller and its existing navigation
+controls. These scrolling gestures do not send messages or alter native work.
+
 ## Layout and lifecycle
 
 The palette menu offers **classic**, **contrastful** and **light** themes. Desktop
