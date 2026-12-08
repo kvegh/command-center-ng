@@ -1,5 +1,18 @@
 # Design decisions history
 
+## 2026-12-08 — Wait for actual Mistral handover test preparation
+
+Recorded 2026-12-08 10:21:24 CET as a routine correction to the existing release-verification
+fixture. Source preparation can await shared-instruction filesystem context, so
+thirty event-loop cycles do not establish readiness. Await the mocked source's
+preparation callback, bound missing preparation with a timeout, and fail if the
+handover job settles before dispatch. Preserve the existing exact-completion and
+task-linking assertions. This corrects the observed fixture race without changing
+application behavior, adding a framework or exercising a native provider.
+
+Implementation: `8f4237c719e63886bfabc9f2e0a1eba50663a8ea` on `main` and
+`9303e9eb57db85a22e2dec6c898b3adc41bbd845` on `2.0.0-beta` (source maintenance version 1.52.1).
+
 ## 2026-12-08 — Preserve desktop reading intent during live chat updates
 
 Recorded 2026-12-08 10:01:06 CET; exact user-report time is unavailable.
