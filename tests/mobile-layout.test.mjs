@@ -6,6 +6,8 @@ import ts from 'typescript';
 import React from 'react';
 
 const sheet = postcss.parse(await readFile(new URL('../src/style.css', import.meta.url), 'utf8'));
+const scrollIntentCode = ts.transpileModule(await readFile(new URL('../src/desktop-chat-scroll.ts', import.meta.url), 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } }).outputText;
+const { DesktopChatScrollIntent } = await import(`data:text/javascript;base64,${Buffer.from(scrollIntentCode).toString('base64')}`);
 const main = ts.createSourceFile('main.tsx', await readFile(new URL('../src/main.tsx', import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 function findNodes(predicate) {
   const found = [];
@@ -339,11 +341,15 @@ test('mobile page scrolling preserves saved desktop chat positions across tab ch
     return new Function(...Object.keys(scope), ts.transpile(`return (${node.getText(main)});`, { target: ts.ScriptTarget.ES2022 }))(...Object.values(scope));
   };
   const positions = { current: { first: 240, second: 480 } }, bottom = { current: { first: false, second: false } };
-  const node = { scrollTop: 0, scrollHeight: 1200, clientHeight: 600 };
+  let top = 0;
+  const node = { scrollHeight: 1200, clientHeight: 600,
+    get scrollTop() { return top; },
+    set scrollTop(value) { top = Math.max(0, Math.min(value, this.scrollHeight - this.clientHeight)); }
+  };
   const desktopScrollNeedsRestore = { current: false };
   const previous = { current: 'first' }, nearBottom = { current: false }, focusTarget = { current: null };
   let selected, saves = 0;
-  const environment = { compactLayout: true, scroll: { current: node }, active: { id: 'first' }, positions, bottom, previous, nearBottom, focusTarget, desktopScrollNeedsRestore,
+  const environment = { compactLayout: true, scroll: { current: node }, active: { id: 'first' }, positions, bottom, previous, nearBottom, focusTarget, desktopScrollNeedsRestore, desktopScrollIntent: { current: new DesktopChatScrollIntent() },
     flushSync: callback => callback(), setSelected: id => { selected = id; }, focusComposer() {}, scheduleBrowserSave: () => { saves++; } };
   compile(restore.arguments[0], environment)();
   assert.equal(previous.current, 'first', 'mobile keeps current-chat tracking for branch return');
@@ -366,7 +372,8 @@ test('mobile page scrolling preserves saved desktop chat positions across tab ch
   environment.active = { id: 'second', messages: [], questions: [] };
   node.scrollHeight = 1600; compile(restore.arguments[0], environment)();
   assert.equal(node.scrollTop, 100, 'background snapshots preserve older desktop reading positions');
+  environment.desktopScrollIntent.current.move(1);
   node.scrollTop = 1000; compile(onScroll, environment)({ currentTarget: node });
   node.scrollHeight = 1800; compile(restore.arguments[0], environment)();
-  assert.equal(node.scrollTop, 1800, 'desktop still follows new content when already at the end');
+  assert.equal(node.scrollTop, 1200, 'desktop still follows new content when already at the end');
 });

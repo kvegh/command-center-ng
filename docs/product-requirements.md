@@ -90,6 +90,14 @@ htpasswd or native agents. Authentication-storage errors fail visibly and closed
 Application authentication errors must not evict cached HTTP Basic credentials.
 Existing RAM-only sessions cannot be migrated and require one final sign-in.
 
+### Desktop reading position during live work
+
+Follow new replies and activity only while the user is following the end of the
+conversation. Any upward reading gesture must pause following, including small
+movements near the bottom. Message/action rendering or viewport changes must not
+resume it without the user returning to the bottom. Preserve per-worker saved
+positions, native browser scrolling and the separate mobile page behavior.
+
 ### Approved mobile layout
 
 Use a single naturally scrolling, full-width page with one horizontally scrollable worker-tab row.
