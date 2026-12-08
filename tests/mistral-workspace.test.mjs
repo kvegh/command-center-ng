@@ -168,11 +168,13 @@ test('Mistral source handover waits for its exact completion and links existing 
     f.workspace.beads.linked = async (_cwd, threadId) => ({ status: 'ready', label: 'ccng-session:' + threadId, tasks: linked.has(threadId) ? [{ id: 'existing-task', text: 'Existing blocked work', state: 'blocked' }] : [] });
     const source = f.add({ cwd: directory, name: 'Example project v1' }); await f.workspace.open(id);
     const receiverId = 'mistral-receiver';
+    const preparation = Promise.withResolvers();
     f.runtime.create = async (cwd, goal) => { calls.push('create'); const row = agent({ id: receiverId, nativeSessionId: 'receiver', cwd, goal }); f.runtime.records.set(receiverId, row); return row; };
     f.runtime.send = async (row, text, options) => {
       if (row === source) {
         calls.push('prepare'); assert.match(text, /Create a handover/);
         row.turnId = 'source-preparation'; row.thread.status = { type: 'active' };
+        preparation.resolve(row.turnId);
         return { turnId: row.turnId, messageId: 'source-input' };
       }
       calls.push('import'); assert.ok(linked.has(receiverId)); assert.match(text, /Read the handover/);
@@ -182,7 +184,15 @@ test('Mistral source handover waits for its exact completion and links existing 
     };
     await f.workspace.createHandover(id);
     const job = f.workspace.handoverJobs.get(id).promise;
-    for (let n = 0; n < 30 && !source.turnId; n++) await new Promise(resolve => setImmediate(resolve));
+    // Instruction-file reads must finish before this callback; loop counts cannot establish readiness.
+    let preparationTimer;
+    try {
+      assert.equal(await Promise.race([
+        preparation.promise,
+        job.then(() => { throw new Error(source.handoverCreation?.error || 'Mistral handover ended before source preparation was dispatched.'); }),
+        new Promise((_, reject) => { preparationTimer = setTimeout(() => reject(new Error('Mock Mistral source preparation callback did not run within 3000 ms.')), 3000); })
+      ]), 'source-preparation');
+    } finally { clearTimeout(preparationTimer); }
     assert.deepEqual(calls, ['prepare']);
     await writeFile(path, 'Synthetic source handover.', { mode: 0o600 });
     source.turnId = null; source.thread.status = { type: 'idle' }; source.finishedTurn = { id: 'source-preparation', status: 'completed' };

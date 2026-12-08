@@ -3,6 +3,10 @@
 The [README](../README.md) is for installation and first use. These notes keep
 version history separate from current [usage](usage.md).
 
+## 1.52.1 — Maintenance revision
+
+No user-facing application changes.
+
 ## 1.52.0 — Keep your place while reading live chats
 
 Scrolling up in a desktop chat pauses following even close to the latest
