@@ -1,5 +1,31 @@
 # Design decisions history
 
+## 2026-12-09 — Share an existing Beads tracker across handover directories
+
+Recorded 2026-12-09 08:52:27 CET; exact user-message times are unavailable.
+The user requested access to all existing Beads tasks from every project directory
+after a Codex-to-Claude handover was rejected, and then explicitly requested
+deployment of the correction. The existing native shared-tracker selection remains
+in place; no database merge, migration or new task store is selected.
+
+For fresh receiving chats, replace the directory-only restriction with native
+Beads selection verification when source tasks exist. Compare canonical tracker
+locations and database paths. Native redirects can retain source-specific SQL
+database selections, so different redirect origins remain ambiguous unless the
+existing explicit shared tracker override establishes the common selection.
+Preserve genuine separate-tracker refusal and all source associations, states,
+owners, content and dependencies. A complete zero-task source read still permits
+a different tracker, with later additions checked before allocation and import.
+
+This supersedes only the same-canonical-project requirement for fresh receivers
+in the earlier handover decision. Provider choice, native preparation receipts,
+private artifact verification, additive task links, first-input guards and the
+separate branch lineage rules are retained. Directory equality alone is simpler
+but rejects valid shared routing; copying tasks would lose record identity.
+
+Implementation: `872403fd5d89d307147cc9f2de454e64c51318f2` on `main` and
+`d006d87b66189e7610edb6c33fa8487171a12023` on `2.0.0-beta` (version 1.53.0).
+
 ## 2026-12-08 — Wait for actual Mistral handover test preparation
 
 Recorded 2026-12-08 10:21:24 CET as a routine correction to the existing release-verification
