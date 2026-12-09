@@ -4032,3 +4032,12 @@ source publication. The 2.x play preserves this boundary through early read-only
 checks and refuses 1.x/foreign layouts rather than adopting their state.
 
 Implementation (2.0.0): `d7e0fd35c4ed8272333edd7e041517110cb8d0bd`.
+
+
+Promotion outcome: merge `2f7b0beb109c10e2a6dc3606a7d6abca91991857` retains
+the tested 2.x tree unchanged while recording both source histories. Former main
+is preserved exactly as prod-1.x at
+`68e2e7e0d23330827f575eb2da1b9c9bbb9c2bf4`. The normal v2.0.0 release points
+to the promotion commit; the old beta reference is retained there for existing
+test-source compatibility, not ongoing development. Publication changes no
+running installation. Actual AAP acceptance remains a separate fresh-target step.

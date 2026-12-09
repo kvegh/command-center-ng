@@ -8,7 +8,19 @@ installations app-owned private provider homes and shared, freely named project
 directories. The existing installer and automated RHEL 9 play invoke the same
 initializer. Main is the selected ongoing 2.x development line; prod-1.x preserves
 former main commit `68e2e7e0d23330827f575eb2da1b9c9bbb9c2bf4` at 1.53.0.
-Promotion/release publication is being completed separately from these checks.
+Promotion and release were verified: `v2.0.0` points to
+`2f7b0beb109c10e2a6dc3606a7d6abca91991857` (implementation
+`d7e0fd35c4ed8272333edd7e041517110cb8d0bd`). GitHub published the normal,
+non-draft release on 2026-12-09 at **22:27:04 CET**. Both branch histories remain;
+no forced rewrite was used. The remote `2.0.0-beta` reference is retained at the
+release commit for existing test-source compatibility; ongoing work uses main.
+
+Private companion source 0.10.0 at
+`ec5a95b288ac77013426db1e42ced580ecf39d86` is published and selects main for
+project/playbook and application source. No AAP configuration apply occurred.
+Fresh-target deployment acceptance remains blocked on exact target selection
+in Beads `bead-wd-o5z7`; source implementation, promotion and publication are
+tracked by `bead-wd-aqqg`, `bead-wd-b78d` and `bead-wd-xyl3`.
 
 Final full source regression run: 1,680 passes, zero failures, one existing skip
 in 98.979 seconds. Four separately executed deployed-verifier control-flow tests,
