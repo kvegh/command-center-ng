@@ -158,3 +158,23 @@ test('service leaves runtime defaults in the installed config rather than baking
     assert.deepEqual(f.calls, [{ command: 'systemctl', args: ['--user', 'daemon-reload'] }]);
   } finally { await f.close(); }
 });
+
+
+test('managed service uses configured provider homes and shared tracker without initializing profiles', async () => {
+  const f = await fixture();
+  try {
+    await mkdir(join(f.appDir, 'etc'));
+    const root = join(f.root, 'managed workspace'); const tracker = join(f.root, 'selected tracker', '.beads');
+    await writeFile(join(f.appDir, 'etc', 'config.conf'), 'workspace_root: ' + root + '\nbeads_dir: ' + tracker + '\n');
+    await userService(['install'], f.options);
+    const unit = await readFile(f.path, 'utf8');
+    for (const [key, name] of [['CODEX_HOME', 'codex'], ['CLAUDE_CONFIG_DIR', 'claude'], ['VIBE_HOME', 'mistral'], ['GEMINI_CLI_HOME', 'gemini']]) assert.ok(unit.includes('Environment="' + key + '=' + join(root, name) + '"'));
+    assert.ok(unit.includes('Environment="BEADS_DIR=' + tracker + '"'));
+    assert.doesNotMatch(unit, /ANTHROPIC_API_KEY|synthetic-test-only/);
+    await assert.rejects(stat(root), { code: 'ENOENT' });
+    f.env.BEADS_DIR = join(f.root, 'explicit tracker', '.beads');
+    await userService(['install', '--', '--cwd', f.root], f.options);
+    assert.ok((await readFile(f.path, 'utf8')).includes('Environment="BEADS_DIR=' + f.env.BEADS_DIR + '"'));
+    assert.ok(f.calls.every(call => call.command === 'systemctl' && call.args.join(' ') === '--user daemon-reload'));
+  } finally { await f.close(); }
+});

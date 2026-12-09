@@ -4,6 +4,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { realpath, stat } from 'node:fs/promises';
 import { isAbsolute } from 'node:path';
 import { VERSION } from './version.mjs';
+import { ensureProjectDirectory } from './workspace-layout.mjs';
 import { WORKER_BASE_INSTRUCTIONS, WORKER_REPORT_INSTRUCTIONS, reportTimingContext } from './worker-instructions.mjs';
 import { isHumanRequest, manualRequestAnswer, nativeMessageQuestions } from './native-requests.mjs';
 import { asyncQuestionView, currentAsyncQuestion, asyncQuestionReply, retainAsyncQuestionState, observeAsyncQuestionInput, retireAsyncQuestions, retireAsyncQuestionMessage, setAsyncQuestionDelivery, assertAsyncQuestionsAllowControl, hasOpenAsyncQuestions } from './async-question-replies.mjs';
@@ -96,11 +97,12 @@ function itemTime(item, previous, live) {
 }
 
 export class Workspace extends EventEmitter {
-  constructor(rpc, { summaryTimeout = 120_000, answerTimeout = 10_000, recoveryTimeout = 2000, beads = new BeadsTasks(), coordinator = false, claude = null, mistral = null, handoffOptions, handoverSkill = resolveHandoverSkill, handoverPath = reserveHandoverPath, handoverTimeout = 10 * 60_000, sharedInstructionsFile } = {}) {
+  constructor(rpc, { summaryTimeout = 120_000, answerTimeout = 10_000, recoveryTimeout = 2000, beads = new BeadsTasks(), coordinator = false, claude = null, mistral = null, handoffOptions, handoverSkill = resolveHandoverSkill, handoverPath = reserveHandoverPath, handoverTimeout = 10 * 60_000, sharedInstructionsFile, workspaceRoot } = {}) {
     super(); this.rpc = rpc; this.agents = new Map(); this.pending = new Map(); this.requestEpoch = 0; this.opening = new Set(); this.watched = new Set(); this.creating = 0; this.error = null;
     // Browser refresh follows backend replacement, not native RPC reconnects.
     this.serverInstanceId = randomUUID();
     this.sharedInstructionsFile = sharedInstructionsFile;
+    this.workspaceRoot = workspaceRoot;
     this.summaryJobs = new Map(); this.returnJobs = new Map(); this.summaryTimeout = summaryTimeout;
     this.handoffs = new BranchHandoffs(this, handoffOptions);
     this.workerReads = new Set(); this.beads = beads; this.trackerReads = new Map();
@@ -971,6 +973,9 @@ export class Workspace extends EventEmitter {
       if (this.handoverJobs.has(id)) throw Object.assign(new Error('A handover is already being prepared for this source chat. Check its current progress before starting another.'), { status: 409 });
     };
     checkSource(); checkDuplicate();
+    // Reject invalid managed destinations before asking the source to prepare.
+    // Handover retains its existing-directory requirement and creates no paths.
+    if (this.workspaceRoot) cwd = await ensureProjectDirectory(this.workspaceRoot, cwd, { create: false });
     const directory = await stat(cwd).catch(() => null);
     if (!directory?.isDirectory()) throw Object.assign(new Error('The project directory does not exist or is unavailable.'), { status: 400 });
     await this.handoverTaskProject(agent, cwd); checkSource(); checkDuplicate();
@@ -1108,6 +1113,7 @@ export class Workspace extends EventEmitter {
     cwd = cwd.trim();
     if (!cwd || !isAbsolute(cwd)) throw Object.assign(new Error('Enter an absolute working-directory path, such as /path/to/your/project.'), { status: 400 });
     if (/[\x00-\x1f\x7f]/.test(cwd)) throw Object.assign(new Error('The working-directory path must not contain control characters or embedded line breaks.'), { status: 400 });
+    if (this.workspaceRoot) cwd = await ensureProjectDirectory(this.workspaceRoot, cwd);
     let directory;
     try { directory = await stat(cwd); }
     catch (error) {

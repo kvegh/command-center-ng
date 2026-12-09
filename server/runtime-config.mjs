@@ -1,6 +1,6 @@
 import { open } from 'node:fs/promises';
 import { constants } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
 
 const limit = 16_384;
 const options = {
@@ -14,6 +14,8 @@ const options = {
   concern_review_worker: 'concern-review-worker',
   approval_policy: 'approvalPolicyFile',
   shared_instructions_file: 'sharedInstructionsFile',
+  workspace_root: 'workspaceRoot',
+  beads_dir: 'beadsDir',
   claude_auto_review_sessions: 'claudeAutoReviewSessions',
 };
 
@@ -49,6 +51,7 @@ export function parseRuntimeConfig(text, directory) {
     const [, key, value] = field;
     if (seen.has(key)) throw invalid('duplicate setting.');
     if (!value || /[\x00-\x1f\x7f]/.test(value)) throw invalid('a nonempty value without control characters is required.');
+    if (['workspace_root', 'beads_dir'].includes(key) && (!isAbsolute(value) || value.split('/').includes('..'))) throw invalid(key + ' must be an absolute directory path without parent traversal.');
     if (key === 'connection_type' && !['http', 'https'].includes(value)) throw invalid('connection_type must be http or https.');
     if (key === 'first_password_setup' && !['disabled', 'htpasswd-proxy'].includes(value)) throw invalid('first_password_setup must be disabled or htpasswd-proxy.');
     if (key === 'concern_review_worker') {

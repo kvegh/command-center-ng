@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { CodexRpc } from './rpc.mjs';
 import { Workspace } from './workspace.mjs';
+import { initializeWorkspace, layoutPaths, workspaceEnvironment } from './workspace-layout.mjs';
 import { loadEarlierHistory } from './history-navigation.mjs';
 import { isHumanCommandApproval, isSupportedCommandApprovalKind } from './approval-choices.mjs';
 import { defaultAuthFile, loadAuthState, setPassword, Sessions, clearAllLogins } from './auth.mjs';
@@ -56,7 +57,7 @@ async function body(request, limit = 65_536) {
 }
 
 export async function createApp({ rpc, workspace, authFile = defaultAuthFile(), workspaceFile, config = {} } = {}) {
-  const settings = { host: '127.0.0.1', port: 4242, protocol: 'http', cwd: process.cwd(), dev: false, ...config };
+  const settings = { host: '127.0.0.1', port: 4242, protocol: 'http', cwd: config.workspaceRoot ? layoutPaths(config.workspaceRoot).projects : process.cwd(), dev: false, ...config };
   settings.concernReviewWorkerId = normalizeConcernReviewWorker(settings.concernReviewWorkerId);
   settings.claudeAutoReviewSessions = normalizeClaudeAutoReviewSessions(settings.claudeAutoReviewSessions);
   settings.runtimeConfigFile ||= runtimeConfigFile(root);
@@ -79,6 +80,11 @@ export async function createApp({ rpc, workspace, authFile = defaultAuthFile(), 
     settings.certificate = certificateInfo(tls.cert);
     if (!(isIP(name) ? certificate.checkIP(name) : certificate.checkHost(name, { subject: 'never', partialWildcards: false }))) throw new Error('The TLS certificate does not cover ' + name + ' in its subject alternative names. Set --public-origin to a covered HTTPS hostname or provide a suitable certificate. Certificate: ' + JSON.stringify(settings.certificate));
   }
+  if (settings.workspaceRoot) {
+    await initializeWorkspace(settings.workspaceRoot);
+    const managedEnv = workspaceEnvironment(settings.workspaceRoot, process.env, { beadsDir: settings.beadsDir });
+    for (const name of ['CODEX_HOME', 'CLAUDE_CONFIG_DIR', 'VIBE_HOME', 'GEMINI_CLI_HOME', 'BEADS_DIR']) process.env[name] = managedEnv[name];
+  }
   await loadAuthState(authFile, { allowMissing: browserSetup });
   const refreshAuthState = async () => {
     try {
@@ -89,6 +95,7 @@ export async function createApp({ rpc, workspace, authFile = defaultAuthFile(), 
   const sessions = new Sessions(authFile); const clients = new Set();
   await sessions.initialize();
   rpc ||= new CodexRpc({ socketPath: settings.socketPath });
+  if (workspace && settings.workspaceRoot) workspace.workspaceRoot = settings.workspaceRoot;
   if (workspace && settings.sharedInstructionsFile !== undefined) workspace.sharedInstructionsFile = settings.sharedInstructionsFile;
   if (workspace && Object.hasOwn(config, 'concernReviewWorkerId')) workspace.coordinator?.setConcernReviewWorker(settings.concernReviewWorkerId);
   if (!workspace) {
@@ -96,7 +103,7 @@ export async function createApp({ rpc, workspace, authFile = defaultAuthFile(), 
       configured: settings.approvalPolicyConfigured ?? Object.hasOwn(config, 'approvalPolicyFile'),
     });
     if (policy.error) console.warn(policy.error);
-    workspace = new Workspace(rpc, { sharedInstructionsFile: settings.sharedInstructionsFile, coordinator: { concernReviewWorkerId: settings.concernReviewWorkerId || null, approvalPolicy: policy }, claude: true, mistral: true });
+    workspace = new Workspace(rpc, { workspaceRoot: settings.workspaceRoot, sharedInstructionsFile: settings.sharedInstructionsFile, coordinator: { concernReviewWorkerId: settings.concernReviewWorkerId || null, approvalPolicy: policy }, claude: true, mistral: true });
   }
   await workspace.claude?.initialize();
   await workspace.mistral?.initialize();
@@ -107,6 +114,7 @@ export async function createApp({ rpc, workspace, authFile = defaultAuthFile(), 
   if (workspace.coordinator?.initializeDecisionHistory) await workspace.coordinator.initializeDecisionHistory(new DecisionStore(join(dirname(workspaceFile || join(dirname(authFile), 'workspace.json')), 'decisions.jsonl')));
   const persistence = new WorkspacePersistence(workspace, new WorkspaceStore(workspaceFile || join(dirname(authFile), 'workspace.json')));
   await persistence.initialize();
+  const runtimeSnapshot = () => ({ ...workspace.snapshot(), defaultCwd: settings.cwd, ...(settings.workspaceRoot ? { projectsRoot: layoutPaths(settings.workspaceRoot).projects } : {}) });
   let appClosing = false;
   let permissionReload = null;
   const reloadClaudePermissions = async () => {
@@ -188,7 +196,7 @@ export async function createApp({ rpc, workspace, authFile = defaultAuthFile(), 
         }));
         if (appClosing) return;
         if (!authenticated.some(Boolean)) return;
-        const message = `data: ${JSON.stringify(workspace.snapshot())}\n\n`;
+        const message = `data: ${JSON.stringify(runtimeSnapshot())}\n\n`;
         for (const client of authenticated) {
           if (!client || !clients.has(client) || client.response.destroyed || client.response.writableEnded) continue;
           // A heartbeat may have met backpressure while another client's
@@ -262,7 +270,7 @@ export async function createApp({ rpc, workspace, authFile = defaultAuthFile(), 
           response.end(result.bytes); return;
         }
         if (path === '/api/logout' && request.method === 'POST') { await sessions.revoke(request); response.setHeader('Set-Cookie', sessions.cookie('', secure)); publish(); return json(response, { authenticated: false }); }
-        if (path === '/api/state' && request.method === 'GET') return json(response, { ...workspace.snapshot(), defaultCwd: settings.cwd });
+        if (path === '/api/state' && request.method === 'GET') return json(response, runtimeSnapshot());
         if (path === '/api/events' && request.method === 'GET') {
           response.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'Connection': 'keep-alive', 'X-Accel-Buffering': 'no' });
           const client = { request, response, blocked: false, pending: false, reportedBackpressure: false }; clients.add(client);
@@ -272,7 +280,7 @@ export async function createApp({ rpc, workspace, authFile = defaultAuthFile(), 
             if (client.pending) { client.pending = false; publish(); }
           };
           response.on('drain', drained);
-          client.blocked = !response.write(`data: ${JSON.stringify(workspace.snapshot())}\n\n`);
+          client.blocked = !response.write(`data: ${JSON.stringify(runtimeSnapshot())}\n\n`);
           const heartbeat = setInterval(async () => {
             try {
               if (!await sessions.valid(request)) response.end();
@@ -438,14 +446,14 @@ export function runtimeOptions(args = process.argv.slice(2), env = process.env, 
     host: { type: 'string', default: env.CCNG_HOST || fileValues.host || undefined },
     port: { type: 'string', default: env.CCNG_PORT || fileValues.port || '4242' },
     protocol: { type: 'string', default: env.CCNG_PROTOCOL || fileValues.protocol || 'http' },
-    cwd: { type: 'string', default: process.cwd() },
+    cwd: { type: 'string', default: fileValues.workspaceRoot ? layoutPaths(fileValues.workspaceRoot).projects : process.cwd() },
     socket: { type: 'string' },
     'public-origin': { type: 'string', default: env.CCNG_PUBLIC_ORIGIN ?? fileValues['public-origin'] },
     'first-password-setup': { type: 'string', default: env.CCNG_FIRST_PASSWORD_SETUP || fileValues['first-password-setup'] || 'disabled' },
     'concern-review-worker': { type: 'string', default: env.CCNG_CONCERN_REVIEW_WORKER ?? fileValues['concern-review-worker'] },
     'tls-cert': { type: 'string', default: env.CCNG_TLS_CERT || fileValues['tls-cert'] || undefined },
     'tls-key': { type: 'string', default: env.CCNG_TLS_KEY || fileValues['tls-key'] || undefined },
-    dev: { type: 'boolean' }, help: { type: 'boolean', short: 'h' }, 'clear-logins': { type: 'boolean' }
+    dev: { type: 'boolean' }, help: { type: 'boolean', short: 'h' }, 'clear-logins': { type: 'boolean' }, 'initialize-workspace': { type: 'boolean' }
   } }).values;
   if (!values.help && !values['clear-logins']) normalizeConcernReviewWorker(values['concern-review-worker']);
   return values;
@@ -459,6 +467,8 @@ export async function loadRuntimeOptions(args = process.argv.slice(2), env = pro
     approvalPolicyFile: fileValues.approvalPolicyFile || approvalPolicyFile(appDir),
     claudeAutoReviewSessions: normalizeClaudeAutoReviewSessions(fileValues.claudeAutoReviewSessions),
     sharedInstructionsFile: fileValues.sharedInstructionsFile,
+    workspaceRoot: fileValues.workspaceRoot,
+    beadsDir: fileValues.beadsDir,
     runtimeConfigFile: runtimeConfigFile(appDir),
     approvalPolicyConfigured: Object.hasOwn(fileValues, 'approvalPolicyFile') };
 }
@@ -477,7 +487,10 @@ Usage: command-center-ng [--host ADDRESS] [--port PORT] [--protocol https|http] 
                         Explicit IPv6 addresses are also supported.
   --port PORT           Listening port (default: 4242).
   --protocol https|http HTTP by default; select HTTPS in the config or explicitly.
-  --cwd DIRECTORY       Existing project/task working directory.
+  --cwd DIRECTORY       Default project/task working directory.
+  --initialize-workspace
+                        Create the configured managed workspace and provider homes,
+                        then exit without authentication, listeners or native agents.
   --public-origin URL   Browser-facing origin when using an existing HTTPS proxy.
   --first-password-setup MODE
                         disabled (default) or htpasswd-proxy. Enable browser
@@ -499,7 +512,9 @@ Usage: command-center-ng [--host ADDRESS] [--port PORT] [--protocol https|http] 
 Configuration: INSTALLDIR/etc/config.conf is read at foreground/systemd startup.
 Use simple key: value lines and full-line # comments; this is not YAML.
 Settings: connection_type, tls_certificate, tls_private_key, host, port, public_origin,
-          first_password_setup, concern_review_worker, approval_policy, shared_instructions_file.
+          first_password_setup, concern_review_worker, approval_policy, shared_instructions_file, workspace_root, beads_dir.
+Managed workspace roots are absolute paths. CCNG creates provider homes and projects
+before native startup; existing configurations without workspace_root retain their routing.
 Certificate, approval-policy and shared-instruction paths can be absolute or config-relative.
 An explicit shared-instructions file is authoritative; unavailable files are reported without fallback.
 The default optional policy is INSTALLDIR/etc/approval-policy.yml. A configured
@@ -537,11 +552,15 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const values = await loadRuntimeOptions();
     if (values.help) console.log(runtimeHelp());
     else if (values['clear-logins']) { await clearAllLogins(); console.log('All saved application logins were cleared. Running clients must sign in again; agent work was not stopped.'); }
+    else if (values['initialize-workspace']) {
+      if (!values.workspaceRoot) throw new Error('Configure workspace_root before initializing a managed workspace.');
+      console.log(JSON.stringify(await initializeWorkspace(values.workspaceRoot)));
+    }
     else {
       const port = Number(values.port); if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Choose a port from 1 to 65535.');
       if (!['http', 'https'].includes(values.protocol)) throw new Error('Choose --protocol http or https.');
       const selection = await resolveListenAddress(values.host);
-      const app = await createApp({ config: { host: selection.host, port, protocol: values.protocol, cwd: resolve(values.cwd), socketPath: values.socket, publicOrigin: values['public-origin'], firstPasswordSetup: values['first-password-setup'], concernReviewWorkerId: values['concern-review-worker'], approvalPolicyFile: values.approvalPolicyFile, approvalPolicyConfigured: values.approvalPolicyConfigured, claudeAutoReviewSessions: values.claudeAutoReviewSessions, sharedInstructionsFile: values.sharedInstructionsFile, runtimeConfigFile: values.runtimeConfigFile, tlsCert: values['tls-cert'], tlsKey: values['tls-key'], dev: values.dev } });
+      const app = await createApp({ config: { host: selection.host, port, protocol: values.protocol, cwd: resolve(values.cwd), workspaceRoot: values.workspaceRoot, beadsDir: values.beadsDir, socketPath: values.socket, publicOrigin: values['public-origin'], firstPasswordSetup: values['first-password-setup'], concernReviewWorkerId: values['concern-review-worker'], approvalPolicyFile: values.approvalPolicyFile, approvalPolicyConfigured: values.approvalPolicyConfigured, claudeAutoReviewSessions: values.claudeAutoReviewSessions, sharedInstructionsFile: values.sharedInstructionsFile, runtimeConfigFile: values.runtimeConfigFile, tlsCert: values['tls-cert'], tlsKey: values['tls-key'], dev: values.dev } });
       // Startup observes the native setup without changing a shared Codex profile.
       const codexSetup = await ensureCodexQuestions({ enable: false });
       for (const warning of codexSetup.warnings) console.warn('Codex setup warning: ' + warning);

@@ -1,5 +1,7 @@
 # Managed by ansible/deploy_command_center.yml; local edits are replaced.
 # Literal key: value settings read by the app at startup (not YAML).
+workspace_root: {{ ccng_workspace_root }}
+beads_dir: {{ ccng_beads_dir }}
 connection_type: http
 host: {{ ccng_bind_address }}
 port: {{ ccng_port }}

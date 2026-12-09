@@ -3945,3 +3945,90 @@ architecture or native execution authority is selected.
 
 Implementation (1.51.1): main `3f6a1199783b33c40aa040cff69ddc5ae2c35809`;
 maintained beta `1af802cd2e66b4380db7f13e86cc8472e7796ebb`.
+
+
+## 2026-12-08 — AutoDeployer owns generic guest provisioning
+
+Recorded 2026-12-08 09:24:03 CET; the exact user-message time is unavailable. The user
+explicitly approved this ownership boundary in the current discussion.
+
+- Decision: the CCNG deployer installs the application into an existing VM and
+  never provisions its own VM. Both demo automation and development guests use
+  a generic VM-deployment capability owned by AutoDeploy.
+- Base configuration provides and registers the callable AAP provisioning job;
+  it does not automatically create the demo or development guests. Callers
+  request provisioning separately, before guest setup and application install.
+- Responsibility: AutoDeploy owns VM provisioning, existing setup/project
+  repositories own application-specific and development setup, and CCNG owns application
+  installation. The existing 2.0.0-beta target installer already has the
+  application-only boundary. This decision adds no VM creation to CCNG and
+  does not change the selected release branch or the stable maintenance track.
+- Reason and tradeoff: one generic provisioning capability serves both guest
+  roles without duplicating VM lifecycle logic in the application installer;
+  callers must arrange the VM prerequisite before deploying the application.
+  This supersedes any interpretation that CCNG should create its own VM.
+- Preserved decisions: separate local agent backends, private browser origins
+  and approved resource choices in protected inputs. CloudCLI remains until
+  clean CCNG redeployment on a new demo VM and successful AIOps demo
+  functionality testing with it; existing code/runtime stay until both hold.
+  No endpoint, host value, credential or permission is changed.
+- Status: approved requirements only. Generic-job registration and integration,
+  implementation testing and deployment remain pending. No runtime
+  implementation commit exists for this decision; no code or runtime change is
+  implied by this documentation record.
+
+## 2026-12-08 — Separate local CCNG deployments and gate CloudCLI retirement
+
+The user selected separate demo automation and recreatable development hosts
+with distinct CCNG browser origins. Demo CCNG belongs on the replacement demo
+host alongside its matching AAP; development has no fixed placement. Each
+backend manages only local agents, with no remote session transport. Exact
+endpoints and later sizing belong in protected private inputs.
+
+Retire CloudCLI from AIOps only after BOTH clean CCNG redeployment on the NEW
+demo VM and successful AIOps demo functionality testing using it. Preserve
+current CloudCLI code/runtime until those conditions hold; unrelated uses are
+out of scope. The gate keeps the legacy path until the replacement demo works.
+
+The user's final recovery clarification selects IaC and necessary information
+retrieved from project repositories, superseding earlier file/application
+backup wording. No recurring backup or full-chat-history baseline is selected.
+Necessary chat and Beads facts belong in the appropriate existing project docs,
+classified between public-safe source and private sensitive documentation, with
+secret values encrypted under existing rules. Beads remains the live tracker;
+no new memory/export store or empty docs-internal directory is introduced.
+Optional one-off transfer tooling remains deferred, not a source of truth.
+
+Exact user-message times are unavailable; final clarification recorded
+2026-12-08 05:57:32 CET. This records approved requirements, not provisioning,
+endpoint changes, live resizing, retirement, backup implementation or successful
+recreation. Concrete IaC, required classified project information and recreation
+verification remain pending; no runtime implementation commit exists yet.
+
+## 2026-12-09 — Use main for 2.x and retain the former production line
+
+Decision date: 2026-12-09, Europe/Vienna (CET); exact user-message time unknown.
+The user explicitly selected ongoing 2.x development on main, frozen former
+production source on prod-1.x, followed by a 2.0.0 release. This supersedes earlier
+synchronization of both branches and beta-only feature development. A branch is
+a moving commit reference; v2.0.0 is a release tag, not a renamed beta branch.
+Preserve both histories without force-overwriting old commits. Production
+selection must remain explicitly prod-1.x or a fixed 1.x revision; it must not
+follow the promoted main. No existing production deployment is authorized.
+
+The user approved fresh managed provider homes and shared freely named project
+directories. CCNG owns initialization before native startup; the existing
+installer/play invoke the same app module. Keep Linux HOME unchanged and retain
+native credential/permission behavior. Existing profiles are not moved. Per-user
+provider homes are shared between installation prefixes; a separate test account
+or instance is needed for independent state. Do not add a new runtime, service,
+provider adapter, database or isolation framework. Missing nested project names
+use existing filesystem APIs and reject symlink/traversal escapes.
+
+Generic VM provisioning remains owned by AutoDeployer. CCNG receives an existing
+VM and deploys itself there. The user selected AAP on new test VMs for actual
+deployment acceptance; target selection and live verification are distinct from
+source publication. The 2.x play preserves this boundary through early read-only
+checks and refuses 1.x/foreign layouts rather than adopting their state.
+
+Implementation commit: pending source commit; record the actual hash afterward.

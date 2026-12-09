@@ -1086,3 +1086,30 @@ preference: a saved per-chat Auto/Manual choice overrides the operator selection
 Include new chats, handover receivers and restored preferences. Keep actual native
 mode and control acknowledgement separate; this display must neither enable Auto
 nor answer questions or approvals. Legacy unselected chats remain unconfigured.
+
+
+## 2.0.0 — Fresh managed provider homes and shared projects
+
+Approved for new installations only. Develop 2.x on `main`, retain the former
+1.x production source on `prod-1.x`, and publish 2.0.0 independently as a release
+tag. Preserve the running production installation and native profiles.
+
+CCNG initializes private account-level provider homes under `~/ccng-wd` before
+native discovery/startup; Linux HOME remains unchanged. User-named, nested
+project directories are shared across providers under `~/ccng-wd/projects`.
+Create missing project folders through CCNG's no-follow filesystem checks;
+refuse traversal, symlinks, files, foreign ownership and outside/provider paths.
+Handover validates existing destinations before preparation. This is not OS
+isolation. Gemini's reserved home does not enable another provider adapter.
+
+Reuse native Beads routing across directories; no parallel database or history
+store. Preserve existing 2.x legacy configurations without a managed root and
+refuse existing 1.x installation targets. Installation paths and managed data
+must be disjoint. The app supplies a repeatable, dependency-free initializer;
+the deployment play invokes it rather than implementing directory creation.
+
+AutoDeployer owns generic VM provisioning. The existing CCNG Ansible play deploys
+to an existing RHEL 9 test VM through AAP, retaining protected inputs and native
+permissions. A source build or fixture result does not establish deployed
+acceptance: verify actual authenticated workflows and an idempotent rerun on
+the selected new VM. No production rollout or profile migration is authorized.

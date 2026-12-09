@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFile } from 'node:child_process';
@@ -264,4 +264,17 @@ test('a FIFO configuration is rejected promptly instead of blocking startup', { 
   const f = await fixture(t);
   await promisify(execFile)('mkfifo', [f.file]);
   await assert.rejects(readRuntimeConfig(f.file), /regular file/);
+});
+
+test('managed workspace and selected Beads routing use explicit literal absolute config paths', async t => {
+  const f = await fixture(t), workspaceRoot = join(f.appDir, 'managed workspace'), beadsDir = join(f.appDir, 'selected tracker', '.beads');
+  await f.write(`workspace_root: ${workspaceRoot}\nbeads_dir: ${beadsDir}\n`);
+  const options = await loadRuntimeOptions([], {}, { appDir: f.appDir });
+  assert.equal(options.workspaceRoot, workspaceRoot); assert.equal(options.beadsDir, beadsDir);
+  assert.equal(options.cwd, join(workspaceRoot, 'projects'));
+  assert.equal((await loadRuntimeOptions(['--cwd', '/example/explicit-project'], {}, { appDir: f.appDir })).cwd, '/example/explicit-project');
+  await assert.rejects(stat(workspaceRoot), { code: 'ENOENT' }, 'reading configuration creates no layout');
+  for (const key of ['workspace_root', 'beads_dir']) {
+    for (const value of ['relative/path', '~/ccng-wd', '/example/../escape']) assert.throws(() => parseRuntimeConfig(`${key}: ${value}\n`), /absolute|traversal/);
+  }
 });

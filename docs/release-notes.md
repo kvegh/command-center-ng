@@ -3,6 +3,17 @@
 The [README](../README.md) is for installation and first use. These notes keep
 version history separate from current [usage](usage.md).
 
+## 2.0.0 — Separate provider homes and share project directories
+
+Fresh installations keep provider configuration and history in private provider
+folders, with shared project working directories under `~/ccng-wd/projects`.
+Name projects freely; CCNG creates missing folders within that managed root and
+refuses unsafe paths. Providers can work in the same project with shared tasks.
+
+Automated RHEL 9 installation uses the same CCNG directory initializer and
+consistent native provider settings. Existing 1.x installations are preserved;
+the 2.x installer refuses an in-place 1.x replacement.
+
 ## 1.53.0 — Share existing tasks across handover directories
 
 Codex and Claude handover receivers can use a different project directory when

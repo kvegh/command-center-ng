@@ -8,13 +8,18 @@
 - name: Deploy Command Center NG
   hosts: all
   become: true
+  no_log: true
   vars:
     ccng_user: "{{ command_center_user }}"
     ccng_home: "{{ ccng_account.home }}"
     ccng_repository: "{{ command_center_repository | default('https://github.com/kvegh/command-center-ng.git') }}"
     ccng_bind_address: "{{ command_center_bind_address | default(ansible_facts.default_ipv4.address) }}"
     ccng_port: "{{ command_center_port | default(4242) }}"
-    ccng_project_dir: "{{ command_center_project_dir | default(ccng_home ~ '/ccng-wd') }}"
+    ccng_workspace_root: "{{ ccng_home }}/ccng-wd"
+    ccng_project_dir: "{{ ccng_workspace_root }}/projects"
+    ccng_codex_home: "{{ ccng_workspace_root }}/codex"
+    ccng_beads_dir: "{{ ccng_workspace_root }}/.beads"
+    ccng_revision: "{{ command_center_revision | default('main') }}"
     ccng_source_dir: "{{ ccng_home }}/.local/src/command-center-ng"
     ccng_install_dir: "{{ ccng_home }}/commandcenter-ng"
     # Codex, bd and dolt go to ~/.local/bin; claude is expected in /usr/local/bin.
@@ -35,14 +40,132 @@
           - ansible_facts.architecture in ccng_dolt
           - command_center_codex_boot_start | default(false) is boolean
           - command_center_user is defined
-          - command_center_revision is defined
+          - ccng_revision != 'prod-1.x'
+          - ccng_revision is not match('^v?1[.]')
           # The app refuses browser-first password setup without an HTTPS origin.
           - command_center_public_origin is defined and command_center_public_origin is match('^https://')
           - ccng_bind_address == '127.0.0.1' or command_center_proxy_address is defined
         fail_msg: >-
-          Needs RHEL 9 (x86_64/aarch64), command_center_user, command_center_revision,
+          Needs RHEL 9 (x86_64/aarch64), command_center_user, a 2.x revision,
           an https:// command_center_public_origin and, unless bound to 127.0.0.1,
           command_center_proxy_address.
+
+    # Read-only boundary checks precede package, account and service changes.
+    # This deployment can create a fresh 2.x instance or repeat that managed
+    # deployment, but cannot adopt a 1.x/foreign installation or its service.
+    - name: Read any existing application account
+      ansible.builtin.getent:
+        database: passwd
+        key: "{{ ccng_user }}"
+        fail_key: false
+      register: ccng_existing_account
+
+    - name: Inspect any existing CCNG system unit
+      ansible.builtin.stat:
+        path: /etc/systemd/system/command-center-ng.service
+        follow: false
+        get_checksum: false
+      register: ccng_existing_service
+
+    - name: Refuse linked or non-file CCNG service units
+      ansible.builtin.assert:
+        that:
+          - >-
+            not ccng_existing_service.stat.exists or
+            (ccng_existing_service.stat.isreg | default(false) and
+             not (ccng_existing_service.stat.islnk | default(false)))
+        quiet: true
+        fail_msg: An existing CCNG service unit is not a regular file; preserve it for separate review.
+
+    - name: Read an existing CCNG service unit
+      ansible.builtin.slurp:
+        src: /etc/systemd/system/command-center-ng.service
+      register: ccng_existing_service_content
+      when: ccng_existing_service.stat.exists
+
+    - name: Inspect an existing account installation
+      when: ccng_existing_account.ansible_facts.getent_passwd.get(ccng_user) is not none
+      block:
+        - name: Inspect existing application metadata and configuration
+          ansible.builtin.stat:
+            path: "{{ ccng_existing_account.ansible_facts.getent_passwd[ccng_user][4] }}/commandcenter-ng/{{ item }}"
+            follow: false
+            get_checksum: false
+          loop: [package.json, etc/config.conf]
+          register: ccng_existing_files
+
+        - name: Reject linked or incomplete existing installation files
+          ansible.builtin.assert:
+            that:
+              - >-
+                not item.stat.exists or
+                (item.stat.isreg | default(false) and
+                 not (item.stat.islnk | default(false)))
+            quiet: true
+            fail_msg: Existing installation files must be regular files; no profile migration is performed.
+          loop: "{{ ccng_existing_files.results }}"
+
+        - name: Read an existing installed version
+          ansible.builtin.slurp:
+            src: "{{ ccng_existing_account.ansible_facts.getent_passwd[ccng_user][4] }}/commandcenter-ng/package.json"
+          register: ccng_existing_package
+          when: ccng_existing_files.results[0].stat.exists
+
+        - name: Read an existing installed workspace selection
+          ansible.builtin.slurp:
+            src: "{{ ccng_existing_account.ansible_facts.getent_passwd[ccng_user][4] }}/commandcenter-ng/etc/config.conf"
+          register: ccng_existing_config
+          when: ccng_existing_files.results[1].stat.exists
+
+    - name: Preserve legacy and unrelated installations before deployment
+      ansible.builtin.assert:
+        that:
+          - >-
+            not ((ccng_existing_service.stat.exists | default(false)) or
+                 (ccng_existing_package.content is defined) or
+                 (ccng_existing_config.content is defined)) or
+            ((ccng_existing_package.content | default('e30=') | b64decode | from_json).version | default('') is match('^2[.]') and
+             (ccng_existing_config.content | default('') | b64decode) is search(
+               '(?m)^workspace_root: *' ~
+               ((ccng_existing_account.ansible_facts.getent_passwd[ccng_user][4] ~ '/ccng-wd') | regex_escape) ~ ' *$'))
+          - >-
+            not ccng_existing_service.stat.exists or
+            ((ccng_existing_service_content.content | default('') | b64decode).startswith(
+               '# Managed by ansible/deploy_command_center.yml.') and
+             ('User=' ~ ccng_user) in (ccng_existing_service_content.content | b64decode).splitlines() and
+             ('ExecStart=/bin/sh ' ~
+               ((ccng_existing_account.ansible_facts.getent_passwd[ccng_user][4] ~ '/commandcenter-ng/command-center-ng') | replace('%', '%%') | to_json))
+             in (ccng_existing_service_content.content | b64decode).splitlines())
+          - >-
+            ccng_existing_config.content is not defined or
+            (ccng_existing_config.content | b64decode |
+             regex_findall('(?m)^[ \t]*beads_dir[ \t]*:[ \t]*(.*?)[ \t\r]*$'))
+            in [[], [ccng_existing_account.ansible_facts.getent_passwd[ccng_user][4] ~ '/ccng-wd/.beads']]
+        quiet: true
+        fail_msg: >-
+          This play deploys fresh managed 2.x installations only. An existing
+          1.x, foreign service, different profile layout or custom Beads tracker
+          needs a separate migration decision; nothing is migrated by this play.
+
+    - name: Preserve the service-selected native profiles and tracker
+      ansible.builtin.assert:
+        that:
+          - >-
+            (ccng_existing_service_content.content | b64decode |
+             regex_findall('(?m)^[ \t]*Environment[ \t]*=.*' ~ item.key ~ '=.*$')) ==
+            ['Environment=' ~ ((item.key ~ '=' ~
+              ccng_existing_account.ansible_facts.getent_passwd[ccng_user][4] ~ '/ccng-wd/' ~ item.leaf)
+              | replace('%', '%%') | to_json)]
+          - (ccng_existing_service_content.content | b64decode) is not search('(?m)^[ \t]*EnvironmentFile[ \t]*=')
+        quiet: true
+        fail_msg: The existing service selects custom native profiles or Beads routing; preserve it for separate review.
+      loop:
+        - {key: CODEX_HOME, leaf: codex}
+        - {key: CLAUDE_CONFIG_DIR, leaf: claude}
+        - {key: VIBE_HOME, leaf: mistral}
+        - {key: GEMINI_CLI_HOME, leaf: gemini}
+        - {key: BEADS_DIR, leaf: .beads}
+      when: ccng_existing_service.stat.exists
 
     # acl lets Ansible become the unprivileged account. Node.js 22.12+ is the
     # app's only runtime; no compilers are needed (npm ci --ignore-scripts).
@@ -91,28 +214,63 @@
       become: true
       become_user: "{{ ccng_user }}"
       environment:
+        HOME: "{{ ccng_home }}"
         PATH: "{{ ccng_path }}"
+        CODEX_HOME: "{{ ccng_codex_home }}"
+        CLAUDE_CONFIG_DIR: "{{ ccng_workspace_root }}/claude"
+        VIBE_HOME: "{{ ccng_workspace_root }}/mistral"
+        GEMINI_CLI_HOME: "{{ ccng_workspace_root }}/gemini"
+        BEADS_DIR: "{{ ccng_beads_dir }}"
       block:
-        - name: Create the workspace and tool directories
+        - name: Create application tool directories
           ansible.builtin.file:
             path: "{{ item }}"
             state: directory
             mode: "0700"
           loop:
-            - "{{ ccng_project_dir }}"
             - "{{ ccng_home }}/.local/bin"
             - "{{ ccng_home }}/.cache"
-            - "{{ ccng_home }}/.codex"
 
         # force: false refuses to overwrite local changes in the checkout.
         - name: Check out the selected CCNG revision
           ansible.builtin.git:
             repo: "{{ ccng_repository }}"
             dest: "{{ ccng_source_dir }}"
-            version: "{{ command_center_revision }}"
+            version: "{{ ccng_revision }}"
             update: true
             force: false
           register: ccng_checkout
+
+        - name: Read the version of the checked-out app
+          ansible.builtin.slurp:
+            src: "{{ ccng_source_dir }}/package.json"
+          register: ccng_package
+
+        - name: Require the selected application to be a 2.x development build
+          ansible.builtin.assert:
+            that:
+              - (ccng_package.content | b64decode | from_json).version is match('^2[.]')
+            quiet: true
+            fail_msg: Select a 2.x development revision; the stable 1.x line is not deployed by this play.
+
+        # Directory creation and validation belong to CCNG, not to this play.
+        # The app's dependency-free initializer must run before native profiles.
+        # Rationale: ../docs/ansible-deployment.md#managed-workspace-initialization
+        - name: Let CCNG initialize its managed workspace
+          ansible.builtin.command:
+            argv: [node, "{{ ccng_source_dir }}/server/workspace-layout.mjs", --initialize, "{{ ccng_workspace_root }}"]
+            chdir: "{{ ccng_source_dir }}"
+          register: ccng_layout
+          changed_when: (ccng_layout.stdout | from_json).changed | bool
+
+        - name: Check the application-selected layout before using native tools
+          ansible.builtin.assert:
+            that:
+              - (ccng_layout.stdout | from_json).root == ccng_workspace_root
+              - (ccng_layout.stdout | from_json).projects == ccng_project_dir
+              - (ccng_layout.stdout | from_json).codex == ccng_codex_home
+            quiet: true
+            fail_msg: CCNG did not confirm the requested managed workspace; no native profile is started.
 
         # No certified or builtin npm module exists; creates: keeps it idempotent.
         - name: Install the Codex and Beads CLIs
@@ -144,7 +302,7 @@
         - name: Restore the saved Codex login
           ansible.builtin.copy:
             content: "{{ command_center_codex_auth_json }}"
-            dest: "{{ ccng_home }}/.codex/auth.json"
+            dest: "{{ ccng_codex_home }}/auth.json"
             mode: "0600"
             force: false
           no_log: true
@@ -266,13 +424,14 @@
                 XDG_RUNTIME_DIR: "/run/user/{{ ccng_account.uid }}"
                 DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ ccng_account.uid }}/bus"
 
-        # Beads only: no custom states, settings or boot unit. The shell only
-        # adds a private umask (command has none).
+        # Native init discovers its fresh tracker from cwd. Do not select the
+        # not-yet-existing BEADS_DIR until init has created it; the environment
+        # for the daemon, installer and application still selects that tracker.
         - name: Initialize the Beads tracker of the workspace
           ansible.builtin.shell:
-            cmd: umask 077 && exec bd init --shared-server --non-interactive --skip-agents --skip-hooks
-            chdir: "{{ ccng_project_dir }}"
-            creates: "{{ ccng_project_dir }}/.beads"
+            cmd: unset BEADS_DIR && umask 077 && exec bd init --shared-server --non-interactive --skip-agents --skip-hooks
+            chdir: "{{ ccng_workspace_root }}"
+            creates: "{{ ccng_beads_dir }}"
 
         - name: Read the revision of the installed app
           ansible.builtin.slurp:
@@ -283,7 +442,7 @@
         # Rebuild only for a new checkout or after a failed install.
         - name: Build and install the app with its installer
           ansible.builtin.command:
-            argv: [sh, "{{ ccng_source_dir }}/install.sh", --prefix, "{{ ccng_install_dir }}"]
+            argv: [sh, "{{ ccng_source_dir }}/install.sh", --prefix, "{{ ccng_install_dir }}", --workspace, "{{ ccng_workspace_root }}"]
             chdir: "{{ ccng_project_dir }}"
           changed_when: true
           when: ccng_installed.content | default('') | b64decode | trim != ccng_checkout.after
@@ -302,10 +461,6 @@
             mode: "0600"
           notify: Restart Command Center NG
 
-        - name: Read the version of the checked-out app
-          ansible.builtin.slurp:
-            src: "{{ ccng_source_dir }}/package.json"
-          register: ccng_package
 
     - name: Install the system unit
       ansible.builtin.template:
@@ -342,7 +497,9 @@
       become: true
       become_user: "{{ ccng_user }}"
       environment:
+        HOME: "{{ ccng_home }}"
         PATH: "{{ ccng_path }}"
+        CODEX_HOME: "{{ ccng_codex_home }}"
       register: ccng_codex_login
       changed_when: false
       failed_when: false

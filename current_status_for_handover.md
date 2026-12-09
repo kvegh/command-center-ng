@@ -1,5 +1,34 @@
 # Current status for handover
 
+## 2.0.0 — Managed directory source and branch transition
+
+Source verification: 2026-12-09, Europe/Vienna (CET); exact individual event times
+are recorded where available in Beads. The new implementation gives fresh 2.x
+installations app-owned private provider homes and shared, freely named project
+directories. The existing installer and automated RHEL 9 play invoke the same
+initializer. Main is the selected ongoing 2.x development line; prod-1.x preserves
+former main commit `68e2e7e0d23330827f575eb2da1b9c9bbb9c2bf4` at 1.53.0.
+Promotion/release publication is being completed separately from these checks.
+
+Final full source regression run: 1,680 passes, zero failures, one existing skip
+in 98.979 seconds. Four separately executed deployed-verifier control-flow tests,
+eight deployment fixtures and the TypeScript/Vite build pass. Independent bounded
+source review has no remaining blocking findings; this is not formal AAP review
+acceptance. The existing large frontend chunk advisory remains.
+
+The initial combined run's seven installer failures were partial-source fixture
+omissions and recovered after fixture correction; the final run passes. Real
+Ansible syntax/lint/boot fixtures were unavailable locally. No new tools were
+installed. The automated deployed-directory API verifier is documented in README;
+actual AAP deployment and native/model/browser acceptance on selected new test
+VMs remain unperformed. Exact fresh targets are not selected here. Existing
+production remains on its previously verified 1.53.0 payload; no update, migration,
+profile copy, runtime restart or permission change was performed for 2.x.
+
+The sections below are historical outcomes; their references to two maintained
+branches or production rollout do not supersede this new branch/deployment policy.
+
+
 ## 1.53.0 — Shared-tracker handovers across project directories
 
 Verified deployment: **2026-12-09, 09:05 CET**. The existing installation runs the

@@ -8,11 +8,12 @@ clarity and maintainability through small, testable changes. Preserve security,
 native permissions, conversation history, pending requests, saved settings and
 supported workflows. Correcting existing bugs belongs in this scope.
 
-The development branch is `2.0.0-beta`. Creating that branch does not create a
-separate running application, publish a beta release or authorize deployment.
-This document starts the cleanup discussion; it does not start implementation
-or select a new architecture. New features, provider expansion, new services,
-frameworks and material design changes require their own discussion and scope.
+The user selected `main` for ongoing 2.x development on 2026-12-09; `prod-1.x`
+preserves the former production line. The earlier `2.0.0-beta` branch name was
+a development label, independently of the 2.0.0 release tag. The original
+analysis below remains historical evidence and does not authorize additional
+implementation or architecture changes. The managed-directory feature has its
+own explicit user authorization and decision record.
 
 ## Review baseline and limits
 
@@ -280,22 +281,16 @@ replacement task tracker. Durable work, blockers and outcomes remain in Beads.
 
 ## Branch and release approach
 
-Keep `main` as the existing release line and do cleanup work on `2.0.0-beta`.
-Use small, focused commits with a clear behavior being preserved or corrected,
-relevant tests and current documentation. All new fixes must go into both
-branches; verify both before declaring a correction complete. Apply an equivalent
-fix when cleanup changes the implementation. Transition gradually to 2.x while
-maintaining 1.x until the user decides to retire it.
+Use small, focused commits on `main` (2.x), with meaningful tests and current
+documentation. Preserve the frozen `prod-1.x` source and running production;
+new fixes no longer require backports to both lines. This supersedes the earlier
+two-branch synchronization plan. Fresh development/test deployments use main or
+a fixed 2.x release/commit, through the existing AAP deployment on selected new
+VMs. No production migration is part of this transition.
 
-The existing production installation continues to deploy 1.x from `main`. New
-CCNG deployments on other VMs use the current 2.x branch. Keep branch selection
-separate from the actual application version and runtime acceptance; selecting
-a line does not itself provision a VM or perform an installation.
-
-The benefit is a reviewable place for cleanup while the working release remains
-available. The cost is keeping two lines consistent; a long-running, wholesale
-rewrite would make that cost and regression risk much higher. Reassess changes
-frequently and avoid a large, unverified final merge.
+Branch selection, a versioned release and verified deployment are separate
+outcomes. Source promotion does not provision a VM, move a native profile,
+restart a daemon or update the running application.
 
 A Git branch isolates source changes, not services, native sessions or private
 configuration. Do not point the running installation at this branch merely to

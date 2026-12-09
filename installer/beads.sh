@@ -71,7 +71,7 @@ ccng_beads_setup_later() {
     echo 'The application is installed; existing Beads/Dolt setup state was preserved.'
     echo 'To finish task setup later, use the same ordinary account (no sudo). Choose your intended workspace directory; this is an example:'
     # Match the installer's shell-quoted commands; this only prints guidance.
-    node --input-type=module - "${CCNG_SOURCE_DIR:-.}/install.sh" "$CCNG_INSTALL_DIR" "${CCNG_CODEX_PREFIX:-}" "${CCNG_CODEX_BIN:-}" <<'JS'
+    node --input-type=module - "${CCNG_SOURCE_DIR:-.}/install.sh" "$CCNG_INSTALL_DIR" "${CCNG_CODEX_PREFIX:-}" "${CCNG_CODEX_BIN:-}" "${CCNG_WORKSPACE_ROOT:-}" <<'JS'
 import { writeSync } from 'node:fs';
 const quote = value => "'" + value.replaceAll("'", "'\\''") + "'";
 const paths = [process.argv[3] + '/tools/bin', process.argv[3] + '/tools/node_modules/.bin'];
@@ -79,7 +79,7 @@ if (process.argv[5]) paths.push(process.argv[5]);
 const codexOption = process.argv[4] ? ' --codex-prefix ' + quote(process.argv[4]) : '';
 writeSync(1, [
     '  export PATH=' + [...new Set(paths)].map(quote).join(':') + ':"$PATH"',
-    '  mkdir -p "$HOME/ccng-wd"',
+    process.argv[6] ? '  ' + quote(process.argv[3] + '/command-center-ng') + ' --initialize-workspace' : '  mkdir -p "$HOME/ccng-wd"',
     '  sh ' + quote(process.argv[2]) + ' --workspace "$HOME/ccng-wd" --prefix ' + quote(process.argv[3]) + codexOption,
 ].join('\n') + '\n');
 JS
@@ -136,4 +136,33 @@ ccng_beads_setup() {
     ) || { echo 'Beads setup did not finish. Its state was preserved; inspect the error before retrying.' >&2; return 1; }
     echo 'Beads tracker initialized and its native local shared Dolt server verified.'
     echo 'Beads owns server startup/status/stop; no CCNG server wrapper or boot service was installed.'
+}
+
+# Save native tracker identity in the existing application settings, so every
+# shared project uses the operator-selected tracker after a new managed install.
+ccng_beads_save_routing() {
+    node --input-type=module - "$CCNG_INSTALL_DIR/server/runtime-config.mjs" "$1" "$2" <<'JS'
+import { constants, openSync, fstatSync, readFileSync, writeFileSync, closeSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { isAbsolute } from 'node:path';
+import { pathToFileURL } from 'node:url';
+const { readRuntimeConfig } = await import(pathToFileURL(process.argv[2]));
+try {
+    if ((await readRuntimeConfig(process.argv[3])).beadsDir) process.exit(0);
+    const result = spawnSync('bd', ['--readonly', 'where', '--json'], {
+        cwd: process.argv[4], env: { ...process.env, BEADS_DOLT_AUTO_START: '0' }, encoding: 'utf8', timeout: 10000,
+    });
+    if (result.error || result.status !== 0) throw new Error('Native Beads tracker lookup failed.');
+    let selected;
+    try { selected = JSON.parse(result.stdout).path; } catch { throw new Error('Native Beads returned an invalid tracker identity.'); }
+    if (typeof selected !== 'string' || !isAbsolute(selected) || /[\x00-\x1f\x7f]/.test(selected) || selected.split('/').includes('..')) throw new Error('Native Beads returned an invalid tracker path.');
+    const fd = openSync(process.argv[3], constants.O_RDWR | constants.O_NOFOLLOW);
+    try {
+        const info = fstatSync(fd);
+        if (!info.isFile() || info.uid !== process.getuid()) throw new Error('Refusing unsafe application settings.');
+        const contents = readFileSync(fd, 'utf8');
+        if (!/^beads_dir\s*:/m.test(contents)) writeFileSync(fd, (contents.endsWith('\n') ? '' : '\n') + '# Native Beads tracker shared by the managed projects.\nbeads_dir: ' + selected + '\n');
+    } finally { closeSync(fd); }
+} catch (error) { console.error('Could not preserve shared Beads routing: ' + error.message); process.exitCode = 1; }
+JS
 }

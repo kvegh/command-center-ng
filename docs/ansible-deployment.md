@@ -1,164 +1,254 @@
-# Deploy Command Center on RHEL 9
+# Deploy Command Center 2.x on RHEL 9
 
-`ansible/deploy_command_center.yml` deploys CCNG on Red Hat Enterprise Linux 9
-as a system service that runs under one unprivileged account. It is one play
-with no task files. The app is built by its maintained installer (`install.sh`);
-the play provides what that installer cannot do without a terminal.
+`ansible/deploy_command_center.yml` deploys a new CCNG development/test instance
+on an existing Red Hat Enterprise Linux 9 VM. It also redeploys an installation
+created with the same managed layout. The maintained `install.sh` builds the app;
+the play supplies unattended prerequisites, native tools and service configuration.
 
-## What the play does
+`main` is the 2.x development branch. `prod-1.x` preserves the frozen production
+line. This play defaults to `main`, rejects the production branch and 1.x version
+refs, and checks that the actual checkout has a 2.x package version before
+initializing a workspace or using a native profile. It does not migrate or deploy
+production installations.
 
-1. Checks for RHEL 9 (x86_64 or aarch64) and the required inputs.
-2. Installs `acl`, `git`, `tar`, `gzip` and the Node.js 22 module profile
-   (`@nodejs:22/common`). No compilers: the installer runs `npm ci --ignore-scripts`.
-3. Creates the account if it is missing and enables lingering for it, so its
-   user manager and `/run/user/<uid>` stay after logout (Codex daemon, Beads
-   Dolt server, rootless podman of agent tools).
-4. Opens the port only for the reverse proxy address, using the certified
-   `redhat.rhel_system_roles.firewall` role (skipped when bound to 127.0.0.1).
-5. As the account: checks out the selected revision, installs the Codex and
-   Beads CLIs (npm) and the pinned Dolt binary into `~/.local/bin`, restores a
-   saved Codex login if none exists, starts the Codex daemon, initializes the
-   workspace tracker, runs `install.sh` when the checkout changed and writes
-   `etc/config.conf`. An explicit Codex boot option registers future startup
-   without changing the existing start-if-absent behavior.
-6. Installs `/etc/systemd/system/command-center-ng.service` (launcher run
-   through `/bin/sh`, because SELinux denies systemd executing files in the
-   home directory), starts it and waits
-   until `/healthz` reports the checked-out version.
-7. Warns, without failing, when Codex is not signed in or the public origin does
-   not answer 401 with a Basic challenge.
+## Deployment ownership and prerequisites
 
-## Inputs and private configuration
+AutoDeployer owns reusable VM provisioning and common VM preparation. This play
+receives an existing VM; it does not provision one. AAP controller projects, job
+templates, inventory, credentials and target selection remain in the private
+configuration-as-code companion. Updating this public playbook does not configure
+AAP or authorize a job launch.
 
-See `ansible/examples/deployment-vars.example.yml`.
+The target needs RHEL 9 on x86_64 or aarch64, package/repository network access,
+a Machine credential with the required privilege escalation, and an HTTPS reverse
+proxy prepared as described below. The execution environment needs Ansible and
+the pinned certified `redhat.rhel_system_roles` collection from
+`collections/requirements.yml`. The existing firewall role is retained; ordinary
+`ansible.builtin` file, package, command and template orchestration supplies the
+remaining deployment behavior. No additional collection or deployment framework
+is introduced.
+
+The play installs `acl`, `git`, `tar`, `gzip` and the Node.js 22 module profile,
+then installs the pinned Codex, Beads and Dolt tools under the service account.
+Claude must already be installed in `/usr/local/bin` if it is required. The play
+does not install or enable Mistral or Gemini. Account lingering is enabled so the
+native user runtime can remain available after logout.
+
+Use a fresh dedicated application account for a new instance. Provider homes
+separate configuration and state, not Linux permissions. A shared account can
+still access its other files and may already have native tools, credentials,
+Beads routing or a shared Dolt server. This play is not an account-isolation or
+migration mechanism; resolve such existing state before selecting that target.
+
+## Inputs and protected configuration
+
+See [the example inputs](../ansible/examples/deployment-vars.example.yml).
 
 | Variable | Default | Meaning |
-|---|---|---|
-| `command_center_user` | required | Account that runs CCNG; created if missing. Use the account your Claude/Codex sessions run as: CCNG only sees sessions of its own account. |
-| `command_center_revision` | required | Tag, commit or branch to deploy. Pin a tag or commit for reproducible deployments. |
-| `command_center_public_origin` | required | HTTPS address of the reverse proxy. |
-| `command_center_proxy_address` | required unless bound to 127.0.0.1 | Address the proxy connects from; only it may reach the port. |
-| `command_center_repository` | public HTTPS URL | Source repository. |
-| `command_center_bind_address` | default IPv4 address | Listener address. |
-| `command_center_port` | `4242` | Listener port. |
-| `command_center_project_dir` | `~/ccng-wd` | Workspace of CCNG agents and its Beads tracker. |
-| `command_center_codex_package` | `@openai/codex@0.167.0` | Codex CLI package. |
-| `command_center_codex_boot_start` | `false` | Register and enable the native Codex boot trigger; accepts YAML booleans only. |
-| `command_center_codex_auth_json` | unset | Whole saved `~/.codex/auth.json`; secret. |
+| --- | --- | --- |
+| `command_center_user` | Required | Unprivileged application account; created if missing. |
+| `command_center_revision` | `main` | 2.x branch, tag or commit. Pin a commit for reproducible acceptance. |
+| `command_center_repository` | Public CCNG HTTPS repository | AAP/target source checkout. |
+| `command_center_public_origin` | Required | Protected HTTPS browser origin. |
+| `command_center_bind_address` | Target default IPv4 address | Internal HTTP listener address. |
+| `command_center_proxy_address` | Required unless bound to `127.0.0.1` | Proxy source address allowed through the firewall. |
+| `command_center_port` | `4242` | Internal listener port. |
+| `command_center_codex_package` | `@openai/codex@0.167.0` | Native Codex package selection. |
+| `command_center_codex_boot_start` | `false` | YAML boolean selecting optional owner-level boot registration. |
+| `command_center_codex_auth_json` | Unset | Protected native Codex authentication JSON, if headless authentication is supplied. |
 
-Fixed paths: source `~/.local/src/command-center-ng`, installation
-`~/commandcenter-ng`, application configuration `~/.config/command-center-ng`.
+Keep real account names, addresses, origins and target settings in the private
+companion repository. Supply authentication values encrypted with Ansible Vault
+or through the established protected AAP credential mechanism. Keep Vault
+credentials outside Git; this play selects no new credential source. Tasks use
+protected logging by default.
 
-Secrets: only `command_center_codex_auth_json`. Supply it encrypted (Ansible
-Vault, or an AAP credential that injects it as an extra variable). It is written
-to `~/.codex/auth.json` (mode 0600) only when that file does not exist yet:
-Codex refreshes its tokens in place, and an older copy must not replace them.
-Codex documents copying this file to a trusted headless machine
-([Codex authentication](https://learn.chatgpt.com/docs/auth)).
+The source checkout is `<home>/.local/src/command-center-ng`; the installed app
+is `<home>/commandcenter-ng`. Its literal settings file is
+`<home>/commandcenter-ng/etc/config.conf`, not YAML or a shell environment file.
+There is no `command_center_project_dir` override in this managed deployment.
 
-### Access and first login
+## Managed workspace initialization
 
-The backend speaks plain HTTP. Put an HTTPS reverse proxy with Basic
-authentication (htpasswd) on every route in front of it. No password is
-deployed: `etc/config.conf` sets `first_password_setup: htpasswd-proxy`, so the
-first visit through the proxy sets the CCNG password. Protect the proxy before
-the first visit. The play checks the proxy's 401 answer at the end, as a warning.
+CCNG owns creation and validation of this layout under the actual application
+account's home:
 
-### Service environment
+```text
+<home>/ccng-wd/
+  codex/
+  claude/
+  mistral/
+  gemini/
+  projects/
+  .beads/       # Created later by native Beads, not by CCNG's initializer.
+```
 
-The unit sets `User=`, `PATH` (`~/.local/bin` for Codex/Beads/Dolt and
-`/usr/local/bin`, where Claude is expected) and `XDG_RUNTIME_DIR`. systemd sets
-`HOME` from the account; the unit does not override it and does not set
-`CLAUDE_CONFIG_DIR`, so CCNG uses the account's own Claude and Codex profiles.
-Claude provider settings (for example Vertex AI) belong in the account's
-Claude settings, not in the unit.
+After checking the selected checkout's 2.x version, the play invokes the app's
+dependency-free initializer:
 
-## Fresh workspace
+```sh
+node <source>/server/workspace-layout.mjs --initialize <home>/ccng-wd
+```
 
-The play creates `~/ccng-wd` and runs
-`bd init --shared-server --non-interactive --skip-agents --skip-hooks` there
-once (skipped when `.beads` exists). It sets no custom states, Beads settings
-or Beads boot unit. Native Beads owns its shared Dolt server.
+The app returns JSON paths and a `changed` boolean. It creates missing managed
+directories privately, validates real owned directories, rejects unsafe paths
+and preserves existing directory permissions and contents. Ansible checks the
+returned layout and uses `changed` for repeat behavior. The play never creates
+the provider/project layout itself. Initialization precedes native tool use,
+Codex authentication restore and daemon startup; the installed
+`command-center-ng --initialize-workspace` offers the same app-owned operation
+using `workspace_root` from its configuration.
+
+New project directories have user-selected names under `projects/`; several
+agents and providers can share a project. A provider home is account-level
+state, not one profile per chat. Shared edits and Git mutations still need
+coordination. Existing projects and provider profiles are not moved.
+
+| Setting | Selected value |
+| --- | --- |
+| Linux `HOME` | Actual account home, unchanged |
+| `workspace_root` | `<home>/ccng-wd` |
+| Default working directory | `<home>/ccng-wd/projects` |
+| `CODEX_HOME` | `<home>/ccng-wd/codex` |
+| `CLAUDE_CONFIG_DIR` | `<home>/ccng-wd/claude` |
+| `VIBE_HOME` | `<home>/ccng-wd/mistral` |
+| `GEMINI_CLI_HOME` | `<home>/ccng-wd/gemini` |
+| `BEADS_DIR` and `beads_dir` | `<home>/ccng-wd/.beads` |
+
+Gemini appends `.gemini` inside its selected home base. These variables do not
+isolate external API keys, OS keychains or other accessible credentials, and
+creating their directories does not enable another provider adapter.
+
+The service and deployment/native commands share the selected homes and Beads
+routing. systemd supplies the application account's `HOME`; CCNG's system unit
+does not override it. It also supplies the existing tool `PATH` and account
+`XDG_RUNTIME_DIR`. Codex authentication is restored only to the selected
+`codex/auth.json`, mode `0600`, with `force: false`: refreshed native login state
+is never replaced by an older saved copy. Authentication is not copied from an
+existing default profile automatically.
+
+Native `bd init --shared-server --non-interactive --skip-agents --skip-hooks`
+creates the workspace tracker once. Only this fresh-init subprocess unsets the
+managed `BEADS_DIR` so native discovery uses its workspace working directory;
+the daemon, installer and application retain explicit shared routing. Native
+Beads owns its shared Dolt server. The play adds no database manager, custom
+states or Beads boot service.
+
+## Existing-target prerequisites
+
+Read-only checks precede package, account and service changes. An existing
+installation is accepted only when its installed package is 2.x, its configuration
+selects this account's exact managed workspace, and any existing CCNG system unit
+is the generated regular file for this account and installation. Linked or
+foreign units/files are refused. An explicit alternative or duplicate
+`beads_dir`, conflicting native-home/Beads service environment, or environment-file
+override is refused before mutation. The play does not overwrite that selection
+or adopt the installation. The interactive installer can preserve separately
+selected native routing; this fixed-layout play does not provide a routing
+selector.
+
+For an accepted repeat, CCNG preserves managed directory contents and permissions,
+Codex authentication remains untouched, and a running daemon for the selected
+profile is reused. The app rebuilds only when the selected source revision
+changes or its recorded installation revision is absent. Service/configuration
+changes can restart this development/test CCNG instance. That is distinct from
+restarting native agent work; production is excluded.
+
+A successful health response is deployment evidence only. Existing accounts,
+custom routing, unavailable authentication or a failed/partial prior setup need
+inspection rather than an automatic migration or blind retry.
+
+## Access and first login
+
+The backend uses internal HTTP. The HTTPS reverse proxy must enforce Basic
+authentication on every route before the first browser visit. The play permits
+only the selected proxy address through the listener firewall, or skips that
+rule for a loopback listener. It does not configure the proxy.
+
+No application password is deployed. `first_password_setup: htpasswd-proxy`
+allows the first protected browser visit to set it. The final proxy and Codex
+login checks warn without failing the deployment; they do not prove a successful
+application login or provider workflow. Retain normal TLS verification and all
+native permission/request controls.
 
 ## Optional Codex startup after reboot
 
-Set `command_center_codex_boot_start: true` to register and enable the owner-level
-`codex-app-server-start.service`. Default `false` leaves any existing boot unit
-untouched. This play already enables user lingering; the opt-in also makes its
-user manager available to register the unit. It retains the existing default
-`~/.codex` profile, `~/.local/bin/codex` executable and application tool PATH.
-There is no new profile selector or change to the saved-login handling above.
+`command_center_codex_boot_start: true` registers and enables the owner-level
+`codex-app-server-start.service`. The default leaves existing boot units
+untouched. Selected registration requires the owner systemd manager, refuses
+foreign/linked unit conflicts, and uses the managed `CODEX_HOME`, shared
+`BEADS_DIR`, existing executable and stable tool `PATH`.
 
-The `Type=oneshot`, `RemainAfterExit=yes` unit invokes native
-`codex app-server daemon start` at user-manager boot. Registration enables it
-without `--now` or a start/restart action, and refuses conflicting units. There
-is no stop command, restart policy, native bootstrap, upgrade or remote-control
-change. The play's separate existing start-if-absent step remains: a normal
-first deployment still starts an unavailable daemon and reuses a running one.
-Boot registration does not restart or adopt that running daemon.
+The oneshot unit invokes native `codex app-server daemon start` at user-manager
+boot. It is enabled without `--now` or a start/restart action. There is no stop
+command, restart loop, native bootstrap or remote-control change. The play's
+separate start-if-absent step still starts an unavailable daemon for the selected
+profile on first deployment and reuses a running one.
 
-`Before=command-center-ng.service` orders startup only when CCNG also uses a
-user unit. This play installs CCNG under the system manager, so its existing
-native reconnection handles Codex becoming ready later. No cross-manager
-supervisor or startup wrapper is added.
+A user unit cannot order the system-manager CCNG service. Existing CCNG
+reconnection handles later native readiness. Registration is not proof of cold
+boot behavior; reboot requires separate authorization. After that reboot, inspect
+the owner unit's current-boot journal and native daemon status with the managed
+profile environment before manually starting anything.
 
-As the selected account, registration and current readiness can be checked with:
+## AAP execution and acceptance
 
-```sh
-systemctl --user is-enabled codex-app-server-start.service
-codex app-server daemon version
-```
+Configure the existing AAP project/job-template flow to use this 2.x source and
+`ansible/deploy_command_center.yml`, with the selected test inventory, Machine
+credential, protected inputs and privilege escalation. Record all AAP
+configuration changes in its private configuration-as-code owner. See the
+[official AAP job-template documentation](https://docs.redhat.com/en/documentation/red_hat_ansible_automation_platform/2.7/get_started-con_gs_auto_dev_job_templates).
 
-Current readiness may come from an earlier manual or deployment start. It does
-not prove cold-boot startup. After a separately authorized reboot, inspect this
-boot's unit journal and native readiness before manually starting anything:
+Acceptance must use a newly provisioned, explicitly selected test VM through
+AAP. Do not run deployment against the development host, production, or an
+unselected existing VM.
 
-```sh
-journalctl --user -b -u codex-app-server-start.service --no-pager
-codex app-server daemon version
-```
+1. Run the deployment job; inspect its actual outcome and selected source
+   revision. Check the installed version, private managed layout, generated
+   configuration and selected native profile/tracker environment.
+2. Sign in through the protected proxy, create a named project through CCNG and
+   verify its directory under `projects/`. Confirm a local native chat runs in
+   that project and a second provider can select the same path when its existing
+   installation/authentication is available. Verify tasks use the shared tracker.
+   Use only disposable test conversations and files.
+3. Run the automated managed-project workflow against that same test origin:
+   `node tests/verify-deployed-managed-projects.mjs HTTPS_BASE AUTH_HEADERS_FILE`.
+   See the [README](../README.md#development-and-contribution) for protected input,
+   Codex authentication, two free worker slots and preserved test resources. It
+   checks invalid paths and two real greeting-only chats sharing a newly created
+   nested project, returning machine-detectable PASS/FAIL without retrying POSTs.
+   Project directories/native histories remain. Also run the existing topic-branch
+   verifier when its disposable source-chat prerequisites are available. Health
+   alone does not establish deployed functionality.
+4. Run the same deployment again with the same pinned revision. Confirm no
+   application rebuild, layout recreation, profile migration, saved-login
+   replacement or native daemon restart. Check the functional workflow again.
+5. If boot startup was selected, keep next-boot acceptance separate until a reboot
+   is explicitly authorized. Preserve uncertain native work and pending requests.
 
-Native `daemon start` and `daemon bootstrap` launch PID-backed processes rather
-than an OS boot service. Bootstrap is not a substitute for this registration and
-can restart a managed daemon. See the
-[native lifecycle documentation](https://github.com/openai/codex/blob/main/codex-rs/app-server-daemon/README.md).
+## Local verification and remaining gaps
 
-## Native Codex questions
-
-`install.sh` enables Codex structured questions through
-`server/codex-setup.mjs` when Codex is present; failures only warn.
-
-## Logs
-
-`journalctl -u command-center-ng.service`.
-
-## AAP integration
-
-The job template runs `ansible/deploy_command_center.yml` with privilege
-escalation. The project installs `redhat.rhel_system_roles` from
-`collections/requirements.yml` at the repository root. Inventory and Machine
-credential can be asked at launch, so a workflow node can supply them. The
-Codex login comes from a credential that injects `command_center_codex_auth_json`.
-Environment values belong in the private CaC companion, not in this repository.
-
-## Local validation
-
-Do not run the playbook against the development machine.
+With existing dependencies, use:
 
 ```sh
+python3 -m unittest discover -s tests -p 'test_command_center_managed_deployment.py' -v
 ansible-playbook --syntax-check -i ansible/examples/inventory.example.yml \
   ansible/deploy_command_center.yml
-ansible-lint --offline ansible/ collections/
-python3.12 -m unittest discover -s tests -p 'test_command_center_codex_boot.py' -v
+ansible-lint --profile production --strict --offline ansible/ collections/
+python3 -m unittest discover -s tests -p 'test_command_center_codex_boot.py' -v
 ```
 
-The Codex boot fixtures use disposable local files and command substitutes to
-check enable-only registration, native profile preservation, repeat behavior
-and refusal of conflicting units. They do not start a daemon or user manager;
-a real reboot remains a separate acceptance check. The fixtures need existing
-Python, Ansible and PyYAML. Check the rendered unit separately with an available
-host `systemd-analyze --user verify` command. Ask before installing missing tools.
+The eight focused managed-deployment checks passed. They run the real CCNG
+initializer twice in owned temporary data, check private/idempotent directory
+creation and retained profile contents, evaluate existing-target refusal, and
+render the actual service/configuration templates. They need existing Node.js,
+Python, PyYAML and Jinja2. The boot fixtures additionally need an existing Ansible
+runtime and use substitutes rather than real daemons or a user manager.
 
-Passing these checks does not prove a real deployment; that needs a run of the
-job template against a disposable RHEL 9 VM, a health check, a browser login
-and a rerun that reports no rebuild.
+Ansible syntax execution, Ansible lint, the Ansible boot fixtures, live AAP
+installation, authenticated deployed workflows and cold-boot acceptance were
+not performed in this implementation environment: the required local Ansible
+runtime was unavailable and no live test deployment was selected. Do not install
+missing tools automatically or treat passing source fixtures as deployed
+acceptance. Application logs are available through the CCNG system unit journal;
+retain protected logging when investigating failures.

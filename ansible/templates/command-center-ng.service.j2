@@ -7,16 +7,21 @@ After=network-online.target user@{{ ccng_account.uid }}.service
 [Service]
 Type=simple
 User={{ ccng_user }}
-WorkingDirectory={{ ccng_project_dir }}
-# systemd sets HOME from the account; do not override it (and no
-# CLAUDE_CONFIG_DIR), so CCNG sees the account's own Claude and Codex sessions.
+WorkingDirectory={{ ccng_project_dir | replace('%', '%%') }}
+# Keep the account HOME. Native providers use CCNG's managed state homes,
+# independently of the selected project working directory.
 # XDG_RUNTIME_DIR is the lingering user runtime directory that agent tools
 # such as rootless podman MCP servers need.
-Environment="PATH={{ ccng_path }}"
+Environment={{ ('PATH=' ~ ccng_path) | replace('%', '%%') | to_json }}
+Environment={{ ('CODEX_HOME=' ~ ccng_codex_home) | replace('%', '%%') | to_json }}
+Environment={{ ('CLAUDE_CONFIG_DIR=' ~ (ccng_workspace_root ~ '/claude')) | replace('%', '%%') | to_json }}
+Environment={{ ('VIBE_HOME=' ~ (ccng_workspace_root ~ '/mistral')) | replace('%', '%%') | to_json }}
+Environment={{ ('GEMINI_CLI_HOME=' ~ (ccng_workspace_root ~ '/gemini')) | replace('%', '%%') | to_json }}
+Environment={{ ('BEADS_DIR=' ~ ccng_beads_dir) | replace('%', '%%') | to_json }}
 Environment="XDG_RUNTIME_DIR=/run/user/{{ ccng_account.uid }}"
 # Through /bin/sh: SELinux (enforcing) denies systemd (init_t) executing the
 # launcher in the home directory (user_home_t); /bin/sh may read it.
-ExecStart=/bin/sh {{ ccng_install_dir }}/command-center-ng
+ExecStart=/bin/sh {{ (ccng_install_dir ~ '/command-center-ng') | replace('%', '%%') | to_json }}
 Restart=on-failure
 RestartSec=5
 TimeoutStopSec=30

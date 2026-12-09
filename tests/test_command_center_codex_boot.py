@@ -58,6 +58,8 @@ esac
         codex.chmod(0o755)
         self.variables = {
             "ccng_home": str(self.home), "ccng_account": {"uid": os.getuid()},
+            "ccng_codex_home": str(self.home / "ccng-wd/codex"),
+            "ccng_beads_dir": str(self.home / "ccng-wd/.beads"),
             "ccng_path": f"{self.bin}:{native_bin}:/usr/bin:/bin",
             "command_center_codex_boot_start": True,
         }

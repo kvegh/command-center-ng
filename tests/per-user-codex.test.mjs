@@ -16,6 +16,7 @@ async function fixture(t, { existing = false, approve = true, failNpm = false, f
   await cp(new URL('../etc/approval-policy-template.yml', import.meta.url), join(source, 'etc', 'approval-policy-template.yml'));
   await cp(new URL('../installer/prerequisites.sh', import.meta.url), join(source, 'installer', 'prerequisites.sh'));
   await cp(new URL('../installer/shell-path.mjs', import.meta.url), join(source, 'installer', 'shell-path.mjs'));
+  for (const name of ['runtime-config.mjs', 'workspace-layout.mjs']) await cp(new URL('../server/' + name, import.meta.url), join(source, 'server', name));
   const prerequisites = await readFile(join(source, 'installer', 'prerequisites.sh'), 'utf8');
   await writeFile(join(source, 'installer', 'prerequisites.sh'), prerequisites + `
 ccng_system_prerequisites() { :; }
@@ -35,8 +36,9 @@ command() {
     /bin/sh -c 'command -v "$1"' sh "$2"
 }
 `);
-  await writeFile(join(source, 'installer', 'beads.sh'), 'ccng_beads_setup() { [ "$CCNG_TEST_FAIL_BEADS" = 0 ]; }\n');
-  await writeFile(join(source, 'package.json'), JSON.stringify({ name: 'command-center-ng', version: '0.0.1' }));
+  const beads = await readFile(new URL('../installer/beads.sh', import.meta.url), 'utf8');
+  await writeFile(join(source, 'installer', 'beads.sh'), beads + '\nccng_beads_setup() { [ "$CCNG_TEST_FAIL_BEADS" = 0 ]; }\n');
+  await writeFile(join(source, 'package.json'), JSON.stringify({ name: 'command-center-ng', version: '2.0.0' }));
   for (const name of ['package-lock.json', 'index.html', 'tsconfig.json', 'vite.config.mjs', 'README.md', 'AGENTS.md', 'design_decisions_history.md']) await writeFile(join(source, name), 'Fixture source');
   await writeFile(join(source, 'server', 'main.mjs'), 'import { execFileSync } from "node:child_process"; import { writeSync } from "node:fs"; writeSync(1, execFileSync("codex", ["--version"]));\n');
   await writeFile(join(source, 'server', 'user-service.mjs'), 'import { writeSync } from "node:fs"; writeSync(1, process.env.PATH);\n');
@@ -45,7 +47,7 @@ command() {
   await writeFile(cli, '#!/bin/sh\nprintf "%s\\n" "$*" >> "$CCNG_TEST_CODEX_CALLS"\ncase "$*" in --version) echo "Synthetic Codex CLI" ;; "app-server daemon --help"|"login status") : ;; *) exit 97 ;; esac\n', { mode: 0o755 });
   const script = (name, body) => writeFile(join(bin, name), '#!/bin/sh\nset -eu\n' + body + '\n', { mode: 0o755 });
   await script('id', 'printf "1000\\n"');
-  await script('bd', 'exit 0');
+  await script('bd', 'printf \'{"path":"%s"}\\n\' "$CCNG_TEST_HOME/ccng-wd/.beads"');
   await script('realpath', 'if [ "$#" = 1 ] && [ "$1" = "$HOME" ]; then printf "%s\\n" "$CCNG_TEST_HOME"; exit 0; fi\nif [ "$#" = 2 ] && [ "$1" = -m ] && [ "$2" = "$HOME/commandcenter-ng" ]; then printf "%s/commandcenter-ng\\n" "$CCNG_TEST_HOME"; exit 0; fi\nexec /usr/bin/realpath "$@"');
   await script('npm', `
 case "$1" in
@@ -64,6 +66,7 @@ printf '%s\\n' "$*" >> "$CCNG_TEST_GIT_LOG"
 case "$*" in
     *'rev-parse --show-toplevel') printf '%s\\n' "$CCNG_TEST_SOURCE" ;;
     *'branch --show-current') echo main ;;
+    *'show FETCH_HEAD:package.json') cat "$CCNG_TEST_SOURCE/package.json" ;;
     *) : ;;
 esac`);
   if (existing) { await mkdir(join(custom, 'bin'), { recursive: true }); await cp(cli, join(custom, 'bin', 'codex')); }
@@ -72,7 +75,7 @@ esac`);
     CCNG_TEST_ROOT: directory, CCNG_TEST_HOME: home, CCNG_TEST_SOURCE: source, CCNG_TEST_CLI: cli,
     CCNG_TEST_CODEX_CALLS: join(directory, 'codex-calls'), CCNG_TEST_NPM_LOG: npmLog, CCNG_TEST_GIT_LOG: join(directory, 'git-calls'),
     CCNG_TEST_APPROVE: approve ? '1' : '0', CCNG_TEST_FAIL_NPM: failNpm ? '1' : '0', CCNG_TEST_FAIL_BEADS: failBeads ? '1' : '0',
-    CODEX_HOME: join(directory, 'native-profile'), CCNG_CONFIG_DIR: join(home, 'private-auth'),
+    CODEX_HOME: join(directory, 'native-profile'), BEADS_DIR: '', CCNG_CONFIG_DIR: join(home, 'private-auth'),
   };
   await mkdir(env.CODEX_HOME); await writeFile(join(env.CODEX_HOME, 'config.toml'), '# Preserve this native fixture profile\n');
   return { directory, source, home, prefix, custom, cli, env, npmLog,
@@ -120,7 +123,7 @@ test('compatible existing custom Codex is reused despite another requested insta
 test('legacy application-local Codex remains in place and its launcher never retains a staging path', async t => {
   const f = await fixture(t), legacy = join(f.prefix, 'tools', 'node_modules', '.bin');
   await mkdir(legacy, { recursive: true }); await cp(f.cli, join(legacy, 'codex'));
-  await writeFile(join(f.prefix, 'package.json'), JSON.stringify({ name: 'command-center-ng', version: '0.0.1' }));
+  await writeFile(join(f.prefix, 'package.json'), JSON.stringify({ name: 'command-center-ng', version: '2.0.0' }));
   await f.install();
   await assert.rejects(f.npm(), { code: 'ENOENT' });
   assert.equal((await f.launcher()).stdout, 'Synthetic Codex CLI\n');

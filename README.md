@@ -9,6 +9,12 @@ does not provide multi-tenant isolation. Agent tabs organize projects and
 conversations, not different human users. Additional reverse-proxy logins do not
 create isolated CCNG accounts or workspaces.
 
+Fresh **2.0.0** installations use `~/ccng-wd/{codex,claude,mistral,gemini}`
+for provider state and `~/ccng-wd/projects` for shared project directories. CCNG
+creates missing project folders safely within that root. The Linux account and
+native permission controls still govern access; these folders do not isolate
+agents or separate installations using the same account.
+
 ## Why it exists
 
 Working across several projects makes it easy to lose context or miss a question.
@@ -168,6 +174,13 @@ cannot answer them or turn them into reusable permissions.
 
 See the [usage guide](docs/usage.md) for controls and their limits.
 
+Generic VM provisioning is owned by AutoDeployer; CCNG installs into an existing
+VM. Demo and development backends remain separate local deployments with
+separate origins. Recreation uses IaC and necessary project information from
+repositories. Existing CloudCLI retirement remains gated on a clean replacement
+deployment and successful demo tests; this feature performs no retirement.
+See the [ownership and recovery decisions](design_decisions_history.md).
+
 ## Requirements
 
 The backend runs on Linux. RHEL 9 is the documented automatic-prerequisite
@@ -197,8 +210,9 @@ Beads/Dolt setup after confirmation. Existing compatible tools and trackers are
 preserved. [Check prerequisites](docs/rhel9-prerequisites.md) for the details.
 The [Ansible deployment](docs/ansible-deployment.md) installs CCNG on RHEL 9 as a
 system service of one account (created if missing), with Codex, Beads and Dolt,
-a restored saved Codex login, the `~/ccng-wd` workspace and its first Beads
-tracker. It deploys no password: behind an HTTPS htpasswd proxy, the first visit
+an optional saved Codex login and its first Beads tracker. CCNG creates the
+[managed workspace](docs/installation.md#managed-workspace), with separate
+provider homes and shared, freely named project directories. It deploys no password: behind an HTTPS htpasswd proxy, the first visit
 sets it (the app's protected-proxy mode). An optional
 [Codex boot trigger](docs/ansible-deployment.md#optional-codex-startup-after-reboot)
 registers native daemon startup after reboot, retaining that account's profile
@@ -370,6 +384,25 @@ with the native Claude/Google configuration; no new login is created.
 
 ## Development and contribution
 
+To verify managed directory creation on an explicitly selected new 2.x test
+instance through its actual authenticated API:
+
+```sh
+node tests/verify-deployed-managed-projects.mjs https://ccng.example.invalid /private/path/test-auth.json
+```
+
+Use a small owner-private mode-600 JSON file with an existing application session
+`cookie` and optional proxy `authorization`, outside Git. Keep normal HTTPS trust.
+The test needs a connected, signed-in Codex daemon and two free worker tabs. It
+checks rejected outside/provider/traversal paths, creates two greeting-only native
+chats in one unique nested project and verifies exact idle replies, shared cwd and
+absence of tool activity or native questions. Only its own idle tabs are closed;
+project directories and native histories remain for inspection. It prints JSON
+PASS/FAIL and exits nonzero on failure, never retries a POST, and records known
+chat IDs/uncertain operations for manual inspection before another run. This
+consumes native model requests; do not run it against production. The command
+ships with source but actual new-VM acceptance must be performed separately.
+
 To verify the deployed topic-branch workflow through its actual authenticated API,
 use an existing disposable source chat and completed reply:
 
@@ -390,12 +423,12 @@ POST; inspect a retained/uncertain child before rerunning. It does not establish
 popup rendering or long-term automatic-check suppression; controlled regression
 checks cover scheduling, and actual browser acceptance remains separate.
 
-Maintain all new fixes on both `main` (stable 1.x) and `2.0.0-beta` (2.x cleanup)
-while transitioning gradually to 2.x. Check both branches before declaring a fix
-complete. Keep cleanup changes on the cleanup branch; retiring 1.x remains a
-separate future decision. The existing production installation stays on 1.x from
-`main`; new CCNG deployments on other VMs use the 2.x branch. Record the actual
-built version as well as the selected branch; a branch name is not a release.
+Develop on `main` (2.x). The frozen `prod-1.x` branch preserves the former
+1.x production source; production automation must select that branch or a fixed
+1.x tag. New dev/test deployments select `main`, or a fixed 2.x tag/commit for
+reproducibility. `v2.0.0` identifies one release commit, independently of branch
+names. Earlier two-branch synchronization instructions are superseded. Do not
+migrate or redeploy the existing production installation.
 
 For completed question/answer history and the original native response, see
 [Questions and approvals](docs/usage.md#questions-and-approvals).
@@ -424,13 +457,10 @@ job state, separate from this checker and installed synthetic regression tests.
 `package.json` is the authoritative version source. Read [AGENTS.md](AGENTS.md)
 before changing code; active work is tracked in Beads, not a Markdown backlog.
 
-Maintainers deploy published minor releases to the existing authorized production
-installation through AAP ad hoc commands, verify the result and preserve its
-settings. Before live replacement and restart, require two observed idle minutes
-across the other worker chats; exclude the maintenance chat and Coordinator
-performing the update. Preserve pending native requests and recheck state before
-proceeding. Preparing a separate checkout does not replace the running installation.
-Native permission gates still apply; this is not automatic self-updating.
+Publishing source does not update a running installation. Deployment acceptance
+for 2.x uses the existing AAP workflow on explicitly selected fresh test VMs;
+preserve the existing production instance and all native profiles. Generic VM
+provisioning belongs to AutoDeployer; CCNG deployment receives an existing VM.
 See the [contributor workflow](AGENTS.md#workflow) and
 [current handover](current_status_for_handover.md) for development status.
 

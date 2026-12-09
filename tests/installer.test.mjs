@@ -22,8 +22,8 @@ test('installer updates distinguish nested installation output from actual sourc
     await mkdir(join(upstream, 'etc'));
     await writeFile(join(upstream, 'etc', 'approval-policy-template.yml'), 'version: 1\nsource_reading: restricted\napproval_instructions: |\n  Conservative fixture.\n');
     for (const name of ['src', 'server', 'docs']) { await mkdir(join(upstream, name)); await writeFile(join(upstream, name, 'fixture'), 'synthetic fixture'); }
-    for (const name of ['beads.mjs', 'beads-check.mjs']) await cp(fileURLToPath(new URL('../server/' + name, import.meta.url)), join(upstream, 'server', name));
-    await writeFile(join(upstream, 'package.json'), JSON.stringify({ name: 'command-center-ng', version: '0.0.1' }));
+    for (const name of ['beads.mjs', 'beads-check.mjs', 'runtime-config.mjs', 'workspace-layout.mjs']) await cp(fileURLToPath(new URL('../server/' + name, import.meta.url)), join(upstream, 'server', name));
+    await writeFile(join(upstream, 'package.json'), JSON.stringify({ name: 'command-center-ng', version: '2.0.0' }));
     for (const name of ['package-lock.json', 'index.html', 'tsconfig.json', 'vite.config.mjs', 'README.md', 'AGENTS.md', 'design_decisions_history.md']) await writeFile(join(upstream, name), 'synthetic fixture');
     await git(upstream, 'init', '--initial-branch=main');
     await git(upstream, '-c', 'commit.gpgsign=false', 'add', '.'); await git(upstream, '-c', 'commit.gpgsign=false', 'commit', '-m', 'Create installer fixture');
@@ -47,7 +47,7 @@ test('installer updates distinguish nested installation output from actual sourc
     await writeFile(join(bin, 'codex'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
     const env = { ...process.env, PATH: bin + ':' + process.env.PATH };
     await mkdir(join(checkout, targetName));
-    await writeFile(join(checkout, targetName, 'package.json'), JSON.stringify({ name: 'command-center-ng', version: '0.0.1' }));
+    await writeFile(join(checkout, targetName, 'package.json'), JSON.stringify({ name: 'command-center-ng', version: '2.0.0' }));
     await writeFile(join(checkout, targetName, 'README.md'), 'Existing installed version');
     await mkdir(join(checkout, targetName, 'etc'));
     const activePolicy = join(checkout, targetName, 'etc', 'approval-policy.yml');
@@ -89,6 +89,21 @@ test('installer updates distinguish nested installation output from actual sourc
       await rename(join(checkout, previous), join(checkout, targetName)); await reachesBuild();
       const sibling = join(checkout, 'install target1'); await mkdir(sibling); await writeFile(join(sibling, 'local-note'), 'Local work');
       await rejectsSourceChanges(); await rm(sibling, { recursive: true });
+    });
+    await t.test('2.x updater refuses another branch before fetching', async () => {
+      await git(checkout, 'switch', '-c', 'prod-1.x');
+      await assert.rejects(update(), error => error.code === 1 && error.stderr.includes('Switch the 2.x source checkout to main'));
+      await git(checkout, 'switch', 'main');
+    });
+    await t.test('fetched 1.x main is rejected without changing source or installation', async () => {
+      const previous = (await git(checkout, 'rev-parse', 'HEAD')).stdout;
+      await writeFile(join(upstream, 'package.json'), JSON.stringify({ name: 'command-center-ng', version: '1.53.0' }));
+      await git(upstream, 'add', 'package.json'); await git(upstream, '-c', 'commit.gpgsign=false', 'commit', '-m', 'Simulate unavailable 2.x main'); await git(upstream, 'push', 'origin', 'main');
+      await assert.rejects(update(), error => error.code === 1 && error.stderr.includes('Fetched main is not a verified 2.x source tree'));
+      assert.equal((await git(checkout, 'rev-parse', 'HEAD')).stdout, previous);
+      assert.equal(JSON.parse(await readFile(join(checkout, targetName, 'package.json'), 'utf8')).version, '2.0.0');
+      await writeFile(join(upstream, 'package.json'), JSON.stringify({ name: 'command-center-ng', version: '2.0.0' }));
+      await git(upstream, 'add', 'package.json'); await git(upstream, '-c', 'commit.gpgsign=false', 'commit', '-m', 'Restore 2.x main'); await git(upstream, 'push', 'origin', 'main');
     });
     await t.test('tracked files inside the target cannot be excluded', async () => {
       await git(checkout, 'add', '--', targetName + '/README.md');

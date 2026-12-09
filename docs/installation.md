@@ -79,6 +79,85 @@ no default or temporary setup code is generated. Choose a 12–4,096-character
 password using the existing CLI for local use, or explicitly enable the protected
 browser setup described below.
 
+## Managed workspace
+
+Fresh 2.x installations use the home of the Linux account running the backend:
+
+```text
+~/ccng-wd/
+  codex/       CODEX_HOME
+  claude/      CLAUDE_CONFIG_DIR
+  mistral/     VIBE_HOME
+  gemini/      GEMINI_CLI_HOME (Gemini adds .gemini beneath it)
+  projects/    shared project directories named by the user
+  .beads/      native Beads tracker after separately confirmed setup
+```
+
+CCNG creates the root, provider homes and projects directory before provider
+lookup or native startup. New directories are owner-private (0700); existing
+content and modes are retained. The root's parent must already exist. The fresh
+installer saves the absolute `workspace_root` in `etc/config.conf`. Ansible
+invokes the same application initializer before its native setup; it does not
+implement a second directory-creation policy. Initialization is repeatable:
+
+```sh
+# In a prepared source checkout, without provider startup or application login:
+node server/workspace-layout.mjs --initialize "$HOME/ccng-wd"
+# With an installed, configured application:
+"$HOME/commandcenter-ng/command-center-ng" --initialize-workspace
+```
+
+Both commands return JSON with `changed: true` or `false`, and exit nonzero on
+failure. They do not initialize Beads, authenticate providers or start a listener.
+Ordinary app startup also initializes the configured layout. `--help` and
+`--clear-logins` do not create it. The installer refuses a target overlapping
+its managed workspace, including ancestors and descendants: keep application
+binaries and provider/project data in separate trees.
+
+New chat accepts an absolute project path under `projects`, including nested
+names, spaces and Unicode. CCNG creates missing components; providers can share
+the same project. Traversal, symlink components, files, foreign-owned managed
+directories and paths outside `projects` are refused. Handover validates an
+existing destination without creating it. Linux directory handles and no-follow
+lookups avoid following a substituted symlink during creation; this requires
+Linux `/proc/self/fd`. These checks are creation/selection rules, not a filesystem
+sandbox. Native and operating-system permissions remain authoritative.
+
+Linux `HOME` is unchanged. Set the same provider variables when authenticating
+or starting a native runtime outside CCNG, especially its existing Codex daemon:
+
+```sh
+export CODEX_HOME="$HOME/ccng-wd/codex"
+export CLAUDE_CONFIG_DIR="$HOME/ccng-wd/claude"
+export VIBE_HOME="$HOME/ccng-wd/mistral"
+export GEMINI_CLI_HOME="$HOME/ccng-wd/gemini"
+```
+
+The provider directories hold shared account-level state, not per-chat profiles.
+A second installation prefix under the same account shares that state; use a
+separate test account/instance for an independent deployment. External keychains,
+API keys and Google credentials keep their native behavior. Gemini's directory
+is reserved; this feature does not add a Gemini adapter or install a provider.
+See the official [Codex](https://learn.chatgpt.com/docs/config-file/environment-variables),
+[Claude](https://code.claude.com/docs/en/env-vars),
+[Vibe](https://docs.mistral.ai/vibe/code/cli/configuration) and
+[Gemini](https://geminicli.com/docs/reference/configuration/) references.
+
+In managed mode Beads selects an explicit inherited `BEADS_DIR`, then configured
+`beads_dir`, then `workspace_root/.beads`. The installer retains the selected
+native tracker in configuration; all agents must use the same routing for shared
+tasks. The fixed Ansible deployment supports its default managed tracker and
+refuses alternate existing routing. CCNG creates no task database or tracker
+migration. Initializing a fresh native tracker still uses Beads and the existing
+installation confirmation mechanism.
+
+The 2.x installer refuses existing 1.x targets. Existing 2.x configurations
+without `workspace_root` retain their earlier path/profile behavior; no profiles,
+projects, history or logins are moved. `install.sh --check --prefix DIRECTORY`
+inspects an existing managed configuration without creating its layout. The
+frozen 1.x source is on `prod-1.x`; ongoing development and fresh test deployment
+use `main`. Existing production is outside this rollout.
+
 ## CLI locations and Bash PATH
 
 For a missing Codex CLI, the installer offers this pinned per-user command:
@@ -242,11 +321,10 @@ as a directory name. A separate confirmation follows when fresh initialization
 is proposed. Leaving the path blank keeps CCNG installed, with task-tracker
 setup pending.
 
-To finish later, prepare a writable workspace and rerun the maintained installer
+To finish later, rerun the maintained installer for the CCNG-created workspace
 from the original source checkout:
 
 ```sh
-mkdir -p "$HOME/ccng-wd"
 cd "$HOME/command-center-ng-src"
 ./install.sh --workspace "$HOME/ccng-wd"
 ```
@@ -775,9 +853,10 @@ protected; targets containing tracked source files are rejected. The updater
 does not change Git ignore rules or discard local work. If a source-change check
 fails, run `git status --short` to inspect the files it reports.
 
-On the first update from 0.0.1 or 0.0.2, run `git pull --ff-only` first: those
-installers do not yet understand `--update`. Future updates fetch automatically.
-Ordinary installation after a manual pull also remains supported.
+The 2.x updater requires both installed and fetched source to be 2.x and uses
+`main`. It refuses 1.x installation targets. This is not a migration path from
+production; keep its source on `prod-1.x` or a fixed 1.x release. Ordinary 2.x
+installation after a manual pull also remains supported.
 
 The entire installed `etc/` tree, including settings and certificate files,
 survives ordinary updates. Existing managed tools are preserved too. The
@@ -796,12 +875,12 @@ target. Other launchers and symlinks are left untouched. No PATH shortcut is cre
 
 Ensure `bd` is on PATH for the account running both Command Center and Codex.
 Each conversation's working directory must resolve to a Beads tracker. Run
-`bd where` there to check it. The installer first checks the invoking workspace
+`bd where` there to check it. In legacy mode the installer first checks the invoking workspace
 without auto-starting a server. If an existing project/parent/redirected tracker
 resolves, it is reused without initialization, migration or server changes.
 
-For a fresh setup, select an existing task workspace at the terminal prompt, or
-pass it explicitly:
+A fresh managed installation defaults to `~/ccng-wd` for native tracker setup.
+To select another existing task workspace deliberately, pass it explicitly:
 
 ```sh
 ./install.sh --workspace "$HOME/projects/WORKSPACE"

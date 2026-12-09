@@ -4,6 +4,8 @@ import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { randomUUID } from 'node:crypto';
+import { readRuntimeConfig, runtimeConfigFile } from './runtime-config.mjs';
+import { workspaceEnvironment } from './workspace-layout.mjs';
 
 export const USER_SERVICE = 'command-center-ng.service';
 const marker = '# Managed by Command Center NG user-service';
@@ -32,7 +34,7 @@ function runtimeOptions(args) {
 export function serviceUnit(appDir, args, env = process.env) {
   const values = runtimeOptions(args);
   const runtime = Object.entries(values).flatMap(([name, value]) => ['--' + name, value]);
-  const variables = ['PATH', 'CODEX_HOME', 'CLAUDE_CONFIG_DIR', 'CLAUDE_CODE_USE_VERTEX', 'CLOUD_ML_REGION', 'ANTHROPIC_VERTEX_PROJECT_ID', 'CCNG_CONFIG_DIR', 'XDG_CONFIG_HOME', 'CCNG_HOST', 'CCNG_PORT', 'CCNG_PROTOCOL', 'CCNG_PUBLIC_ORIGIN', 'CCNG_TLS_CERT', 'CCNG_TLS_KEY', 'BEADS_DIR', 'BEADS_DOLT_SHARED_SERVER'];
+  const variables = ['PATH', 'CODEX_HOME', 'CLAUDE_CONFIG_DIR', 'VIBE_HOME', 'GEMINI_CLI_HOME', 'CLAUDE_CODE_USE_VERTEX', 'CLOUD_ML_REGION', 'ANTHROPIC_VERTEX_PROJECT_ID', 'CCNG_CONFIG_DIR', 'XDG_CONFIG_HOME', 'CCNG_HOST', 'CCNG_PORT', 'CCNG_PROTOCOL', 'CCNG_PUBLIC_ORIGIN', 'CCNG_TLS_CERT', 'CCNG_TLS_KEY', 'BEADS_DIR', 'BEADS_DOLT_SHARED_SERVER'];
   return [marker, installation(appDir), '# Runtime defaults are read from INSTALLDIR/etc/config.conf by the launcher.', '[Unit]', 'Description=Command Center NG', '', '[Service]', 'Type=simple',
     'WorkingDirectory=' + clean(values.cwd || appDir).replaceAll('%', '%%'),
     'ExecStart=' + [quote(join(appDir, 'command-center-ng')), ...runtime.map(value => quote(value, true))].join(' '),
@@ -73,7 +75,11 @@ export async function userService(args, { appDir = resolve(dirname(fileURLToPath
       console.log('Existing user service options and profile preserved.');
       return invoke('systemctl', ['--user', 'daemon-reload']);
     }
-    const unit = serviceUnit(appDir, options, env);
+    // A managed installation selects the same provider homes for a user unit
+    // as foreground startup. Reading configuration does not initialize profiles.
+    const settings = await readRuntimeConfig(runtimeConfigFile(appDir));
+    const serviceEnvironment = settings.workspaceRoot ? workspaceEnvironment(settings.workspaceRoot, env, { beadsDir: settings.beadsDir }) : env;
+    const unit = serviceUnit(appDir, options, serviceEnvironment);
     if (!(await stat(runtimeOptions(options).cwd || appDir)).isDirectory()) throw new Error('The service working directory must exist.');
     if (!(await stat(join(appDir, 'command-center-ng'))).isFile()) throw new Error('Install Command Center first, then use its generated launcher.');
     await mkdir(dirname(path), { recursive: true, mode: 0o700 });

@@ -6,8 +6,9 @@
 # sessions run as: CCNG only sees sessions of its own account.
 command_center_user: example-agent
 
-# Release to deploy: a tag or commit for reproducible deployments, or a branch.
-command_center_revision: 2.0.0-beta
+# 2.x development/test deployment line. Use its tag/commit for reproducibility.
+# The frozen prod-1.x branch is not deployed by this play.
+command_center_revision: main
 # command_center_repository: https://github.com/kvegh/command-center-ng.git
 
 # Public HTTPS address of the reverse proxy in front of CCNG. The proxy must
@@ -22,10 +23,12 @@ command_center_proxy_address: 192.0.2.1
 # Defaults:
 # command_center_bind_address: <default IPv4 address of the host>
 # command_center_port: 4242
-# command_center_project_dir: <home>/ccng-wd   # workspace of CCNG agents and Beads
+# CCNG creates <home>/ccng-wd/{codex,claude,mistral,gemini,projects}.
+# The play invokes CCNG initialization; it does not create that layout itself.
+# New chat directories are named by the user under <home>/ccng-wd/projects.
 # command_center_codex_package: "@openai/codex@0.167.0"
 # command_center_codex_boot_start: false  # enable native Codex startup after reboot
 
-# Optional: saved Codex login (the whole ~/.codex/auth.json), restored only if
-# the account has none. Keep it encrypted (Ansible Vault or an AAP credential).
+# Optional: saved Codex login (the whole native Codex auth.json), restored only if
+# <home>/ccng-wd/codex has none. Keep it encrypted (Ansible Vault or an AAP credential).
 # command_center_codex_auth_json: "{{ vault_codex_auth_json }}"

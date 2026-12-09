@@ -183,15 +183,13 @@ concise, imperative subjects. Validate relevant behavior and inspect command
 outcomes. Ask before installing missing tools or dependencies. Do not select a
 license or accept legal terms on the user's behalf.
 
-After publishing a minor CCNG release, deploy it to the existing authorized
-production installation through AAP ad hoc commands. Update the installation,
-restart its existing service after a successful update, and verify the actual
-installed version and running result. Preserve configuration, authentication,
-certificates and native agent profiles. Publication alone is not deployment;
-report actual outcomes and any unperformed functional or browser checks.
-This is a maintainer release workflow, not application self-updating. Native
-permission gates remain in force; this instruction does not authorize unrelated
-infrastructure, credential or security changes.
+Develop and publish 2.x on `main`. Preserve frozen 1.x as `prod-1.x`; do not
+synchronize new fixes back or redeploy the existing production installation.
+New dev/test deployments use the existing automated AAP deployment on an exact
+selected fresh VM. Pin a 2.x release/commit for reproducibility. Publishing source
+or a release does not authorize an unspecified live deployment, native restart
+or migration. This supersedes historical automatic production-release and
+two-branch synchronization instructions below.
 
 The user withdrew the separate drained-queue/queued-notice-loss approval gate
 on 2026-11-15 and directed deployment. Already-authorized CCNG release updates
@@ -1129,11 +1127,17 @@ from next-boot acceptance. A host reboot still requires separate agreement.
 
 ## New-installation provider-home and project-directory scope
 
-The proposed separation of provider homes and shared project directories applies
-only to new installations. Do not migrate existing provider profiles, alter
-existing production CCNG, or deploy this feature there. Preserve existing
-production projects, authentication, histories and native runtimes. This scoped
-user restriction overrides the ordinary minor-release production-deployment
-workflow for this feature. Initialization timing and the concrete fresh-install
-flow remain design work; this scope clarification is not an implemented feature
-or permission to enable another provider.
+The user approved implementation for fresh 2.x installations only, with ongoing
+2.x development on `main` and frozen former production source on `prod-1.x`.
+Do not migrate profiles/projects or redeploy production. The application owns
+managed root/provider/project directory creation before native profile use;
+Ansible deploys/configures and invokes that same CCNG initializer. Linux HOME
+and native permission controls remain unchanged. Preserve existing explicit
+Beads routing; no database merge, new task store or credential source is selected.
+New projects can have arbitrary valid names/nesting within the managed projects
+root; symlink/traversal escapes and provider-home working directories are refused.
+Provider state is per Linux account, not per chat or installation prefix. No new
+provider adapter, account isolation framework, VM provisioner or service is added.
+Actual deployed acceptance is through AAP on selected new test VMs and remains
+separate from source/local synthetic tests. AAP configuration belongs in the
+private companion; keep reusable deployment and generic examples here.
