@@ -320,9 +320,13 @@ to the receiver using the same existing records, including closed, held, deferre
 and normally hidden records. Source associations, states, owners, dependencies
 and content are retained. The receiver reads its own conversation label and sees
 its existing linked work; this does not reactivate held/deferred tasks or grant
-authority for new work. The same canonical project directory is required when
-source tasks exist. A different-directory handover is allowed only when a complete
-read proves no source tasks; later source additions stop it safely. An unavailable
+authority for new work. Different project directories are allowed when native
+`bd where --json` confirms the same selected tracker. An absolute shared
+`BEADS_DIR` lets CCNG and its native agents select the existing tracker from any
+project directory; changing directories does not create or merge databases.
+Separate trackers, unavailable identity and ambiguous redirect-based database
+selections block task transfer. A complete zero-task source read still permits a
+different-tracker handover; later source additions stop it safely. An unavailable
 tracker blocks rather than silently omitting tasks. If linking or final safety
 checks fail after allocation, the known receiver, prepared file and completed
 links remain, with no import or automatic duplicate creation. Inspect that exact

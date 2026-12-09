@@ -1,5 +1,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { realpath } from 'node:fs/promises';
+import { isAbsolute, resolve } from 'node:path';
 
 const execute = promisify(execFile);
 const fail = (message, status = 502, code) => Object.assign(new Error(message), { status, code });
@@ -41,6 +43,26 @@ export class BeadsTasks {
     const help = await this.command(cwd, ['list', '--help']);
     if (['--json', '--readonly', '--brief', '--flat'].some(flag => !help.includes(flag))) throw fail('Update Beads: this integration requires JSON, read-only, brief, and flat list support.', 503, 'BEADS_VERSION');
     return version;
+  }
+  async sameTracker(sourceCwd, targetCwd) {
+    const location = async cwd => {
+      let data;
+      try { data = JSON.parse(await this.command(cwd, ['where', '--json'])); }
+      catch (error) { throw fail('Beads tracker identity could not be verified. ' + error.message, 503); }
+      if (!data || typeof data.path !== 'string' || !isAbsolute(data.path)
+        || typeof data.database_path !== 'string' || !isAbsolute(data.database_path)
+        || (data.redirected_from != null && (typeof data.redirected_from !== 'string' || !isAbsolute(data.redirected_from)))) {
+        throw fail('Beads returned an invalid tracker identity.', 503);
+      }
+      return { directory: await realpath(data.path), database: resolve(data.database_path), origin: data.redirected_from ? await realpath(data.redirected_from) : null };
+    };
+    const [source, target] = await Promise.all([location(sourceCwd), location(targetCwd)]);
+    if (source.directory !== target.directory || source.database !== target.database) return false;
+    // Native redirects may retain a source-specific SQL database selection.
+    // A common origin, or the explicit shared BEADS_DIR, removes that ambiguity.
+    if (source.origin === target.origin) return true;
+    const shared = process.env.BEADS_DIR;
+    return typeof shared === 'string' && isAbsolute(shared) && await realpath(shared) === source.directory;
   }
   async list(cwd, filters = [], { limit = 1000 } = {}) {
     const text = await this.command(cwd, ['list', '--json', '--brief', '--flat', '--all', '--limit', String(limit), ...filters]);

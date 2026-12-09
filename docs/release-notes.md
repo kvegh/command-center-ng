@@ -3,6 +3,13 @@
 The [README](../README.md) is for installation and first use. These notes keep
 version history separate from current [usage](usage.md).
 
+## 1.53.0 — Share existing tasks across handover directories
+
+Codex and Claude handover receivers can use a different project directory when
+both directories select the same Beads tracker. Existing task records and source
+links are retained. Separate or unverifiable tracker selections still stop task
+transfer with a clear error.
+
 ## 1.52.1 — Maintenance revision
 
 No user-facing application changes.
