@@ -1,5 +1,42 @@
 # Current status for handover
 
+## 1.53.0 — Shared-tracker handovers across project directories
+
+Verified deployment: **2026-12-09, 09:05 CET**. The existing installation runs the
+stable payload `ca2a28a903da00423d1cfb38a7ded29b5a300885` (implementation
+`872403fd5d89d307147cc9f2de454e64c51318f2`). Both maintained branches carry the
+same application code and native regression tests at version **1.53.0**.
+
+Fresh Codex and Claude receiving chats can use another project directory when
+native Beads selection verifies the same existing tracker. Complete source task
+links and all task metadata remain; genuine separate or ambiguous selections
+still block transfer. No database merge, migration or routing change was needed.
+
+Ad hoc job 5738 — Initial shared-tracker update — stopped before installation.
+Job 5739 — Guarded shared-tracker update — observed127.725 seconds quiet and
+installed the exact payload, then stopped before restart. A bounded diagnostic
+captured an ordinary backend discovery utility misclassified as a chat process.
+An independently reviewed restart-only recovery recognizes only the exact native
+read-only utility with fresh parent/executable/start identity checks, preserving
+all other runtime protections. Earlier vanished processes remain unidentified.
+
+Ad hoc job 5740 — Restart-only recovery — succeeded 09:01:33–09:03:49 CET after
+127.800 seconds of fresh observed quiet and the final native checkpoint. The
+installer was not repeated. Fourteen protected files, seven saved workers,
+pause/report settings and native profile/daemon identities were preserved.
+
+Ad hoc job 5741 — Installed shared-tracker/handover verification — succeeded
+09:04:50–09:05:02 CET. All132 installed files and parsed lockfile match; actual
+HTTPS/version/authentication/served assets passed. The installed adapter using
+the service environment verified one selected tracker across four project
+directories. Ten installed-component suites passed161/161 checks with isolated
+native fixtures, including cross-directory Codex/Claude handovers. Source tests
+passed1,644/1,645 with one existing skip, zero failures, and the production build.
+
+Actual browser interaction and a real model handover were not exercised. These
+outcome-only documentation updates do not change the frozen installed payload.
+All owned deployment jobs and delegated verification are terminal.
+
 ## 1.48.0 — Focused Branch here startup
 
 Verified deployment: **2026-12-04, 08:52 CET**. Existing production runs the stable
