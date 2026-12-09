@@ -1125,3 +1125,15 @@ retain CCNG's existing reconnect behavior for late native readiness. The
 explicit deployment opt-in defaults off and requires existing boot-manager
 availability. Document the approved selection and actual installation separately
 from next-boot acceptance. A host reboot still requires separate agreement.
+
+
+## New-installation provider-home and project-directory scope
+
+The proposed separation of provider homes and shared project directories applies
+only to new installations. Do not migrate existing provider profiles, alter
+existing production CCNG, or deploy this feature there. Preserve existing
+production projects, authentication, histories and native runtimes. This scoped
+user restriction overrides the ordinary minor-release production-deployment
+workflow for this feature. Initialization timing and the concrete fresh-install
+flow remain design work; this scope clarification is not an implemented feature
+or permission to enable another provider.

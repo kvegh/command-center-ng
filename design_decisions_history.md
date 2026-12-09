@@ -1,5 +1,23 @@
 # Design decisions history
 
+## 2026-12-09 — Limit provider-home and project-directory work to new installations
+
+Recorded 2026-12-09 21:12:52 CET; exact user-message time is unavailable.
+The user clarified that the proposed managed provider homes and shared, freely
+named project directories are for new installations only. Existing production
+CCNG is outside this change. Preserve its provider profiles, authentication,
+history, project locations, native runtimes and services; no profile migration
+or production deployment is selected for this feature.
+
+This supersedes the earlier discussion of moving existing provider profiles or
+phasing that migration after directory creation. The desired separation of
+private provider state and shared project working directories remains design
+context. Initialization timing and the concrete fresh-install flow still need
+to be settled before implementation. This decision does not add a Gemini adapter
+or enable/install a provider. Current released behavior is unchanged.
+
+Implementation: none; scope clarification only.
+
 ## 2026-12-09 — Share an existing Beads tracker across handover directories
 
 Recorded 2026-12-09 08:52:27 CET; exact user-message times are unavailable.
