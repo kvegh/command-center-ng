@@ -480,10 +480,12 @@ never retry an uncertain creation or import automatically.
 Before receiver import, add its association to the same existing source Beads
 tasks using the complete verified handoff mechanism. Preserve source links and
 all task states, owners, dependencies/content, holds and deferred work. Do not
-clone records or activate tasks from link inheritance. Task-bearing handovers
-stay in the same canonical project; a complete zero-task source read permits an
-ordinary different-project handover. On partial linking failure retain the known
-receiver/artifact/links, send no import and do not duplicate creation or replay.
+clone records or activate tasks from link inheritance. Task-bearing handovers may
+use different project directories when native Beads selection verifies the same
+tracker. Preserve rejection of different trackers
+and ambiguous source-specific redirect selections. A complete zero-task source
+read permits an ordinary different-tracker handover. On partial linking failure
+retain the known receiver/artifact/links, send no import and do not duplicate creation or replay.
 
 Native ask feedback belongs on its original request card. Do not send another
 queued summary telling a worker to wait for that ask; delivery may follow its

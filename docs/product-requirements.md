@@ -289,6 +289,12 @@ TODO.md, or another suitable mechanism. The user selected Beads as the runtime s
 the backend reads structured state directly; conversations have explicit task links. Existing development tracking remains in Beads, outside this public
 repository; these requirements do not create a second task tracker.
 
+The same existing tracker must be usable across working directories when selected
+through native Beads routing, including Codex-to-Claude receiving chats. Validate
+the selected tracker rather than rejecting different project paths alone. Preserve
+separate-database and ambiguous-redirect safeguards, task identity and source links;
+this requirement does not initialize, migrate or merge databases.
+
 Use native `on_hold` for a task waiting for a recorded specific circumstance;
 Deferred is optional future or someday work. A held task is not a user-input
 request merely because it cannot proceed. Verify its condition and original

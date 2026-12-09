@@ -23,9 +23,10 @@ async function fixture(t, { sourceProvider = 'codex', handoverTimeout = 1000 } =
   const calls = [], queries = [], skills = [], threads = new Map();
   const state = { fail: null, catalog: [], pages: [], taskRows: new Map(), taskCalls: [], contexts: [] };
   const beads = new BeadsTasks({ run: async (_binary, args, options) => {
-    const command = args.includes('list') ? 'list' : args.includes('blocked') ? 'blocked' : args.includes('update') ? 'update' : null;
+    const command = args.includes('where') ? 'where' : args.includes('list') ? 'list' : args.includes('blocked') ? 'blocked' : args.includes('update') ? 'update' : null;
     state.taskCalls.push({ command, args, cwd: options.cwd });
     if (state.taskFailure === command) throw new Error('Synthetic Beads ' + command + ' failure.');
+    if (command === 'where') return { stdout: JSON.stringify({ path: state.sharedTracker ? directory : options.cwd, database_path: join(state.sharedTracker ? directory : options.cwd, 'dolt') }) };
     if (command === 'blocked') return { stdout: '[]' };
     if (command === 'list') {
       const labels = args.flatMap((arg, index) => arg === '--label' ? [args[index + 1]] : []);
@@ -144,15 +145,35 @@ for (const provider of ['codex', 'claude']) test(`handover links every source ta
   assert.ok(f.state.taskCalls.some(call => call.command === 'list' && call.args.includes('--include-gates') && call.args[call.args.indexOf('--limit') + 1] === '0'));
 });
 
+for (const provider of ['codex', 'claude']) test(`shared-tracker handover links all tasks across directories before ${provider} import`, async t => {
+  const f = await fixture(t), other = join(f.directory, 'other-project'); await mkdir(other);
+  f.state.sharedTracker = true; addTasks(f);
+  const before = structuredClone([...f.state.taskRows.values()]);
+  await f.start({ cwd: other, provider });
+  const progress = await f.finish(); assert.equal(progress.state, 'started');
+  assert.equal(f.workspace.agent(progress.id).cwd, other);
+  assert.deepEqual([...f.state.taskRows.values()], before.map(row => ({ ...row, labels: [...row.labels, sessionLabel(progress.id)] })));
+  assert.deepEqual(f.state.contexts.find(context => context.id === progress.id).taskIds, before.map(row => row.id));
+  assert.equal(f.workspace.agent(progress.id).tracker.tasks.length, before.length);
+  assert(f.state.taskCalls.some(call => call.command === 'where' && call.cwd === other));
+});
+
+test('unavailable receiving tracker blocks task-bearing handover before source preparation', async t => {
+  const f = await fixture(t), other = join(f.directory, 'other-project'); await mkdir(other);
+  addTasks(f); f.state.taskFailure = 'where';
+  await assert.rejects(f.start({ cwd: other }), /Beads.*failed/);
+  assert.equal(f.calls.some(call => ['turn/start', 'thread/start'].includes(call.method)), false);
+});
+
 test('different-project handovers require no source tasks and reject new links before allocation', async t => {
   const f = await fixture(t), other = join(f.directory, 'other-project'); await mkdir(other);
   addTasks(f);
-  await assert.rejects(f.start({ cwd: other }), /linked Beads tasks.*different project/);
+  await assert.rejects(f.start({ cwd: other }), /linked Beads tasks.*different tracker/);
   assert.equal(f.calls.some(call => ['turn/start', 'thread/start'].includes(call.method)), false);
   f.state.taskRows.clear();
   await f.start({ cwd: other }); await f.preparation();
   addTasks(f);
-  const progress = await f.finish(); assert.equal(progress.state, 'failed'); assert.match(progress.error, /different project/);
+  const progress = await f.finish(); assert.equal(progress.state, 'failed'); assert.match(progress.error, /different tracker/);
   assert.equal(f.allocations().length, 0); assert.equal(f.state.taskCalls.some(call => call.command === 'update'), false);
 });
 
@@ -169,7 +190,7 @@ test('source tasks added after cross-project allocation block import without wri
   const refresh = f.workspace.refreshTasks.bind(f.workspace);
   f.workspace.refreshTasks = async id => { await refresh(id); if (id !== f.sourceId) addTasks(f); };
   const progress = await f.finish();
-  assert.equal(progress.state, 'failed'); assert(progress.id); assert.match(progress.error, /different project/);
+  assert.equal(progress.state, 'failed'); assert(progress.id); assert.match(progress.error, /different tracker/);
   assert.equal(f.state.taskCalls.some(call => call.command === 'update'), false);
   assert.equal(f.calls.filter(call => call.method === 'turn/start' && call.params.threadId === progress.id).length, 0);
   assert(f.workspace.handoverImports.has(progress.id));

@@ -946,8 +946,10 @@ export class Workspace extends EventEmitter {
     // records. A bounded dashboard cannot establish that a project has no tasks.
     const tasks = await this.beads.list(agent.cwd, ['--include-ephemeral', '--include-gates', '--include-infra', '--include-templates', '--label', sessionLabel(agent.id)], { limit: 0 });
     const sameProject = await realpath(agent.cwd) === await realpath(cwd);
-    if (!sameProject && tasks.length) throw Object.assign(new Error('The source has linked Beads tasks and the receiving chat uses a different project directory. Choose the same project so the existing tasks can be linked safely.'), { status: 409 });
-    return sameProject;
+    if (sameProject) return true;
+    if (!tasks.length) return false;
+    if (typeof this.beads.sameTracker === 'function' && await this.beads.sameTracker(agent.cwd, cwd)) return true;
+    throw Object.assign(new Error('The source has linked Beads tasks and the receiving chat selects a different tracker or its shared identity is ambiguous. Choose a directory using the same Beads tracker so the existing tasks can be linked safely.'), { status: 409 });
   }
   async createHandover(id, { provider, cwd, confirmedName } = {}) {
     const agent = this.agent(id);
@@ -1064,10 +1066,10 @@ export class Workspace extends EventEmitter {
           const checkTarget = () => {
             if (this.agents.get(target.id) !== target || target.cwd !== targetCwd) throw new Error('The receiving chat or project changed while linking its tasks.');
           };
-          const sameProject = await this.handoverTaskProject(agent, targetCwd); checkPreparedSource(); checkTarget();
+          const sharedTracker = await this.handoverTaskProject(agent, targetCwd); checkPreparedSource(); checkTarget();
           // Reuse additive, verified links to the same records; do not move
           // source associations, copy tasks or activate held/deferred work.
-          if (sameProject) await this.beads.handoff(agent.cwd, agent.id, target.id);
+          if (sharedTracker) await this.beads.handoff(agent.cwd, agent.id, target.id);
           checkPreparedSource(); checkTarget();
           const tracker = await this.beads.linked(targetCwd, target.id);
           checkPreparedSource(); checkTarget();

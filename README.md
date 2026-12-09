@@ -91,7 +91,9 @@ questions and approvals remain visible. See [chat display and typing](docs/usage
   Codex, Claude or an available Mistral runtime, prepare and verify the file first,
   then import automatically
   at startup. Link the same source Beads tasks before import, keeping their states
-  and source associations. Existing versions require an explicit open-or-increment choice. See [chat handovers](docs/usage.md#chat-handovers).
+  and source associations. Different project directories can share those tasks
+  when they select the same Beads tracker, including Codex-to-Claude handover.
+  Existing versions require an explicit open-or-increment choice. See [chat handovers](docs/usage.md#chat-handovers).
 - Chat, steer active work, interrupt a turn and answer supported native questions or approvals, including eligible current assistant-question cards. Completed Claude question exchanges remain visible in chat after their pending cards close, including when reloading native history.
   Unanswered Codex cards remain usable across unrelated follow-ups while their
   original native turn is active.
@@ -182,7 +184,9 @@ installation target; other Linux distributions have not been verified.
 - Git, Bash, core utilities, tar/gzip and normal system certificate trust.
 - A compatible **Codex CLI**, signed in under the account running CCNG, with its
   native app-server daemon running for agent operations.
-- **Beads (`bd`)** on PATH for both CCNG and agents, with a tracker for the project.
+- **Beads (`bd`)** on PATH for both CCNG and agents, with an existing tracker.
+  To make the same tasks available from every project directory, start CCNG and its native agents with the same absolute `BEADS_DIR`.
+  This selects the existing tracker; it does not merge separate databases.
 - A modern desktop or smartphone browser.
 - User-level systemd if you choose background service management.
 
@@ -612,7 +616,7 @@ and deployed browser acceptance remain separate, unperformed checks.
 With the existing development dependencies, run:
 
 ```sh
-node --test tests/chat-handover.test.mjs tests/chat-handover-http.test.mjs tests/handover-controls.test.mjs tests/handover-chat-name.test.mjs tests/handover-artifact.test.mjs tests/workspace-store.test.mjs tests/claude-message-visibility.test.mjs
+node --test tests/beads-tracker.test.mjs tests/chat-handover.test.mjs tests/chat-handover-http.test.mjs tests/handover-controls.test.mjs tests/handover-chat-name.test.mjs tests/handover-artifact.test.mjs tests/workspace-store.test.mjs tests/claude-message-visibility.test.mjs
 ```
 
 The functional HTTP tests use a disposable authenticated loopback CCNG instance,
@@ -621,7 +625,8 @@ source requests, source-provider defaults, version conflicts, verified file-befo
 startup ordering, automatic initial import, retained assignments, input protections
 and uncertain-delivery handling. They also verify same-record task labels before
 receiver instructions/import, retained task state/content and source associations,
-cross-project safeguards and partial-link failures without duplicate import.
+shared-tracker handovers across directories, separate-tracker safeguards and
+partial-link failures without duplicate import.
 User-message checks verify escaped HTML text remains visible without execution.
 They exit nonzero on failure and clean up test
 data; loopback-listener access is required. They do not ask a real model to
