@@ -4031,4 +4031,4 @@ deployment acceptance; target selection and live verification are distinct from
 source publication. The 2.x play preserves this boundary through early read-only
 checks and refuses 1.x/foreign layouts rather than adopting their state.
 
-Implementation commit: pending source commit; record the actual hash afterward.
+Implementation (2.0.0): `d7e0fd35c4ed8272333edd7e041517110cb8d0bd`.
