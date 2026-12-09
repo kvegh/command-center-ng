@@ -12,8 +12,9 @@ Promotion and release were verified: `v2.0.0` points to
 `2f7b0beb109c10e2a6dc3606a7d6abca91991857` (implementation
 `d7e0fd35c4ed8272333edd7e041517110cb8d0bd`). GitHub published the normal,
 non-draft release on 2026-12-09 at **22:27:04 CET**. Both branch histories remain;
-no forced rewrite was used. The remote `2.0.0-beta` reference is retained at the
-release commit for existing test-source compatibility; ongoing work uses main.
+no forced rewrite was used. The user subsequently requested retirement of `2.0.0-beta`; its remote branch
+was deleted and absence verified on 2026-12-09. Its exact former commit remains
+reachable through `v2.0.0` and main. Ongoing work uses main.
 
 Private companion source 0.10.0 at
 `ec5a95b288ac77013426db1e42ced580ecf39d86` is published and selects main for

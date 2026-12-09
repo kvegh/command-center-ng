@@ -4041,3 +4041,19 @@ is preserved exactly as prod-1.x at
 to the promotion commit; the old beta reference is retained there for existing
 test-source compatibility, not ongoing development. Publication changes no
 running installation. Actual AAP acceptance remains a separate fresh-target step.
+
+
+## 2026-12-09 — Retire the obsolete beta branch
+
+Recorded 2026-12-09 22:43:38 CET; exact user-message time is unavailable. The user explicitly
+instructed retiring `2.0.0-beta`, superseding its temporary compatibility retention
+above. Its former tip `2f7b0beb109c10e2a6dc3606a7d6abca91991857` has no commits
+missing from main and remains the exact `v2.0.0` release commit. Delete only the
+beta branch using an expected-commit lease so concurrent changes cannot be lost.
+
+Remote absence was verified. Main, prod-1.x and the annotated release tag were
+unchanged by deletion; later documentation commits record this outcome. Published
+public/private deployment selectors use main. No live AAP settings were applied:
+any separately configured external consumer must use main or a fixed 2.x tag.
+Production, runtime profiles and deployment acceptance remain unchanged. This is
+a Git reference operation with documentation only, not a code implementation.

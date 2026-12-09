@@ -428,7 +428,8 @@ Develop on `main` (2.x). The frozen `prod-1.x` branch preserves the former
 1.x tag. New dev/test deployments select `main`, or a fixed 2.x tag/commit for
 reproducibility. `v2.0.0` identifies one release commit, independently of branch
 names. Earlier two-branch synchronization instructions are superseded. Do not
-migrate or redeploy the existing production installation.
+migrate or redeploy the existing production installation. The obsolete
+`2.0.0-beta` branch is retired; use `main` or a fixed 2.x release tag.
 
 For completed question/answer history and the original native response, see
 [Questions and approvals](docs/usage.md#questions-and-approvals).
