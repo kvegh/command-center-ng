@@ -4124,4 +4124,12 @@ support the geometry correction, not proof of the user's exact trigger.
 A dependency-free deployed browser-console check exercises visible controls,
 Top/Bottom actions and focus, restoring the initial page position. Actual phone
 acceptance remains separate from synthetic regressions. Implement only on
-main 2.x; production remains unchanged. Implementation commit: pending.
+main 2.x; production remains unchanged. Implementation commit:
+`7a818ab1f7b3517b0c4780510301a24d544b5b51` (2.0.2).
+
+Verification: three focused test files passed (1.849 seconds total), including
+16 navigation harness cases and the new CSS regression. TypeScript/Vite build
+passed with the existing bundle-size advisory. Browser-check syntax and diff
+whitespace checks passed. Independent combined-diff review found no blocking
+issue. No deployed browser or actual affected-phone check was performed; the
+exact reported trigger and device acceptance remain unverified.
