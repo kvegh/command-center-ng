@@ -20,7 +20,7 @@ add no custom synchronization or ownership layer. Existing native approval forms
 and the separate Claude enforcement decision remain unchanged.
 
 This branch implements the approved backport as version 1.54.0.
-Implementation reference will be recorded after the implementation commit.
+Implementation: `ac1b92651024447682e3e19f09cfab806feedbdc`.
 
 ## 2026-12-09 — Limit provider-home and project-directory work to new installations
 
