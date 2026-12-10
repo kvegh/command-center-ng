@@ -1,5 +1,20 @@
 # Current status for handover
 
+## 2.0.1 — Shared-instruction deployment source correction
+
+Source-only patch `7771e74af737a6991aea963d12cec409f30b7298` restores the existing
+optional Ansible `command_center_shared_instructions_file` input and validates
+its literal path before host changes. Omission retains current source discovery.
+All ten focused managed-deployment checks passed; native assertions and template
+rendering passed in the existing offline Ansible core 2.20.10 execution environment.
+These checks used synthetic data and no live service or credential source.
+
+The patch is published on main. No new release tag, live deployment, restart or
+native profile change was performed. Full deployment and shared-instruction
+runtime acceptance remain part of the selected new-VM integration work; the
+last independently recorded release tag below remains `v2.0.0`.
+
+
 ## 2.0.0 — Managed directory source and branch transition
 
 Source verification: 2026-12-09, Europe/Vienna (CET); exact individual event times

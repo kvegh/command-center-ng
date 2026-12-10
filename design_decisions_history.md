@@ -4071,4 +4071,4 @@ This restores the earlier approved interface without selecting an environment
 path, provisioning the rules file, changing native trust or adding a service,
 helper, dependency, provider integration or configuration store. Reuse builtin
 Ansible assertion/template behavior and the existing runtime parser.
-Implementation commit: pending.
+Implementation commit: `7771e74af737a6991aea963d12cec409f30b7298` (2.0.1).
