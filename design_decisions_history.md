@@ -19,7 +19,7 @@ and failed persistence receipts distinct. Reuse native Beads identity/uniqueness
 add no custom synchronization or ownership layer. Existing native approval forms
 and the separate Claude enforcement decision remain unchanged.
 
-Implementation reference will be recorded after the implementation commit.
+Implementation: `3fb75265494513b1ff8dafae7ac3b4f744198c5c`.
 
 ## 2026-12-09 — Limit provider-home and project-directory work to new installations
 
