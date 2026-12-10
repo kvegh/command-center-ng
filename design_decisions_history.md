@@ -4072,3 +4072,27 @@ path, provisioning the rules file, changing native trust or adding a service,
 helper, dependency, provider integration or configuration store. Reuse builtin
 Ansible assertion/template behavior and the existing runtime parser.
 Implementation commit: `7771e74af737a6991aea963d12cec409f30b7298` (2.0.1).
+
+
+## 2026-12-10 10:38:12 CET — Use native Beads and Dolt for shared task storage
+
+The user explicitly selected existing Beads records instead of browser workspace
+storage for persistent decision-question cards. This resolves the earlier
+unselected persistence source; implementation and verification remain separate.
+
+For the subsequent discussion of task sharing across CCNG instances, the user
+requires simplicity, clarity and demonstrated necessity, and explicitly directs
+using native Dolt/Beads capabilities without custom synchronization code. Do not
+add a custom broadcaster, lock service, replication protocol or ownership
+framework. Assess existing native operations and disclose capability gaps before
+considering any custom solution. This constraint concerns shared task storage;
+it does not withdraw the separately approved question-card application work.
+
+One private shared Dolt primary with a separate test database was recommended,
+not selected or installed. Database placement, connection/credential selection,
+any migration and deployment remain undecided. Native atomicity/concurrency must
+be verified for the actual Beads operations; database storage alone does not
+make external agent or AAP actions atomic. Existing local-only agent-session
+boundaries and the no-production-change scope remain intact. No synchronization
+service, topology, configuration, migration, code or live change is implemented
+by this documentation. No runtime implementation commit applies.
