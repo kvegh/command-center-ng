@@ -670,34 +670,45 @@ cold restart, cannot be reconstructed from a waiting status. Unknown or
 missing details stay explicit; a displayed count is not proof of every request.
 
 Some Codex questions arrive as assistant-message metadata rather than a
-blocking approval request. Their titles/options remain visible even when the
-message has no text. **Send answer** controls are available only
-for eligible current Codex worker questions in a completed assistant message
-within the same known active turn, with complete original message/index
-bindings. The server rederives that binding rather than trusting a
-client-supplied question title. Restored/history-only questions cannot restart a
-turn. Choose an option to fill editable answer text, or enter a free-text
-answer; send each question separately. Partial replies preserve the other
-question editors.
+blocking approval request. Newly observed complete questions are saved in the
+selected Beads tracker and shown under **Open questions → Unanswered questions**.
+Their prompts and choices survive completed turns, history paging, browser
+refreshes and backend restarts. This uses the existing tracker, not browser-local
+question storage. Historic questions that were never captured are not guessed
+to be unanswered or automatically imported.
 
-These replies use Codex's ordinary native input/steering path, not approval
-RPCs. An accepted input confirms submission/emission; it does not establish
-that the agent used it, completed a task or resolved an approval. Existing
-connection, ownership, pending-request and handoff gates still apply. Unknown,
-truncated, historical, terminal or unsafe bindings remain read-only with the
-native next action; Coordinator and postponed Claude questions do not gain
-this reply path. Input states distinguish available, submitting, submitted,
-unconfirmed and read-only. An uncertain send disables blind retry; failures
-stay explicit without automatic resending. Native terminal state ends reply
-eligibility. Unrelated ordinary follow-ups leave unanswered cards usable while
-their original native turn remains active. An ordinary follow-up is not an
-answer; answering one card preserves the other unanswered cards. CCNG's editor
-lifetime can differ from the native terminal interface.
+Choose an option to fill the answer text, or enter free text, then use **Send
+answer**. Each question is independent. A saved-card answer is a new ordinary
+message to its original Codex worker, including when that original question turn
+has completed. It is not a revived native request ID or an approval RPC. Existing
+connection, worker ownership, native pending-request and handoff guards still
+apply. The answer's native acceptance is distinct from the worker processing it:
+Beads stays open until the worker processes the actual answer and closes the
+question. A failed Beads receipt cannot erase confirmed native acceptance.
 
-Unsent answer text and submitting/submitted/uncertain/error states survive
-switching CCNG workers in existing browser memory only. Refresh discards those
-browser drafts and latches; none are saved in localStorage, workspace state or
-a new server store. Native history remains authoritative.
+**Dismiss question** explicitly closes only that saved Beads question. It does
+not answer or cancel any native permission request, nor cancel input already
+accepted. An in-progress local submission prevents concurrent dismissal. After
+restart, an uncertain old submission can be explicitly dismissed after checking
+its conversation; it is never resent automatically. Submitted, submitting and
+unconfirmed answers have no Send control. Native-client replies with exact
+question metadata also record delivery; ordinary prose is not treated as an
+answer or task closure.
+
+Incomplete/truncated or credential-shaped questions are not persisted; the UI
+shows incomplete native metadata or a safe persistence error. Do not put secret
+values into question prompts. Use the existing protected input mechanism.
+Coordinator, Claude/Mistral enforcement and actual native approval requests do
+not gain this saved-question reply path. Native request forms stay separate and
+retain their exact controls and callbacks.
+
+Unsent answer drafts survive tab switching in browser memory only. Refresh can
+discard drafts, but saved questions, delivery uncertainty and explicit dismissals
+remain in Beads. Normal shutdown drains already-started question writes; an
+unconfirmed write or hard kill has no durability guarantee. Never use a browser
+refresh to retry uncertain input. Beads
+provides persistence through its existing native routing; this feature does not
+promise atomic input delivery across separate CCNG instances or add synchronization.
 
 CCNG holds automatic Coordinator messages, reports, task checks,
 summaries and handoffs while a verified live question awaits human input,

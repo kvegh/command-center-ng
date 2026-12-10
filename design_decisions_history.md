@@ -1,5 +1,26 @@
 # Design decisions history
 
+## 2026-12-11 — Persist unanswered question cards in both release lines
+
+Recorded 2026-12-11 00:29:34 CET; exact user-message time is unavailable.
+The user explicitly requested implementation in both 1.x and 2.x after confirming
+that production retired a question's editor when its turn completed. This is a
+narrow exception to frozen 1.x source development; no deployment or restart was
+requested. The earlier explicit selection of existing Beads storage remains in
+force. Browser-local question persistence and a new synchronization service were
+not selected.
+
+Capture only newly observed complete Codex questions as app-managed Beads Question
+records. Preserve their original identity and full wording; do not infer pending
+state from old history. Saved replies are ordinary input to the original worker,
+with native requests and handoff checks retained. Explicit dismissal closes only
+the saved record. Keep answer processing, native acceptance, uncertain delivery
+and failed persistence receipts distinct. Reuse native Beads identity/uniqueness;
+add no custom synchronization or ownership layer. Existing native approval forms
+and the separate Claude enforcement decision remain unchanged.
+
+Implementation reference will be recorded after the implementation commit.
+
 ## 2026-12-09 — Limit provider-home and project-directory work to new installations
 
 Recorded 2026-12-09 21:12:52 CET; exact user-message time is unavailable.

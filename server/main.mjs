@@ -315,6 +315,14 @@ export async function createApp({ rpc, workspace, authFile = defaultAuthFile(), 
         }
         const detailRoute = path.match(/^\/api\/agents\/([^/]+)\/tasks\/([^/]+)$/);
         if (detailRoute && request.method === 'GET') return json(response, await workspace.taskDetail(decodeURIComponent(detailRoute[1]), decodeURIComponent(detailRoute[2])));
+        const cardRoute = path.match(/^\/api\/agents\/([^/]+)\/question-cards\/([^/]+)\/(answer|dismiss)$/);
+        if (cardRoute && request.method === 'POST') {
+          const [, worker, card, action] = cardRoute;
+          const data = await body(request);
+          if (action === 'answer') return json(response, await workspace.answerQuestionCard(decodeURIComponent(worker), decodeURIComponent(card), data));
+          if (Object.keys(data).length) throw failure('Dismiss only the selected saved question.');
+          return json(response, await workspace.dismissQuestionCard(decodeURIComponent(worker), decodeURIComponent(card)));
+        }
         const permissionRoute = path.match(/^\/api\/agents\/([^/]+)\/permission-settings$/);
         if (permissionRoute && request.method === 'GET') return json(response, await workspace.permissionSettings(decodeURIComponent(permissionRoute[1])));
         if (permissionRoute && request.method === 'POST') return savedWorkspaceJson(response, await workspace.updatePermissionMode(decodeURIComponent(permissionRoute[1]), await body(request)));
@@ -389,7 +397,7 @@ export async function createApp({ rpc, workspace, authFile = defaultAuthFile(), 
       response.end(request.method === 'HEAD' ? undefined : content);
     } catch (error) {
       if (response.headersSent) response.end();
-      else json(response, { error: error.message || 'Request failed.', ...(['authentication_required', 'invalid_password', 'authentication_unavailable', 'invalid_async_question_answer', 'async_question_not_current', 'async_question_delivery_unconfirmed', 'handover_name_conflict'].includes(error.code) ? { code: error.code } : {}), ...(error.code === 'handover_name_conflict' ? { handoverConflict: error.handoverConflict } : {}) }, error.status || 500);
+      else json(response, { error: error.message || 'Request failed.', ...(['authentication_required', 'invalid_password', 'authentication_unavailable', 'invalid_async_question_answer', 'async_question_not_current', 'async_question_delivery_unconfirmed', 'question_card_not_current', 'invalid_question_card_answer', 'question_card_delivery_unconfirmed', 'native_input_not_sent', 'handover_name_conflict'].includes(error.code) ? { code: error.code } : {}), ...(error.code === 'handover_name_conflict' ? { handoverConflict: error.handoverConflict } : {}) }, error.status || 500);
     }
   };
   const createListener = host => {
@@ -409,6 +417,8 @@ export async function createApp({ rpc, workspace, authFile = defaultAuthFile(), 
     clearInterval(taskTimer); clearTimeout(broadcastTimer);
     for (const client of clients) client.response.end();
     clients.clear(); workspace.off('change', publish); rpc.close(); await vite?.close();
+    const questionCardsWarning = await workspace.flushQuestionCards?.();
+    if (questionCardsWarning) console.warn('Saved questions warning at shutdown: ' + questionCardsWarning);
     await Promise.all(listeners.map(listener => new Promise(resolve => listener.server.close(resolve))));
     await persistence.close();
     // Late review completions may have queued writes during listener cleanup.

@@ -9,7 +9,7 @@ does not provide multi-tenant isolation. Agent tabs organize projects and
 conversations, not different human users. Additional reverse-proxy logins do not
 create isolated CCNG accounts or workspaces.
 
-Fresh **2.0.2** installations use `~/ccng-wd/{codex,claude,mistral,gemini}`
+Fresh **2.1.0** installations use `~/ccng-wd/{codex,claude,mistral,gemini}`
 for provider state and `~/ccng-wd/projects` for shared project directories. CCNG
 creates missing project folders safely within that root. The Linux account and
 native permission controls still govern access; these folders do not isolate
@@ -102,8 +102,8 @@ questions and approvals remain visible. See [chat display and typing](docs/usage
   when they select the same Beads tracker, including Codex-to-Claude handover.
   Existing versions require an explicit open-or-increment choice. See [chat handovers](docs/usage.md#chat-handovers).
 - Chat, steer active work, interrupt a turn and answer supported native questions or approvals, including eligible current assistant-question cards. Completed Claude question exchanges remain visible in chat after their pending cards close, including when reloading native history.
-  Unanswered Codex cards remain usable across unrelated follow-ups while their
-  original native turn is active.
+  New complete Codex question cards remain in Beads until answered or explicitly
+  dismissed, including after completed turns, refreshes and backend restarts.
   If native Codex explicitly rejects an outdated turn, refresh its current state
   and retry ordinary input once when safe; uncertain deliveries are not repeated.
 - See received native requests and matching file-change details automatically, including verified Codex child requests in their parent chat. Distinguish requests needing your answer from native waits with unavailable details.
@@ -355,7 +355,10 @@ with the native Claude/Google configuration; no new login is created.
 - Closing a tab does not stop its native conversation. Backend shutdown stops
   CCNG-owned Claude runs; native history remains available for later resume.
 - Unsent image drafts disappear on browser refresh; text drafts use browser storage.
-- Eligible live Codex assistant-question cards accept independent option/free-text
+- Newly observed complete Codex assistant questions are retained as Beads-backed
+  cards with explicit Send answer and Dismiss question controls. Historical-only
+  questions are not automatically imported as unanswered. Live native request
+  controls remain separate. Eligible legacy assistant questions accept independent option/free-text
   answers. Submitted answer text stays visible, and already observed questions
   remain read-only history when native updates close their controls. Native reply
   messages retain quoted questions and answers after reload. Restored, terminal
@@ -432,6 +435,29 @@ names. Earlier two-branch synchronization instructions are superseded. Do not
 migrate or redeploy the existing production installation. The obsolete
 `2.0.0-beta` branch is retired; use `main` or a fixed 2.x release tag.
 
+
+### Deployed saved-question cards
+
+Use an authorized disposable Codex test chat with Beads available. Ask it for a
+harmless structured question whose title begins `CCNG question persistence verification`;
+do not use an operational approval. Record its worker and Beads card IDs.
+Keep existing HTTPS application/proxy authentication in an owner-private mode-600
+JSON file with `cookie` and optional `authorization` fields, outside Git.
+
+```sh
+node tests/verify-deployed-question-cards.mjs https://ccng.example.invalid /private/path/test-auth.json WORKER_ID CARD_ID inspect
+```
+
+Expected: JSON `PASS` and exit zero, with the exact question retained in two fresh
+snapshots. Repeat `inspect` after a browser refresh and after a separately
+authorized backend restart; the verifier never restarts services. Use `answer`
+with one pending test card to send its fixed harmless answer, or `dismiss` with
+a separate test card to verify explicit closure. Each write occurs once; unknown
+POST outcomes fail visibly without retry or cleanup of unrelated resources.
+The worker still processes accepted answers before closing its question task.
+This verifies the deployed API/Beads path; actual browser layout and phone input
+acceptance require the corresponding browser checks. No deployed result is
+claimed by the fixture tests or build.
 
 ### Deployed mobile jump controls
 

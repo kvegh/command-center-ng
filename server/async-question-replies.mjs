@@ -151,7 +151,7 @@ export function observeHandoffQuestions(agent, observed) {
 export function handoffQuestionNeedsReview(agent, observed) {
   for (const question of observed.values()) {
     const { binding } = question;
-    if (binding.state === 'submitted' || binding.retirement === 'answer') continue;
+    if (binding.state === 'submitted' || ['answer', 'dismissal'].includes(binding.retirement)) continue;
     const current = agent.messages.find(message => message.id === question.messageId && message.turnId === question.turnId)?.nativeQuestions?.find(candidate => candidate.questionIndex === question.questionIndex);
     if (current?.[bindingKey] !== binding || binding.retired || binding.state === 'unconfirmed' || agent.thread.status?.type !== 'active' || agent.turnId !== question.turnId) return true;
   }
@@ -186,4 +186,16 @@ export function setAsyncQuestionDelivery(context, state, notice) {
   context.binding.state = state;
   if (notice) context.binding.notice = notice;
   if (['submitted', 'unconfirmed'].includes(state)) { context.binding.retired = true; context.binding.retirement = state === 'submitted' ? 'answer' : 'unconfirmed'; }
+}
+
+// Settling a Beads card changes only the matching assistant-question display and
+// control wait. It never submits a server-request approval or old callback.
+export function settleAsyncQuestionCard(agent, card, disposition) {
+  const message = agent.messages.find(message => message.id === card.messageId && message.turnId === card.turnId);
+  const question = message?.nativeQuestions?.find(question => question.questionIndex === card.questionIndex);
+  const binding = question?.[bindingKey];
+  if (!binding || binding.fingerprint !== createHash('sha256').update(JSON.stringify([card.title, card.options])).digest('hex')) return;
+  binding.state = disposition === 'answered' ? 'submitted' : 'read-only';
+  binding.retired = true; binding.retirement = disposition === 'answered' ? 'answer' : 'dismissal';
+  binding.notice = disposition === 'answered' ? 'The answer was accepted as chat input; worker processing is not confirmed.' : 'You explicitly dismissed this saved question. No native approval was answered.';
 }

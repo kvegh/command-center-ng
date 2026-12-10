@@ -185,6 +185,11 @@ license or accept legal terms on the user's behalf.
 
 Develop and publish 2.x on `main`. Preserve frozen 1.x as `prod-1.x`; do not
 synchronize new fixes back or redeploy the existing production installation.
+Narrow user exception (2026-12-11 CET): implement and publish Beads-backed
+persistent unanswered question cards on both 1.x and 2.x. Backport only this
+feature; do not copy unrelated 2.x layout or provider-home changes. Production
+installation and restart remain separate and unauthorized by this source request.
+
 New dev/test deployments use the existing automated AAP deployment on an exact
 selected fresh VM. Pin a 2.x release/commit for reproducibility. Publishing source
 or a release does not authorize an unspecified live deployment, native restart

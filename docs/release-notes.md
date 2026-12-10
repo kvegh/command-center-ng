@@ -3,6 +3,13 @@
 The [README](../README.md) is for installation and first use. These notes keep
 version history separate from current [usage](usage.md).
 
+## 2.1.0 — Keep unanswered question cards
+
+New Codex assistant questions remain available in Beads after their turns end,
+including after refreshes and restarts. Answer each card or explicitly dismiss
+it. Saved-card replies use ordinary chat input; native approvals keep their own
+controls. Uncertain replies remain visible and are never resent automatically.
+
 ## 2.0.2 — Keep phone navigation inside the visible viewport
 
 Anchor mobile Jump to top and Jump to bottom to the visible phone viewport when

@@ -130,7 +130,8 @@ test('poll refreshes are deduplicated, unchanged records do not rebroadcast, and
   f.add('demo-a', 'Parent work', 'in_progress', [sessionLabel('alpha')]);
   let changes = 0; w.on('change', () => changes++);
   await Promise.all([w.refreshTasks('alpha'), w.refreshTasks('alpha')]);
-  assert.equal(f.calls.filter(call => call.args.includes('--label') && call.args.includes('list')).length, 1);
+  assert.equal(f.calls.filter(call => call.args.includes('--label') && call.args.includes('list') && !call.args.includes('ccng-native-question')).length, 1);
+  assert.equal(f.calls.filter(call => call.args.includes('list') && call.args.includes('ccng-native-question')).length, 1, 'saved questions have one separate complete read, including closed history');
   assert.equal(f.calls.filter(call => call.args.includes('--label') && call.args.includes('blocked')).length, 1);
   const previous = changes; await w.refreshTasks('alpha'); assert.equal(changes, previous);
   await w.refreshTasks('beta'); assert.equal(w.snapshot().agents.find(agent => agent.id === 'beta').tasks.length, 0);

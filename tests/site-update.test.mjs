@@ -17,7 +17,7 @@ function visit(node) {
 }
 visit(ast);
 assert.equal(effects.length, 1, 'exercise the actual site refresh effect');
-const { makeEffect } = await compiled(`export function makeEffect({ authenticated, state, siteUpdate, VERSION, busy, dialog, branchTopic, taskAgent, taskQuestion, returnReviews, imageDrafts, messageQuestionInputs, document, composerInput, browserSave, window }) { return ${effects[0].getText(ast)}; }`);
+const { makeEffect } = await compiled(`export function makeEffect({ authenticated, state, siteUpdate, VERSION, busy, dialog, branchTopic, taskAgent, taskQuestion, returnReviews, imageDrafts, messageQuestionInputs, questionCardInputs, document, composerInput, browserSave, window }) { return ${effects[0].getText(ast)}; }`);
 const browserSource = await readFile(new URL('../src/browser-workspace.ts', import.meta.url), 'utf8');
 const { saveBrowserWorkspace, loadBrowserWorkspace } = await compiled(browserSource);
 function fixture() {
@@ -28,7 +28,7 @@ function fixture() {
   const fields = [composer], nativeForms = [];
   const env = {
     authenticated: true, state: null, siteUpdate: { current: { instanceId: '', pending: false, reloading: false } }, VERSION: '1.28.0',
-    busy: '', dialog: false, branchTopic: null, taskAgent: null, taskQuestion: null, returnReviews: [], imageDrafts: {}, messageQuestionInputs: {},
+    busy: '', dialog: false, branchTopic: null, taskAgent: null, taskQuestion: null, returnReviews: [], imageDrafts: {}, messageQuestionInputs: {}, questionCardInputs: {},
     document: { querySelectorAll: () => fields, querySelector: selector => { assert.equal(selector, '.native-request form, .native-request[aria-busy="true"]'); return nativeForms[0] || null; } }, composerInput: { current: composer },
     browserSave: { current: () => { saves++; return saveBrowserWorkspace(workspace, storage) === null; } },
     window: { location: { reload: () => { assert.equal(loadBrowserWorkspace(storage).state.drafts.worker, workspace.drafts.worker); reloads++; } } },
@@ -69,6 +69,7 @@ test('pending refresh waits for in-memory attachments, answer drafts, open forms
   for (const [key, blocked, clear] of [
     ['imageDrafts', { otherChat: [{ id: 'image' }] }, {}],
     ['messageQuestionInputs', { question: { draft: 'Unsent answer', delivery: null } }, {}],
+    ['questionCardInputs', { question: { draft: 'Unsent saved-card answer', delivery: 'pending' } }, {}],
     ['busy', 'sending', ''], ['dialog', true, false], ['branchTopic', { sourceId: 'worker', lastTurnId: 'reply' }, null], ['taskAgent', { id: 'worker' }, null],
     ['taskQuestion', { taskId: 'task' }, null], ['returnReviews', ['worker'], []],
   ]) {
