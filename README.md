@@ -9,7 +9,7 @@ does not provide multi-tenant isolation. Agent tabs organize projects and
 conversations, not different human users. Additional reverse-proxy logins do not
 create isolated CCNG accounts or workspaces.
 
-Fresh **2.0.1** installations use `~/ccng-wd/{codex,claude,mistral,gemini}`
+Fresh **2.0.2** installations use `~/ccng-wd/{codex,claude,mistral,gemini}`
 for provider state and `~/ccng-wd/projects` for shared project directories. CCNG
 creates missing project folders safely within that root. The Linux account and
 native permission controls still govern access; these folders do not isolate
@@ -168,7 +168,7 @@ questions and approvals remain visible. See [chat display and typing](docs/usage
 - Refresh the website automatically after a backend update/restart, saving text drafts first and waiting for unsent images or open forms.
 - Read Markdown, copy messages/code, and paste or attach images to a draft.
 - Keep desktop settings at the bottom of a full-height overview, with scrollable tasks and questions; task-list edges hand vertical scrolling to the sidebar.
-- Use desktop resizing, natural mobile page scrolling with Jump to top at the upper screen edge and Jump to bottom at the lower edge, a reserved mobile Send control, and three colour themes.
+- Use desktop resizing, natural mobile page scrolling with Jump to top at the upper screen edge and Jump to bottom at the lower edge of the visible phone viewport, a reserved mobile Send control, and three colour themes.
 
 Native checkpoints requiring a fresh human decision stay manual: the Coordinator
 cannot answer them or turn them into reusable permissions.
@@ -431,6 +431,22 @@ reproducibility. `v2.0.0` identifies one release commit, independently of branch
 names. Earlier two-branch synchronization instructions are superseded. Do not
 migrate or redeploy the existing production installation. The obsolete
 `2.0.0-beta` branch is retired; use `main` or a fixed 2.x release tag.
+
+
+### Deployed mobile jump controls
+
+Use an authorized 2.x test deployment, an existing login and an open long test
+chat in a foreground mobile browser (or its mobile layout). Close the keyboard.
+Run the contents of [verify-deployed-mobile-jump.js](tests/verify-deployed-mobile-jump.js)
+as one command in the browser console. It uses existing browser APIs and needs
+no installed browser automation framework or additional protected input.
+
+The check scrolls within the selected page, verifies both controls are visible
+and uncovered, clicks Top and Bottom, checks the composer and restores the
+initial page position. It sends no agent input, changes no native session or
+task, and does not create or delete resources. It prints JSON `PASS` or `FAIL`
+and throws on failure. Repeat after changing chats or viewport zoom to test
+those states. Node/unit tests do not establish this deployed browser result.
 
 For completed question/answer history and the original native response, see
 [Questions and approvals](docs/usage.md#questions-and-approvals).

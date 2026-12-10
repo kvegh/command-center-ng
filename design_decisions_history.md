@@ -4096,3 +4096,32 @@ make external agent or AAP actions atomic. Existing local-only agent-session
 boundaries and the no-production-change scope remain intact. No synchronization
 service, topology, configuration, migration, code or live change is implemented
 by this documentation. No runtime implementation commit applies.
+
+
+## 2026-12-10 12:59:22 CET — Anchor mobile navigation to the visible viewport
+
+The user reported missing Jump to top and Jump to bottom controls in one long
+chat while they remained visible in another. A supplied phone screenshot
+confirms both controls absent in the middle of history with the keyboard closed.
+The exact device rendering trigger remains unverified.
+
+Keep the existing continuous mobile layout and native page scrolling. Use valid
+native visualViewport bounds and its scroll/resize events for the existing
+fixed navigation wrapper and visibility checks, retaining ordinary window
+bounds when unavailable. Explicit dimensions avoid anchoring both controls
+to off-screen right/bottom layout edges during zoom, toolbar changes or wide
+content. Preserve safe areas, pinch zoom, focus and explicit-click-only scrolling.
+No new panel, dependency, polling loop, clipping or native-session change is
+selected. This is a focused correction within the approved layout.
+
+The browser API is documented by
+[MDN](https://developer.mozilla.org/en-US/docs/Web/API/VisualViewport); compatible
+fixed-position overflow mechanisms are documented by Mozilla bugs
+[1557707](https://bugzilla.mozilla.org/show_bug.cgi?id=1557707) and
+[2077578](https://bugzilla.mozilla.org/show_bug.cgi?id=2077578). Those reports
+support the geometry correction, not proof of the user's exact trigger.
+
+A dependency-free deployed browser-console check exercises visible controls,
+Top/Bottom actions and focus, restoring the initial page position. Actual phone
+acceptance remains separate from synthetic regressions. Implement only on
+main 2.x; production remains unchanged. Implementation commit: pending.

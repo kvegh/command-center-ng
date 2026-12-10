@@ -13,11 +13,11 @@ const compiled = ts.transpileModule(component.getText(ast).replace(/^export /, '
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React },
 }).outputText;
 
-function fixture({ scrollY = 0, compact = true, conversationId = 'chat-one', resizeObserver = true, scrollEvents = true } = {}) {
+function fixture({ scrollY = 0, compact = true, conversationId = 'chat-one', resizeObserver = true, scrollEvents = true, visualViewport = null } = {}) {
   const slots = [], pending = [], listeners = new Map(), observers = [], calls = [];
-  let cursor = 0;
+  let cursor = 0, stateChanges = 0;
   const page = {
-    scrollY, innerHeight: 800,
+    scrollY, innerHeight: 800, innerWidth: 1200, visualViewport,
     addEventListener(name, callback, options) {
       const rows = listeners.get(name) || []; rows.push({ callback, options }); listeners.set(name, rows);
     },
@@ -33,7 +33,11 @@ function fixture({ scrollY = 0, compact = true, conversationId = 'chat-one', res
     useState(initial) {
       const index = cursor++;
       if (!(index in slots)) slots[index] = initial;
-      return [slots[index], next => { slots[index] = typeof next === 'function' ? next(slots[index]) : next; }];
+      return [slots[index], next => {
+        const value = typeof next === 'function' ? next(slots[index]) : next;
+        if (!Object.is(slots[index], value)) stateChanges++;
+        slots[index] = value;
+      }];
     },
     useEffect(effect, deps) {
       const index = cursor++, previous = slots[index];
@@ -55,6 +59,7 @@ function fixture({ scrollY = 0, compact = true, conversationId = 'chat-one', res
   const props = { compact, conversationId, conversationRef: { current: conversation } };
   const f = {
     props, page, conversation, composer, calls, listeners, observers,
+    get stateChanges() { return stateChanges; },
     render() { cursor = 0; const tree = Component(props); pending.splice(0).forEach(effect => effect()); return tree; },
     settled() { f.render(); return f.render(); },
     emit(name) { for (const { callback } of listeners.get(name) || []) callback(); },
@@ -229,4 +234,106 @@ test('unmount and unavailable history are safe, and navigation works without Res
   f.unmount(); assert.equal(f.listeners.get('scroll').length, 0); assert.equal(f.listeners.get('resize').length, 0);
   const absent = fixture(); absent.props.conversationRef.current = null; assert.equal(absent.settled(), null);
   assert.equal(absent.listeners.size, 0);
+});
+
+// Model the native visual viewport separately from the wider layout viewport.
+// This verifies coordinates/events, not an actual Android Firefox paint result.
+function viewport(bounds = {}) {
+  const listeners = new Map();
+  return {
+    offsetLeft: 0, offsetTop: 0, width: 360, height: 640, ...bounds, listeners,
+    addEventListener(name, callback, options) {
+      const rows = listeners.get(name) || []; rows.push({ callback, options }); listeners.set(name, rows);
+    },
+    removeEventListener(name, callback) { listeners.set(name, (listeners.get(name) || []).filter(row => row.callback !== callback)); },
+    emit(name) { for (const { callback } of listeners.get(name) || []) callback(); },
+  };
+}
+
+test('a narrow visual viewport keeps both controls within its explicit bounds despite a wider layout', () => {
+  const visible = viewport({ offsetLeft: 125, offsetTop: 250, width: 360, height: 300 });
+  const f = fixture({ visualViewport: visible });
+  f.conversation.start = 200; f.conversation.end = 700;
+  const navigation = f.settled();
+  assert.deepEqual(labels(navigation), ['Jump to top', 'Jump to bottom'], 'history fills the visible viewport even though it fits inside the layout viewport');
+  assert.equal(navigation.props.className, 'mobile-chat-jump visual-viewport');
+  assert.deepEqual(navigation.props.style, {
+    '--jump-viewport-left': '125px', '--jump-viewport-top': '250px',
+    '--jump-viewport-width': '360px', '--jump-viewport-height': '300px',
+  });
+  assert.deepEqual(f.calls, [], 'observing a visible viewport never moves the document');
+  const changes = f.stateChanges;
+  visible.emit('scroll'); visible.emit('resize'); f.emit('scroll'); f.emit('resize');
+  assert.equal(f.stateChanges, changes, 'unchanged bounds and visibility preserve React state values');
+  f.unmount();
+  assert.equal(visible.listeners.get('scroll').length, 0);
+  assert.equal(visible.listeners.get('resize').length, 0);
+});
+
+test('visual-viewport-only scrolling and resizing update controls without window events', () => {
+  const visible = viewport({ offsetTop: 0, height: 800 });
+  const f = fixture({ visualViewport: visible });
+  f.conversation.start = 100; f.conversation.end = 700;
+  assert.deepEqual(labels(f.settled()), []);
+  visible.offsetTop = 150; visible.offsetLeft = 40; visible.height = 300; visible.emit('scroll');
+  let navigation = f.render();
+  assert.deepEqual(labels(navigation), ['Jump to top', 'Jump to bottom']);
+  assert.equal(navigation.props.style['--jump-viewport-left'], '40px');
+  assert.equal(navigation.props.style['--jump-viewport-top'], '150px');
+  visible.height = 600; visible.width = 320; visible.emit('resize');
+  navigation = f.render();
+  assert.deepEqual(labels(navigation), ['Jump to top']);
+  assert.equal(navigation.props.style['--jump-viewport-width'], '320px');
+  assert.equal(navigation.props.style['--jump-viewport-height'], '600px');
+  assert.deepEqual(f.calls, []); assert.equal(f.conversation.scrollTop, 123);
+  f.unmount();
+});
+
+test('Bottom uses fresh visible bounds at the explicit click and Top keeps its existing action', () => {
+  const visible = viewport({ offsetTop: 100, height: 300 });
+  const f = fixture({ visualViewport: visible });
+  const navigation = f.settled();
+  visible.offsetTop = 150; visible.height = 250;
+  button(navigation, 'Jump to bottom').props.onClick();
+  assert.equal(f.calls.at(-1).top, 4800, 'composer bottom accounts for visual viewport offset and height at click time');
+  button(f.render(), 'Jump to top').props.onClick();
+  assert.equal(f.calls.at(-1).top, 0);
+  assert.ok(f.calls.every(call => !('left' in call)), 'navigation does not force horizontal pan or change zoom');
+  f.unmount();
+});
+
+test('invalid visual bounds fall back to window geometry and valid later events restore visual placement', () => {
+  for (const invalid of [{ width: 0 }, { height: -1 }, { width: NaN }, { height: Infinity }, { offsetLeft: NaN }, { offsetTop: Infinity }]) {
+    const visible = viewport(invalid);
+    const f = fixture({ visualViewport: visible });
+    f.conversation.start = 100; f.conversation.end = 700;
+    const navigation = f.settled();
+    assert.deepEqual(labels(navigation), []);
+    assert.equal(navigation.props.className, 'mobile-chat-jump');
+    assert.equal(navigation.props.style, undefined);
+    Object.assign(visible, { offsetLeft: 0, offsetTop: 150, width: 360, height: 300 }); visible.emit('resize');
+    assert.deepEqual(labels(f.render()), ['Jump to top', 'Jump to bottom']);
+    assert.equal(f.render().props.className, 'mobile-chat-jump visual-viewport');
+    visible.height = 0; visible.emit('resize');
+    assert.deepEqual(labels(f.render()), []);
+    assert.equal(f.render().props.style, undefined, 'invalid bounds remove stale visual placement');
+    f.unmount();
+  }
+});
+
+test('tab switches and desktop/unmount cleanup remove listeners from their original visual viewport', () => {
+  const original = viewport(); const f = fixture({ visualViewport: original });
+  f.settled();
+  assert.equal(original.listeners.get('scroll').length, 1);
+  assert.equal(original.listeners.get('resize').length, 1);
+  const replacement = viewport({ offsetTop: 30, width: 320 });
+  f.page.visualViewport = replacement; f.props.conversationId = 'chat-two'; f.settled();
+  assert.equal(original.listeners.get('scroll').length, 0);
+  assert.equal(original.listeners.get('resize').length, 0);
+  assert.equal(replacement.listeners.get('scroll').length, 1);
+  assert.equal(replacement.listeners.get('resize').length, 1);
+  f.props.compact = false; assert.equal(f.settled(), null);
+  assert.equal(replacement.listeners.get('scroll').length, 0);
+  assert.equal(replacement.listeners.get('resize').length, 0);
+  f.unmount();
 });

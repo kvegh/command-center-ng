@@ -3,6 +3,12 @@
 The [README](../README.md) is for installation and first use. These notes keep
 version history separate from current [usage](usage.md).
 
+## 2.0.2 — Keep phone navigation inside the visible viewport
+
+Anchor mobile Jump to top and Jump to bottom to the visible phone viewport when
+the browser supplies it. Update their visibility during viewport panning, zoom
+and toolbar changes while preserving ordinary page scrolling and pinch zoom.
+
 ## 2.0.1 — Restore the shared-instruction Ansible setting
 
 Ansible deployments again accept `command_center_shared_instructions_file` to

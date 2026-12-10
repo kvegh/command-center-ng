@@ -102,6 +102,18 @@ test('mobile chat jumps sit at opposite viewport ends without blocking the page 
   assert.ok(declarations('button:focus-visible').outline, 'native keyboard focus remains visible');
 });
 
+test('visual viewport navigation keeps safe areas and replaces both implicit far edges', () => {
+  const rule = declarations('.mobile-chat-jump.visual-viewport', [compactQuery]);
+  assert.equal(rule.right, 'auto'); assert.equal(rule.bottom, 'auto');
+  for (const [property, variable] of [['left', 'left'], ['top', 'top'], ['width', 'width'], ['height', 'height']]) {
+    assert.ok(rule[property].includes(`var(--jump-viewport-${variable})`), `${property} uses the visible viewport`);
+    assert.match(rule[property], /safe-area-inset-/, `${property} preserves device safe areas`);
+  }
+  assert.match(rule.width, /safe-area-inset-right/);
+  assert.match(rule.height, /safe-area-inset-bottom/);
+  assert.equal(declarations('.mobile-chat-jump', [compactQuery])['pointer-events'], 'none');
+});
+
 test('compact layout uses normal page flow, full-width overview and one scrollable tab row', () => {
   const attribute = (element, name) => element.attributes.properties.find(value => ts.isJsxAttribute(value) && value.name.text === name)?.initializer;
   const panel = findNodes(node => ts.isJsxElement(node) && attribute(node.openingElement, 'id')?.text === 'agent-panel')[0];

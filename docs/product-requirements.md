@@ -124,6 +124,11 @@ and restore its preferences when returning to desktop. Mobile notifications
 remain postponed. The history-scroll change is part of working 1.3.0; rendered
 phone acceptance has not been established.
 
+Measure and anchor navigation against the visible visual viewport when the
+browser supplies valid bounds. Recalculate on its native scroll/resize events
+as well as ordinary window events; retain the window fallback. Do not counteract
+pinch zoom, clip the document or move the page merely to update controls.
+
 Keep accessible chat-navigation buttons at opposite edges of the mobile viewport
 while scrolling: Jump to top at the top right and Jump to bottom at the bottom
 right, respecting device safe areas without blocking interaction between them. Show Jump to top when the app section above the history has

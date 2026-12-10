@@ -1055,6 +1055,16 @@ kbd { font-family: inherit; }
   /* Keep navigation at opposite viewport edges without shifting the page or
      intercepting touches in the space between the controls. */
   .mobile-chat-jump { display: block; position: fixed; top: max(8px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); left: max(12px, env(safe-area-inset-left)); z-index: 8; pointer-events: none; }
+  /* Keep the same controls inside the visible phone viewport when zoom,
+     browser chrome or wide content changes the fixed-position viewport. */
+  .mobile-chat-jump.visual-viewport {
+    left: calc(var(--jump-viewport-left) + max(12px, env(safe-area-inset-left)));
+    top: calc(var(--jump-viewport-top) + max(8px, env(safe-area-inset-top)));
+    width: calc(var(--jump-viewport-width) - max(12px, env(safe-area-inset-left)) - max(12px, env(safe-area-inset-right)));
+    height: calc(var(--jump-viewport-height) - max(8px, env(safe-area-inset-top)) - max(8px, env(safe-area-inset-bottom)));
+    right: auto;
+    bottom: auto;
+  }
   .mobile-chat-jump button { position: absolute; right: 0; max-width: 100%; pointer-events: auto; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-raised); color: var(--ink); font-size: 13px; font-weight: 600; }
   .mobile-chat-jump-top { top: 0; }
   .mobile-chat-jump-bottom { bottom: 0; }
