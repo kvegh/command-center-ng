@@ -95,8 +95,8 @@ questions and approvals remain visible. See [chat display and typing](docs/usage
   when they select the same Beads tracker, including Codex-to-Claude handover.
   Existing versions require an explicit open-or-increment choice. See [chat handovers](docs/usage.md#chat-handovers).
 - Chat, steer active work, interrupt a turn and answer supported native questions or approvals, including eligible current assistant-question cards. Completed Claude question exchanges remain visible in chat after their pending cards close, including when reloading native history.
-  Unanswered Codex cards remain usable across unrelated follow-ups while their
-  original native turn is active.
+  New complete Codex question cards remain in Beads until answered or explicitly
+  dismissed, including after completed turns, refreshes and backend restarts.
   If native Codex explicitly rejects an outdated turn, refresh its current state
   and retry ordinary input once when safe; uncertain deliveries are not repeated.
 - See received native requests and matching file-change details automatically, including verified Codex child requests in their parent chat. Distinguish requests needing your answer from native waits with unavailable details.
@@ -355,7 +355,10 @@ with the native Claude/Google configuration; no new login is created.
 - Closing a tab does not stop its native conversation. Backend shutdown stops
   CCNG-owned Claude runs; native history remains available for later resume.
 - Unsent image drafts disappear on browser refresh; text drafts use browser storage.
-- Eligible live Codex assistant-question cards accept independent option/free-text
+- Newly observed complete Codex assistant questions are retained as Beads-backed
+  cards with explicit Send answer and Dismiss question controls. Historical-only
+  questions are not automatically imported as unanswered. Live native request
+  controls remain separate. Eligible legacy assistant questions accept independent option/free-text
   answers. Submitted answer text stays visible, and already observed questions
   remain read-only history when native updates close their controls. Native reply
   messages retain quoted questions and answers after reload. Restored, terminal
@@ -404,12 +407,11 @@ POST; inspect a retained/uncertain child before rerunning. It does not establish
 popup rendering or long-term automatic-check suppression; controlled regression
 checks cover scheduling, and actual browser acceptance remains separate.
 
-Maintain all new fixes on both `main` (stable 1.x) and `2.0.0-beta` (2.x cleanup)
-while transitioning gradually to 2.x. Check both branches before declaring a fix
-complete. Keep cleanup changes on the cleanup branch; retiring 1.x remains a
-separate future decision. The existing production installation stays on 1.x from
-`main`; new CCNG deployments on other VMs use the 2.x branch. Record the actual
-built version as well as the selected branch; a branch name is not a release.
+Develop 2.x on `main`; retain `prod-1.x` for the frozen 1.x source. The user
+explicitly authorized the persistent-question-card feature as a narrow backport
+in **1.54.0**. Do not copy unrelated 2.x changes or infer production deployment
+from this source delivery. Record the actual built version and selected revision;
+a branch name is not a release.
 
 For completed question/answer history and the original native response, see
 [Questions and approvals](docs/usage.md#questions-and-approvals).
@@ -417,6 +419,31 @@ For completed question/answer history and the original native response, see
 The frontend uses React, TypeScript, Vite and plain CSS; the backend is Node.js.
 From a development checkout, run `npm ci --ignore-scripts`, `npm run password`
 and `npm run dev`. Use `npm test` and `npm run build` for application checks.
+
+### Deployed saved-question cards
+
+Use an authorized disposable Codex test chat with Beads available. Ask it for a
+harmless structured question whose title begins `CCNG question persistence verification`;
+do not use an operational approval. Record its worker and Beads card IDs.
+Keep existing HTTPS application/proxy authentication in an owner-private mode-600
+JSON file with `cookie` and optional `authorization` fields, outside Git.
+
+```sh
+node tests/verify-deployed-question-cards.mjs https://ccng.example.invalid /private/path/test-auth.json WORKER_ID CARD_ID inspect
+```
+
+Expected: JSON `PASS` and exit zero, with the exact question retained in two fresh
+snapshots. Repeat `inspect` after a browser refresh and after a separately
+authorized backend restart; the verifier never restarts services. Use `answer`
+with one pending test card to send its fixed harmless answer, or `dismiss` with
+a separate test card to verify explicit closure. Each write occurs once; unknown
+POST outcomes fail visibly without retry or cleanup of unrelated resources.
+The worker still processes accepted answers before closing its question task. Normal
+shutdown waits for question-record writes already in progress; an abrupt process
+termination cannot guarantee unconfirmed writes.
+This verifies the deployed API/Beads path; actual browser layout and phone input
+acceptance require the corresponding browser checks. No deployed result is
+claimed by the fixture tests or build.
 
 To verify real request delivery after an update, use the read-only evidence check
 with an existing local Coordinator rollout and a fresh cutoff:

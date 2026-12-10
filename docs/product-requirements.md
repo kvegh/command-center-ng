@@ -498,27 +498,30 @@ changes or fetch arbitrary files. Preserve native
 answer scopes and reject review when the proposal changes while being checked.
 
 Preserve native assistant-message question titles/options even when their text
-is empty. Show bounded metadata literally and disclose truncation; do not merge
-it into pending approvals or infer whether a historical question remains open.
-Provide manual per-question option/free-text replies only for
-eligible current Codex workers, only a completed assistant message within the
-same known active turn, with exact original native message ID and zero-based
-question index. Derive the bounded title fragment server-side; do not trust
-client title text. Restored/history-only metadata may not restart a turn. Send
-through supported ordinary native input/steering, not approval RPCs; native
-acceptance establishes emission, not task/question resolution. Partial replies
-keep other editors. Native terminal state ends eligibility. Unrelated ordinary
-follow-ups leave unanswered cards usable while the original turn stays active;
-they do not answer or withdraw a question. This explicitly supersedes CCNG's
-earlier conservative follow-up retirement policy. Preserve unsent text and submission/error latches
-across worker switches only in existing browser memory, not localStorage,
-workspace or server storage; refresh may discard them. Automatic control input
-and handoffs must wait on verified live human decisions or ambiguous submissions
-through existing bounded queues and pre-send gates; gate verification is pending. Unknown, truncated, unsafe, inactive or unbound cases stay read-only with truthful next steps. Preserve connection, ownership, request and
-handoff gates, explicit errors and no automatic resend/follow-up. No new
-store, native permission or model call. Existing native server-request forms
-remain separately answerable; combined verification/publication/deployment of
-the new path remain pending.
+is empty. Newly observed complete Codex worker questions become app-managed
+Beads Question records, keyed to their original worker, turn, message and question
+index. Preserve prompts/options and pending/submitted/uncertain state across
+completed turns, history paging, browser refresh and backend restart. Do not
+infer unanswered questions from historical-only metadata. This supersedes the
+former active-turn-only editor lifetime for captured cards.
+
+Show explicit per-question option/free-text Send answer and Dismiss question
+controls in desktop and mobile Open questions. Option selection never sends.
+Saved answers use a new ordinary message to the exact original worker; they
+never revive obsolete native callbacks or answer native permission requests.
+Enforce current worker/connection/request/handoff guards immediately before input.
+Persist submitting state before emission and never automatically resend uncertain
+input. Preserve confirmed native acceptance independently of persistence errors.
+The worker closes a question only after processing the actual answer; explicit
+user dismissal closes only its managed question record. Keep normal Beads task
+ownership, states, labels and dependencies intact outside these app-owned records.
+
+Retain drafts across tab switches only in browser memory. Keep credential-shaped
+content and raw answer values out of persisted card metadata. Existing native
+server requests retain their own controls. No new database, service, custom
+synchronization, permission grant or automatic model call is added. The explicit
+user request covers this feature in both 1.x and 2.x; it does not authorize a
+production deployment or backport unrelated 2.x behavior.
 
 Escape interrupts the eligible native turn in the visible chat through the
 existing Interrupt action. It preserves unsent drafts and normal local Escape

@@ -159,6 +159,13 @@ this repository. Keep screenshots and fixtures free of private data.
 
 ## Workflow
 
+Narrow user exception (2026-12-11 CET): implement and publish Beads-backed
+persistent unanswered question cards on both 1.x and 2.x. Backport only this
+feature to `prod-1.x`; ongoing 2.x development uses `main`. Preserve unrelated
+1.x layout, provider homes and installer behavior. This source request does not
+authorize production installation or restart and supersedes the older automatic
+deployment workflow below for this feature.
+
 Use Beads for development tracking in the existing workspace. Do not create
 Markdown task backlogs or initialize a separate tracker without user direction.
 The runtime integration also uses Beads, scoped to explicit conversation labels.

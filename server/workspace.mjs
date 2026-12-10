@@ -6,12 +6,13 @@ import { isAbsolute } from 'node:path';
 import { VERSION } from './version.mjs';
 import { WORKER_BASE_INSTRUCTIONS, WORKER_REPORT_INSTRUCTIONS, reportTimingContext } from './worker-instructions.mjs';
 import { isHumanRequest, manualRequestAnswer, nativeMessageQuestions } from './native-requests.mjs';
-import { asyncQuestionView, currentAsyncQuestion, asyncQuestionReply, retainAsyncQuestionState, observeAsyncQuestionInput, retireAsyncQuestions, retireAsyncQuestionMessage, setAsyncQuestionDelivery, assertAsyncQuestionsAllowControl, hasOpenAsyncQuestions } from './async-question-replies.mjs';
+import { asyncQuestionView, currentAsyncQuestion, asyncQuestionReply, retainAsyncQuestionState, observeAsyncQuestionInput, retireAsyncQuestions, retireAsyncQuestionMessage, setAsyncQuestionDelivery, settleAsyncQuestionCard, assertAsyncQuestionsAllowControl, hasOpenAsyncQuestions } from './async-question-replies.mjs';
 import { isNativeToolApproval, nativeApprovalAnswer } from './approval-choices.mjs';
 import { readModelCatalog, validateModelChoice } from './worker-models.mjs';
 import { markInternalInput, reportMessageFlags } from './report-messages.mjs';
 import { taskSummary, reportedPlan } from './task-summary.mjs';
 import { BeadsTasks, sessionLabel } from './beads.mjs';
+import { QuestionCards } from './question-cards.mjs';
 import { Coordinator, COORDINATOR_NAME, isCoordinatorThread } from './coordinator.mjs';
 import { SUMMARY_LIMIT, SUMMARY_SCHEMA, summaryPrompt, readSummary } from './branch-summary.mjs';
 import { BranchHandoffs } from './branch-handoff.mjs';
@@ -104,6 +105,8 @@ export class Workspace extends EventEmitter {
     this.summaryJobs = new Map(); this.returnJobs = new Map(); this.summaryTimeout = summaryTimeout;
     this.handoffs = new BranchHandoffs(this, handoffOptions);
     this.workerReads = new Set(); this.beads = beads; this.trackerReads = new Map();
+    this.questionCards = beads?.command ? new QuestionCards(beads) : null;
+    this.questionCardReads = new Map(); this.questionCardCandidates = new Map(); this.questionCardAnswers = new Map();
     this.answerJobs = new Map(); this.answerTimeout = answerTimeout;
     this.requestJobs = new Map(); this.recoveryTimeout = recoveryTimeout;
     this.coordinator = coordinator ? new Coordinator(this, typeof coordinator === 'object' ? coordinator : {}) : null;
@@ -232,7 +235,7 @@ export class Workspace extends EventEmitter {
     return { backgroundQuestions: [...workers.values()].reduce((total, worker) => total + worker.questionCount, 0), backgroundWorkers: [...workers.values()] };
   }
   snapshot() {
-    return { serverInstanceId: this.serverInstanceId, connected: this.available(), codexConnected: this.rpc.ready, claudeAvailable: !!this.claude?.available, claudeError: this.claude?.error || null, mistral: { available: !!this.mistral?.available, error: this.mistral?.error || null }, mistralAvailable: !!this.mistral?.available, mistralError: this.mistral?.error || null, error: this.error, nativeWarning: this.nativeWarning || null, version: VERSION, restoration: this.restoration, handoffCompletions: this.handoffs.completions, coordinator: this.coordinator?.snapshot() || null, ...this.backgroundRequests(), agents: [...this.agents.values()].map(agent => { const subagents = this.subagentViews(agent); const ownStatus = this.readyFor(agent) ? (agent.provider !== 'mistral' && agent.observingOnly && agent.thread.status?.type === 'notLoaded' ? 'idle' : statusOf(agent.thread, agent.questions)) : 'offline'; return ({ ...agent, ...(agent.provider === 'claude' ? { autoReviewConfigured: this.claude.permissionSettings(agent).configuredAuto } : {}), workers: [...(agent.workers || []).map(worker => ({ ...worker, ...subagents.find(child => child.id === worker.id) })), ...subagents.filter(child => !(agent.workers || []).some(worker => worker.id === child.id))], ownStatus, messages: agent.messages.map(message => { const { fileChangeContext: internal, ...visible } = message; if (visible.nativeQuestions) visible.nativeQuestions = visible.nativeQuestions.map(question => asyncQuestionView(agent, message, question, this.asyncQuestionHandoffBlocked(agent))); return imageReferences(agent.id, visible); }), questions: agent.questions.map(question => this.requestView(agent, question)), ...taskSummary(agent), reportState: this.coordinator?.reportState(agent.id) || null, reportSettingPending: !!this.coordinator?.deliveries.get(agent.id)?.some(row => row.kind === 'report-setting'), summarizing: this.summaryJobs.has(agent.id), returning: this.returnJobs.has(agent.id), recoveringRequests: this.requestJobs.has(agent.id), status: this.readyFor(agent) && subagents.some(child => child.needsInput) ? 'attention' : ownStatus, thread: undefined }); }) };
+    return { serverInstanceId: this.serverInstanceId, connected: this.available(), codexConnected: this.rpc.ready, claudeAvailable: !!this.claude?.available, claudeError: this.claude?.error || null, mistral: { available: !!this.mistral?.available, error: this.mistral?.error || null }, mistralAvailable: !!this.mistral?.available, mistralError: this.mistral?.error || null, error: this.error, nativeWarning: this.nativeWarning || null, version: VERSION, restoration: this.restoration, handoffCompletions: this.handoffs.completions, coordinator: this.coordinator?.snapshot() || null, ...this.backgroundRequests(), agents: [...this.agents.values()].map(agent => { const subagents = this.subagentViews(agent); const ownStatus = this.readyFor(agent) ? (agent.provider !== 'mistral' && agent.observingOnly && agent.thread.status?.type === 'notLoaded' ? 'idle' : statusOf(agent.thread, agent.questions)) : 'offline'; return ({ ...agent, ...(agent.provider === 'claude' ? { autoReviewConfigured: this.claude.permissionSettings(agent).configuredAuto } : {}), questionCards: agent.questionCards?.filter(card => card.state !== 'closed'), workers: [...(agent.workers || []).map(worker => ({ ...worker, ...subagents.find(child => child.id === worker.id) })), ...subagents.filter(child => !(agent.workers || []).some(worker => worker.id === child.id))], ownStatus, messages: agent.messages.map(message => { const { fileChangeContext: internal, ...visible } = message; if (visible.nativeQuestions) visible.nativeQuestions = visible.nativeQuestions.filter(question => (agent.questionCardsError || !agent.questionCards?.some(card => card.messageId === message.id && card.turnId === message.turnId && card.questionIndex === question.questionIndex && card.title === question.title && JSON.stringify(card.options) === JSON.stringify(question.options)))).map(question => asyncQuestionView(agent, message, question, this.asyncQuestionHandoffBlocked(agent))); return imageReferences(agent.id, visible); }), questions: agent.questions.map(question => this.requestView(agent, question)), ...taskSummary(agent), reportState: this.coordinator?.reportState(agent.id) || null, reportSettingPending: !!this.coordinator?.deliveries.get(agent.id)?.some(row => row.kind === 'report-setting'), summarizing: this.summaryJobs.has(agent.id), returning: this.returnJobs.has(agent.id), recoveringRequests: this.requestJobs.has(agent.id), status: this.readyFor(agent) && subagents.some(child => child.needsInput) ? 'attention' : ownStatus, thread: undefined }); }) };
   }
   requestView(agent, question) {
     const pending = !question.unassociated && this.pending.get(requestKey(agent.id, question.id)) === question && agent.questions.includes(question);
@@ -728,8 +731,19 @@ export class Workspace extends EventEmitter {
       }
     }
     retainAsyncQuestionState(agent, record, previousRecord, { live, completed, item });
+    if (live && completed && record.nativeQuestions?.length && this.questionCards
+      && this.agents.get(agent.id) === agent && !localProvider(agent) && agent.role !== 'coordinator') {
+      let candidates = this.questionCardCandidates.get(agent.id);
+      if (!candidates) this.questionCardCandidates.set(agent.id, candidates = new Map());
+      candidates.set(JSON.stringify([turnId, record.id]), record);
+      void this.refreshQuestionCards(agent.id);
+    }
     if (live && completed && record.nativeQuestions?.length) this.handoffs.observeQuestions(agent);
-    if (record.type === 'user') { observeAsyncQuestionInput(agent, record, item); if (live) void this.coordinator?.flush(agent.id); }
+    if (record.type === 'user') {
+      observeAsyncQuestionInput(agent, record, item);
+      if (record.nativeQuestionReplies?.length && this.agents.get(agent.id) === agent) void this.refreshQuestionCards(agent.id);
+      if (live) void this.coordinator?.flush(agent.id);
+    }
     if (live && completed && record.type === 'assistant') this.coordinator?.reportMessageCompleted(agent.id, record);
     if (record.type === 'activity') agent.activity = { text: String(text).split('\n')[0].slice(0, 180), state: record.state };
   }
@@ -854,6 +868,7 @@ export class Workspace extends EventEmitter {
       catch (error) { agent.tracker = { status: 'unavailable', label: sessionLabel(id), tasks: [], error: error.message, checkedAt: new Date().toISOString() }; }
       const content = value => JSON.stringify(value && { status: value.status, tasks: value.tasks, error: value.error });
       if (content(before) !== content(agent.tracker)) { this.changed(); if (!this.restoring) this.coordinator?.mark(id, 'Beads tasks changed'); }
+      await this.refreshQuestionCards(id);
       return agent.tracker;
     })();
     this.trackerReads.set(id, job);
@@ -863,6 +878,121 @@ export class Workspace extends EventEmitter {
     const agent = this.agent(id);
     if (!this.beads) throw Object.assign(new Error('Beads is unavailable.'), { status: 503 });
     return this.beads.detail(agent.cwd, id, taskId);
+  }
+  async refreshQuestionCards(id) {
+    if (!this.questionCards) return;
+    if (this.questionCardReads.has(id)) return this.questionCardReads.get(id);
+    const agent = this.agents.get(id);
+    if (!agent || localProvider(agent) || agent.role === 'coordinator') return;
+    const job = (async () => {
+      const before = JSON.stringify([agent.questionCards, agent.questionCardsError, agent.questionCardsNotice]);
+      try {
+        // Only newly observed native questions are captured. History loading is
+        // read-only and cannot establish that an old question is unanswered.
+        const candidates = this.questionCardCandidates.get(id);
+        for (const [key, message] of candidates || []) {
+          try { await this.questionCards.capture(agent.cwd, id, message); }
+          catch (error) {
+            if (!['question_card_protected', 'question_card_changed'].includes(error.code) && error.status !== 400) throw error;
+            // A permanently unsafe/changed prompt must not stall unrelated
+            // saved questions or keep attempting to persist protected text.
+            agent.questionCardsNotice = error.code === 'question_card_protected'
+              ? 'A question containing protected credential material was not saved. Use the protected input mechanism for that question.'
+              : 'A question was incomplete or changed. Review its original details; other saved questions remain available.';
+          }
+          if (candidates.get(key) === message) candidates.delete(key);
+        }
+        let cards = await this.questionCards.list(agent.cwd, id), observedAnswer = false;
+        for (const card of cards.filter(card => card.state !== 'closed' && card.delivery === 'pending')) {
+          const message = agent.messages.find(message => message.id === card.messageId && message.turnId === card.turnId);
+          const question = message?.nativeQuestions?.find(question => question.questionIndex === card.questionIndex);
+          if (question && question.title === card.title && JSON.stringify(question.options) === JSON.stringify(card.options)
+            && asyncQuestionView(agent, message, question).answerState === 'submitted') {
+            // Only exact native reply metadata establishes delivery. Ordinary
+            // chat prose cannot answer a card or close its Beads task.
+            const attemptId = randomUUID();
+            await this.questionCards.delivery(agent.cwd, id, card.id, 'submitting', { attemptId });
+            await this.questionCards.delivery(agent.cwd, id, card.id, 'submitted', { attemptId });
+            observedAnswer = true;
+          }
+        }
+        if (observedAnswer) cards = await this.questionCards.list(agent.cwd, id);
+        cards = cards.map(card => this.questionCardChanged(agent, card) ? { ...card, unavailableNotice: 'The original question changed. Review its current wording in chat, or dismiss this saved version.' } : card);
+        if (this.agents.get(id) === agent) { agent.questionCards = cards; agent.questionCardsError = null; }
+      } catch (error) {
+        if (this.agents.get(id) === agent) agent.questionCardsError = error.code === 'question_card_protected'
+          ? 'This question appears to contain protected credential material and was not saved. Use the protected input mechanism.'
+          : 'Question cards could not be saved or loaded from Beads. Existing native controls remain visible. Check Beads access and the original question before answering a saved card.';
+      }
+      if (before !== JSON.stringify([agent.questionCards, agent.questionCardsError, agent.questionCardsNotice])) this.changed();
+    })();
+    this.questionCardReads.set(id, job);
+    try { return await job; } finally { this.questionCardReads.delete(id); }
+  }
+  questionCardWorker(id) {
+    const agent = this.agent(id);
+    if (!this.questionCards || localProvider(agent) || agent.role === 'coordinator') throw Object.assign(new Error('Saved question cards are available only for Codex workers with Beads.'), { status: 409, code: 'question_card_not_current' });
+    return agent;
+  }
+  questionCardChanged(agent, card) {
+    const message = agent.messages.find(message => message.id === card.messageId && message.turnId === card.turnId);
+    const question = message?.nativeQuestions?.find(question => question.questionIndex === card.questionIndex);
+    return !!question && (question.title !== card.title || JSON.stringify(question.options) !== JSON.stringify(card.options));
+  }
+  async flushQuestionCards() {
+    // Drain already-started persistence during normal shutdown. Never resend
+    // input or invent crash durability for a write Beads has not confirmed.
+    await Promise.allSettled([...this.questionCardReads.values()]);
+    return [...this.agents.values()].some(agent => agent.questionCardsError) ? 'Some question records were not confirmed by Beads. Check the original conversations.' : null;
+  }
+  async answerQuestionCard(id, cardId, data) {
+    const agent = this.questionCardWorker(id);
+    if (!data || Object.keys(data).some(key => key !== 'answer') || typeof data.answer !== 'string' || !data.answer.trim() || data.answer.length > 8000) throw Object.assign(new Error('Enter an answer of up to 8000 characters.'), { status: 400, code: 'invalid_question_card_answer' });
+    const key = JSON.stringify([id, cardId]);
+    if (this.questionCardAnswers.has(key)) throw Object.assign(new Error('An answer is already being sent. Check its recorded outcome.'), { status: 409, code: 'question_card_delivery_unconfirmed' });
+    const cwd = agent.cwd;
+    const attempt = { agent, cwd, attempted: false, attemptId: randomUUID() };
+    this.questionCardAnswers.set(key, attempt);
+    let locked = false, receipt = null;
+    try {
+      await this.refreshQuestionCards(id);
+      if (agent.questionCardsError || this.agents.get(id) !== agent || agent.cwd !== cwd) throw Object.assign(new Error('The saved question could not be verified in this conversation. Restore Beads access before answering.'), { status: 409, code: 'question_card_not_current' });
+      const cards = await this.questionCards.list(cwd, id);
+      const card = cards.find(card => card.id === cardId && card.state !== 'closed' && card.delivery === 'pending' && !this.questionCardChanged(agent, card));
+      if (!card) throw Object.assign(new Error('This question is no longer waiting for an answer.'), { status: 409, code: 'question_card_not_current' });
+      await this.questionCards.delivery(cwd, id, cardId, 'submitting', attempt); locked = true;
+      // This is a new human message about a durable task, never an old native
+      // callback. The worker processes the answer before closing the task.
+      const text = `Answer to saved question (${card.id}):\n${card.title}\n\nMy answer:\n${data.answer}\n\nProcess my answer and update this Beads question when it is answered. This task reference is context, not a native approval response. Preserve current native permissions and exact execution checks.`;
+      receipt = await this.send(id, text, { questionCardAnswer: attempt });
+      settleAsyncQuestionCard(agent, card, 'answered');
+      await this.questionCards.delivery(cwd, id, cardId, 'submitted', { attemptId: attempt.attemptId, turnId: receipt.turnId });
+      return { accepted: true, turnId: receipt.turnId };
+    } catch (error) {
+      if (receipt) return { accepted: true, turnId: receipt.turnId, warning: 'The answer was accepted as chat input, but its Beads receipt could not be saved. Check the conversation; do not resend it.' };
+      if (locked) {
+        const notSent = !attempt.attempted || error.code === 'native_input_not_sent';
+        try { await this.questionCards.delivery(cwd, id, cardId, notSent ? 'pending' : 'unconfirmed', attempt); }
+        catch { /* The persisted submitting state already prevents a retry. */ }
+        if (!notSent) throw Object.assign(new Error('Answer delivery or its Beads receipt is unconfirmed. Check the conversation before another answer; nothing will be resent automatically.'), { status: 502, code: 'question_card_delivery_unconfirmed' });
+      }
+      throw Object.assign(error, { code: error.code || 'question_card_not_current' });
+    } finally {
+      this.questionCardAnswers.delete(key);
+      await this.refreshQuestionCards(id);
+    }
+  }
+  async dismissQuestionCard(id, cardId) {
+    const agent = this.questionCardWorker(id);
+    const key = JSON.stringify([id, cardId]);
+    if (this.questionCardAnswers.has(key)) throw Object.assign(new Error('Wait for the current answer outcome before dismissing this question.'), { status: 409 });
+    this.questionCardAnswers.set(key, { agent });
+    try {
+      const card = await this.questionCards.dismiss(agent.cwd, id, cardId);
+      settleAsyncQuestionCard(agent, card, 'dismissed');
+      await this.refreshTasks(id);
+      return { dismissed: true };
+    } finally { this.questionCardAnswers.delete(key); }
   }
   syncModel(agent, model, effort) {
     if (typeof model === 'string') agent.model = model;
@@ -1150,6 +1280,14 @@ export class Workspace extends EventEmitter {
     if (!data || Object.keys(data).some(key => !['messageId', 'questionIndex', 'answer'].includes(key))) throw Object.assign(new Error('Answer only the selected native message question.'), { status: 400, code: 'invalid_async_question_answer' });
     const agent = this.agent(id);
     const context = currentAsyncQuestion(agent, data.messageId, data.questionIndex);
+    if (this.questionCards && this.agents.get(id) === agent) {
+      await this.refreshQuestionCards(id);
+      const card = agent.questionCards?.find(card => card.messageId === data.messageId && card.turnId === context.message.turnId && card.questionIndex === data.questionIndex);
+      if (!card || agent.questionCardsError) throw Object.assign(new Error('Save this question in Beads before answering. Restore Beads access and check the question again.'), { status: 503, code: 'async_question_not_current' });
+      const receipt = await this.answerQuestionCard(id, card.id, { answer: data.answer });
+      setAsyncQuestionDelivery(context, 'submitted'); this.changed();
+      return receipt;
+    }
     const text = asyncQuestionReply(context.binding, data.answer);
     context.messageId = data.messageId; context.questionIndex = data.questionIndex;
     setAsyncQuestionDelivery(context, 'submitting'); this.changed();
@@ -1201,8 +1339,13 @@ export class Workspace extends EventEmitter {
     this.changed();
     return thread.status?.type === 'active' && !!agent.turnId;
   }
-  async send(id, text, { report = false, reportSetting = false, coordinatorEvent = false, taskPing = false, manualReport = false, branchInitialization = false, concernReview = null, coordinatorSummary = null, preserveAsyncQuestions = false, messageQuestion, images: suppliedImages } = {}) {
+  async send(id, text, { report = false, reportSetting = false, coordinatorEvent = false, taskPing = false, manualReport = false, branchInitialization = false, concernReview = null, coordinatorSummary = null, preserveAsyncQuestions = false, messageQuestion, questionCardAnswer, images: suppliedImages } = {}) {
     const agent = this.agent(id);
+    const beforeQuestionCardInput = () => {
+      if (!questionCardAnswer) return;
+      if (questionCardAnswer.agent !== agent || questionCardAnswer.cwd !== agent.cwd || this.agents.get(id) !== agent || this.restoring || this.asyncQuestionHandoffBlocked(agent)) throw inputNotSent('The conversation changed, is restoring or is handing off. Your question answer was not sent.');
+      questionCardAnswer.attempted = true;
+    };
     const internalControl = report || reportSetting || coordinatorEvent || taskPing || concernReview || coordinatorSummary || preserveAsyncQuestions;
     const assertBranchDirection = () => {
       if (!branchInitialization && internalControl && !(report && manualReport) && branchWaitingForUser(agent)) {
@@ -1292,7 +1435,7 @@ export class Workspace extends EventEmitter {
       const turnId = agent.turnId;
       const epoch = this.requestEpoch, stopIntent = agent.requestStopIntent;
       let delivery, deliveredTurn = turnId;
-      try { delivery = await this.rpc.call('turn/steer', { threadId: id, expectedTurnId: turnId, input: messageInput, ...identity }); }
+      try { beforeQuestionCardInput(); delivery = await this.rpc.call('turn/steer', { threadId: id, expectedTurnId: turnId, input: messageInput, ...identity }); }
       catch (error) {
         // This exact native precondition rejects before accepting input. Other
         // errors (including timeouts/disconnects) have uncertain delivery: never retry.
@@ -1322,13 +1465,14 @@ export class Workspace extends EventEmitter {
         const currentTurn = agent.turnId;
         deliveredTurn = currentTurn;
         assertSummaryDelivery();
-        try { delivery = await this.rpc.call('turn/steer', { threadId: id, expectedTurnId: currentTurn, input: messageInput, ...identity }); }
+        try { beforeQuestionCardInput(); delivery = await this.rpc.call('turn/steer', { threadId: id, expectedTurnId: currentTurn, input: messageInput, ...identity }); }
         catch (retryError) { if (rejectedTurnMismatch(retryError, currentTurn)) throw notSent(); throw retryError; }
       }
       manualAccepted();
       return { turnId: delivery?.turnId || deliveredTurn };
     } else {
       const beforeStart = { turnId: agent.turnId, finishedTurn: agent.finishedTurn, status: agent.thread.status, epoch: this.requestEpoch };
+      beforeQuestionCardInput();
       const { turn } = await this.rpc.call('turn/start', { threadId: id, input: messageInput, ...identity, additionalContext: context });
       if (this.agents.get(id) === agent && this.requestEpoch === beforeStart.epoch && agent.turnId === beforeStart.turnId
         && agent.finishedTurn === beforeStart.finishedTurn && agent.thread.status === beforeStart.status && agent.finishedTurn?.id !== turn.id) {
