@@ -6,6 +6,9 @@ connection_type: http
 host: {{ ccng_bind_address }}
 port: {{ ccng_port }}
 public_origin: {{ command_center_public_origin }}
+{% if command_center_shared_instructions_file is defined %}
+shared_instructions_file: {{ command_center_shared_instructions_file }}
+{% endif %}
 # No password is deployed: the first visit through the HTTPS htpasswd proxy
 # sets it. The app accepts this mode only with an https public_origin.
 first_password_setup: htpasswd-proxy

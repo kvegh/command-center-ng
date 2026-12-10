@@ -3,6 +3,12 @@
 The [README](../README.md) is for installation and first use. These notes keep
 version history separate from current [usage](usage.md).
 
+## 2.0.1 — Restore the shared-instruction Ansible setting
+
+Ansible deployments again accept `command_center_shared_instructions_file` to
+select an existing shared rules file. Omitting it retains automatic discovery.
+Invalid empty, multiline or home-shortcut paths are rejected before host changes.
+
 ## 2.0.0 — Separate provider homes and share project directories
 
 Fresh installations keep provider configuration and history in private provider

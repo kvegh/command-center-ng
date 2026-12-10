@@ -56,6 +56,7 @@ See [the example inputs](../ansible/examples/deployment-vars.example.yml).
 | `command_center_codex_package` | `@openai/codex@0.167.0` | Native Codex package selection. |
 | `command_center_codex_boot_start` | `false` | YAML boolean selecting optional owner-level boot registration. |
 | `command_center_codex_auth_json` | Unset | Protected native Codex authentication JSON, if headless authentication is supplied. |
+| `command_center_shared_instructions_file` | Unset | Existing shared rules file; a literal absolute path or a path relative to the installed `etc/config.conf`. |
 
 Keep real account names, addresses, origins and target settings in the private
 companion repository. Supply authentication values encrypted with Ansible Vault
@@ -67,6 +68,14 @@ The source checkout is `<home>/.local/src/command-center-ng`; the installed app
 is `<home>/commandcenter-ng`. Its literal settings file is
 `<home>/commandcenter-ng/etc/config.conf`, not YAML or a shell environment file.
 There is no `command_center_project_dir` override in this managed deployment.
+
+When `command_center_shared_instructions_file` is supplied, the play writes the
+existing `shared_instructions_file` runtime setting. It must be a nonempty string
+without control characters or a leading `~`; shell variables are not expanded.
+Omission keeps the existing shared-source discovery behavior. The play does not
+copy or provision the source file, change project directories, or grant access.
+See [shared environment instructions](usage.md#shared-environment-instructions)
+for source validation and native process lifetime behavior.
 
 ## Managed workspace initialization
 
@@ -238,17 +247,25 @@ ansible-lint --profile production --strict --offline ansible/ collections/
 python3 -m unittest discover -s tests -p 'test_command_center_codex_boot.py' -v
 ```
 
-The eight focused managed-deployment checks passed. They run the real CCNG
+The ten focused managed-deployment checks passed. They run the real CCNG
 initializer twice in owned temporary data, check private/idempotent directory
 creation and retained profile contents, evaluate existing-target refusal, and
-render the actual service/configuration templates. They need existing Node.js,
-Python, PyYAML and Jinja2. The boot fixtures additionally need an existing Ansible
+render the actual service/configuration templates. Shared-instruction cases pass
+the rendered settings through the real runtime parser, covering omission and
+absolute/config-relative paths with spaces and hash characters. Preflight cases
+reject nonstrings, empty values, control characters and a leading `~`.
+
+The test-only Python uses the existing Node.js runtime to exercise the JavaScript
+parser and initializer directly rather than reproduce their behavior in a mock.
+It needs existing Node.js, Python, PyYAML and Jinja2; it makes no provider call or
+live-service change. The boot fixtures additionally need an existing Ansible
 runtime and use substitutes rather than real daemons or a user manager.
 
-Ansible syntax execution, Ansible lint, the Ansible boot fixtures, live AAP
-installation, authenticated deployed workflows and cold-boot acceptance were
-not performed in this implementation environment: the required local Ansible
-runtime was unavailable and no live test deployment was selected. Do not install
-missing tools automatically or treat passing source fixtures as deployed
-acceptance. Application logs are available through the CCNG system unit journal;
-retain protected logging when investigating failures.
+These focused checks do not run the complete Ansible deployment or its
+certified firewall role. Full-playbook syntax, strict Ansible lint/APME, Ansible
+boot fixtures, live AAP installation, authenticated deployed workflows and
+cold-boot acceptance remain separate checks. No live deployment was selected
+for this shared-instruction correction. Do not install missing tools automatically
+or treat passing source fixtures as deployed acceptance. Application logs are
+available through the CCNG system unit journal; retain protected logging when
+investigating failures.

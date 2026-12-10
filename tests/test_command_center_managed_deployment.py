@@ -232,6 +232,59 @@ class ManagedDeploymentTests(unittest.TestCase):
         self.assertIn("beads_dir: " + self.variables["ccng_beads_dir"], config)
         self.assertNotIn("auth.json", config)
 
+    def test_optional_shared_instruction_setting_reaches_the_runtime_parser(self):
+        template = (ROOT / "ansible/templates/command-center-ng.conf.j2").read_text()
+        for path, expected in (
+            (None, None),
+            ("/example/shared rules/AGENTS #1.md", "/example/shared rules/AGENTS #1.md"),
+            ("shared rules/AGENTS #1.md", "/example/install/etc/shared rules/AGENTS #1.md"),
+        ):
+            with self.subTest(path=path):
+                values = dict(self.variables)
+                if path is not None:
+                    values["command_center_shared_instructions_file"] = path
+                rendered = self.engine.from_string(template).render(values)
+                # Exercise the native parser, not a mock; see
+                # docs/ansible-deployment.md#local-verification-and-remaining-gaps.
+                result = subprocess.run(
+                    ["node", "--input-type=module", "-e",
+                     "import {readFileSync} from 'node:fs';"
+                     "import {parseRuntimeConfig} from './server/runtime-config.mjs';"
+                     "console.log(JSON.stringify(parseRuntimeConfig("
+                     "readFileSync(0,'utf8'),'/example/install/etc')));"],
+                    cwd=ROOT, input=rendered, capture_output=True, text=True,
+                    timeout=10, check=False)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                parsed = json.loads(result.stdout)
+                self.assertEqual(parsed.get("sharedInstructionsFile"), expected)
+                if path is None:
+                    self.assertNotIn("shared_instructions_file:", rendered)
+                else:
+                    self.assertIn("shared_instructions_file: " + path, rendered)
+
+    def test_shared_instruction_path_is_checked_before_host_changes(self):
+        name = "Validate the optional shared-instruction path"
+        task = named(PLAY["tasks"], name)
+        names = [entry["name"] for entry in PLAY["tasks"]]
+        self.assertLess(names.index(name), names.index("Install the packages CCNG needs"))
+        self.assertEqual(task["when"], "command_center_shared_instructions_file is defined")
+        engine = Environment(undefined=StrictUndefined)
+        engine.tests["search"] = lambda value, expression: re.search(expression, value) is not None
+        conditions = [engine.compile_expression(value)
+                      for value in task["ansible.builtin.assert"]["that"]]
+        for value, expected in (
+            ("/example/shared/AGENTS.md", True),
+            ("shared rules/AGENTS #1.md", True),
+            (None, False), (False, False), ([], False),
+            ("", False), ("  ", False), ("~/AGENTS.md", False),
+            (" /example/AGENTS.md\nhost: 0.0.0.0", False),
+            ("/example/AGENTS.md\rhost: 0.0.0.0", False),
+            ("/example/rules\x00.md", False), ("/example/rules\t.md", False),
+        ):
+            with self.subTest(value=value):
+                self.assertEqual(all(condition(command_center_shared_instructions_file=value)
+                                     for condition in conditions), expected)
+
     def test_shared_tracker_and_installer_use_the_workspace_root_not_a_provider_or_project(self):
         task = named(OWNER["block"], "Initialize the Beads tracker of the workspace")
         command = task["ansible.builtin.shell"]

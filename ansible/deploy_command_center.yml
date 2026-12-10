@@ -50,6 +50,19 @@
           an https:// command_center_public_origin and, unless bound to 127.0.0.1,
           command_center_proxy_address.
 
+    - name: Validate the optional shared-instruction path
+      ansible.builtin.assert:
+        that:
+          - command_center_shared_instructions_file is string
+          - command_center_shared_instructions_file | trim | length > 0
+          - command_center_shared_instructions_file is not search('[\x00-\x1f\x7f]')
+          - not (command_center_shared_instructions_file | trim).startswith('~')
+        quiet: true
+        fail_msg: >-
+          command_center_shared_instructions_file must be a nonempty literal
+          absolute or config-relative path, without control characters or a leading ~.
+      when: command_center_shared_instructions_file is defined
+
     # Read-only boundary checks precede package, account and service changes.
     # This deployment can create a fresh 2.x instance or repeat that managed
     # deployment, but cannot adopt a 1.x/foreign installation or its service.

@@ -4057,3 +4057,18 @@ public/private deployment selectors use main. No live AAP settings were applied:
 any separately configured external consumer must use main or a fixed 2.x tag.
 Production, runtime profiles and deployment acceptance remain unchanged. This is
 a Git reference operation with documentation only, not a code implementation.
+
+
+## 2026-12-10 09:17 CET — Restore the approved shared-instruction deployment input
+
+The lean 2.x deployment omitted `command_center_shared_instructions_file`,
+although the approved 2026-11-19 interface and current usage guide retain it.
+Restore that optional input in the existing configuration template and validate
+its literal single-line path before host changes. Omission retains discovery;
+absolute and config-relative paths keep the existing runtime interpretation.
+
+This restores the earlier approved interface without selecting an environment
+path, provisioning the rules file, changing native trust or adding a service,
+helper, dependency, provider integration or configuration store. Reuse builtin
+Ansible assertion/template behavior and the existing runtime parser.
+Implementation commit: pending.

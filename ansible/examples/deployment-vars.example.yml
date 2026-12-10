@@ -28,6 +28,9 @@ command_center_proxy_address: 192.0.2.1
 # New chat directories are named by the user under <home>/ccng-wd/projects.
 # command_center_codex_package: "@openai/codex@0.167.0"
 # command_center_codex_boot_start: false  # enable native Codex startup after reboot
+# Optional existing shared rules file; absolute or relative to installed etc/config.conf.
+# The deployment writes the setting but does not create or copy that file.
+# command_center_shared_instructions_file: /srv/example/shared/AGENTS.md
 
 # Optional: saved Codex login (the whole native Codex auth.json), restored only if
 # <home>/ccng-wd/codex has none. Keep it encrypted (Ansible Vault or an AAP credential).
