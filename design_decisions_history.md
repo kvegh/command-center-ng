@@ -14,7 +14,7 @@ This avoids restoring implicit far-edge positioning when measurements are absent
 or invalid. Preserve native page scrolling, pinch zoom, safe areas, input focus
 and desktop behavior; add no layout replacement, clipping, timer or dependency.
 
-Implementation reference will be recorded after the implementation commit.
+Implementation: `6e3cf63416200fc2262609433b1f847decde9294`.
 
 ## 2026-12-11 — Persist unanswered question cards in both release lines
 
