@@ -17,7 +17,7 @@ add reset buttons, forced retries, a store, a timer or a new architecture. Expla
 unavailable worker input and offer explicit retry guidance only when available.
 This is a narrow source backport; deployment and live acceptance remain separate.
 
-Implementation: pending source commit.
+Implementation: `c690a5608407d465b8e9c1cd6934603b6240cdf2`.
 
 ## 2026-12-11 — Keep mobile jump buttons within explicit viewport bounds
 
