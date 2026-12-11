@@ -1055,9 +1055,9 @@ kbd { font-family: inherit; }
   /* Keep navigation at opposite viewport edges without shifting the page or
      intercepting touches in the space between the controls. */
   .mobile-chat-jump { display: block; position: fixed; top: max(8px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); left: max(12px, env(safe-area-inset-left)); z-index: 8; pointer-events: none; }
-  /* Keep the same controls inside the visible phone viewport when zoom,
-     browser chrome or wide content changes the fixed-position viewport. */
-  .mobile-chat-jump.visual-viewport {
+  /* Always bound the controls explicitly: prefer the native visual viewport,
+     with root/window bounds when that API is absent or temporarily invalid. */
+  .mobile-chat-jump.viewport-bounds {
     left: calc(var(--jump-viewport-left) + max(12px, env(safe-area-inset-left)));
     top: calc(var(--jump-viewport-top) + max(8px, env(safe-area-inset-top)));
     width: calc(var(--jump-viewport-width) - max(12px, env(safe-area-inset-left)) - max(12px, env(safe-area-inset-right)));

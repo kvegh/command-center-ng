@@ -14,10 +14,16 @@ export function MobileChatJump({ compact, conversationRef, conversationId }: Mob
 
   const readViewport = () => {
     const visible = window.visualViewport;
-    if (!visible || !Number.isFinite(visible.offsetLeft) || !Number.isFinite(visible.offsetTop)
-      || !Number.isFinite(visible.width) || visible.width <= 0
-      || !Number.isFinite(visible.height) || visible.height <= 0) return null;
-    return { left: visible.offsetLeft, top: visible.offsetTop, width: visible.width, height: visible.height };
+    if (visible && Number.isFinite(visible.offsetLeft) && Number.isFinite(visible.offsetTop)
+      && Number.isFinite(visible.width) && visible.width > 0
+      && Number.isFinite(visible.height) && visible.height > 0) {
+      return { left: visible.offsetLeft, top: visible.offsetTop, width: visible.width, height: visible.height };
+    }
+    // Keep an explicit viewport-sized box even without usable visual bounds.
+    // Implicit right/bottom edges can follow an expanded fixed-position viewport.
+    const rootWidth = window.document?.documentElement?.clientWidth;
+    const width = typeof rootWidth === 'number' && Number.isFinite(rootWidth) && rootWidth > 0 ? rootWidth : window.innerWidth;
+    return { left: 0, top: 0, width, height: window.innerHeight };
   };
 
   const measure = () => {
@@ -27,8 +33,8 @@ export function MobileChatJump({ compact, conversationRef, conversationId }: Mob
     // Mobile browsers can show a smaller, offset portion of the layout viewport.
     // Use those same visible bounds for button placement and end visibility.
     const visible = readViewport();
-    const visibleTop = visible?.top ?? 0;
-    const visibleBottom = visibleTop + (visible?.height ?? window.innerHeight);
+    const visibleTop = visible.top;
+    const visibleBottom = visibleTop + visible.height;
     setViewport(previous => previous?.left === visible?.left && previous?.top === visible?.top
       && previous?.width === visible?.width && previous?.height === visible?.height ? previous : visible);
     setShowTop(top <= visibleTop);
@@ -60,7 +66,7 @@ export function MobileChatJump({ compact, conversationRef, conversationId }: Mob
   }, [compact, conversationId, conversationRef]);
 
   if (!compact || !conversationId || !ready) return null;
-  return <div className={viewport ? 'mobile-chat-jump visual-viewport' : 'mobile-chat-jump'} style={viewport ? {
+  return <div className={viewport ? 'mobile-chat-jump viewport-bounds' : 'mobile-chat-jump'} style={viewport ? {
     '--jump-viewport-left': `${viewport.left}px`,
     '--jump-viewport-top': `${viewport.top}px`,
     '--jump-viewport-width': `${viewport.width}px`,
@@ -78,7 +84,7 @@ export function MobileChatJump({ compact, conversationRef, conversationId }: Mob
       const end = conversation.parentElement?.querySelector<HTMLElement>('.composer') || conversation;
       const visible = readViewport();
       const top = Math.max(0, end.getBoundingClientRect().bottom + window.scrollY
-        - (visible?.top ?? 0) - (visible?.height ?? window.innerHeight));
+        - visible.top - visible.height);
       window.scrollTo({ top, behavior: 'instant' });
       measure();
     }}>Jump to bottom</button>}

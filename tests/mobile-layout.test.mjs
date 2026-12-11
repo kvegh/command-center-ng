@@ -103,7 +103,7 @@ test('mobile chat jumps sit at opposite viewport ends without blocking the page 
 });
 
 test('visual viewport navigation keeps safe areas and replaces both implicit far edges', () => {
-  const rule = declarations('.mobile-chat-jump.visual-viewport', [compactQuery]);
+  const rule = declarations('.mobile-chat-jump.viewport-bounds', [compactQuery]);
   assert.equal(rule.right, 'auto'); assert.equal(rule.bottom, 'auto');
   for (const [property, variable] of [['left', 'left'], ['top', 'top'], ['width', 'width'], ['height', 'height']]) {
     assert.ok(rule[property].includes(`var(--jump-viewport-${variable})`), `${property} uses the visible viewport`);

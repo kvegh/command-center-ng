@@ -3,6 +3,12 @@
 The [README](../README.md) is for installation and first use. These notes keep
 version history separate from current [usage](usage.md).
 
+## 2.1.1 — Keep mobile jump buttons on screen
+
+Keep Jump to top and Jump to bottom within explicit viewport bounds, including
+when visual-viewport measurements are missing or temporarily invalid. Scrolling,
+zooming and wide chat content retain the same navigation controls.
+
 ## 2.1.0 — Keep unanswered question cards
 
 New Codex assistant questions remain available in Beads after their turns end,

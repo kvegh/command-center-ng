@@ -1159,9 +1159,11 @@ draft cancels pending reveals and pauses automatic scrolling, even if the draft
 retains focus. Later browser toolbar or viewport changes therefore leave your
 reading position alone. Tap the draft (including an already focused one) or focus
 it again to restore keyboard assistance. Pinch zoom remains under browser control.
-Navigation uses the browser’s native visual viewport when available, so zoom,
-browser toolbar changes and content wider than the page do not anchor controls
-to off-screen layout edges. Normal page scrolling and pinch zoom remain available.
+Navigation uses the browser’s native visual viewport when valid. If those
+measurements are absent or temporarily invalid, it still uses explicit viewport
+bounds: root client width (then window width), window height and zero offsets.
+Wide chat content must not decide the buttons’ far edges. Normal page scrolling,
+horizontal panning and pinch zoom remain available.
 
 Accessible navigation controls stay at opposite edges of the mobile viewport
 while the page scrolls: **Jump to top** at the top right and **Jump to bottom**

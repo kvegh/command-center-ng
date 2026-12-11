@@ -126,8 +126,11 @@ phone acceptance has not been established.
 
 Measure and anchor navigation against the visible visual viewport when the
 browser supplies valid bounds. Recalculate on its native scroll/resize events
-as well as ordinary window events; retain the window fallback. Do not counteract
-pinch zoom, clip the document or move the page merely to update controls.
+as well as ordinary window events. Missing or invalid visual bounds use an
+explicit rectangle with root client width (then window width if unavailable),
+window height and zero offsets; never restore implicit far-edge positioning.
+Do not counteract pinch zoom, clip the document or move the page merely to
+update controls.
 
 Keep accessible chat-navigation buttons at opposite edges of the mobile viewport
 while scrolling: Jump to top at the top right and Jump to bottom at the bottom

@@ -13,11 +13,12 @@ const compiled = ts.transpileModule(component.getText(ast).replace(/^export /, '
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React },
 }).outputText;
 
-function fixture({ scrollY = 0, compact = true, conversationId = 'chat-one', resizeObserver = true, scrollEvents = true, visualViewport = null } = {}) {
+function fixture({ scrollY = 0, compact = true, conversationId = 'chat-one', resizeObserver = true, scrollEvents = true, visualViewport = null, rootClientWidth } = {}) {
   const slots = [], pending = [], listeners = new Map(), observers = [], calls = [];
   let cursor = 0, stateChanges = 0;
   const page = {
     scrollY, innerHeight: 800, innerWidth: 1200, visualViewport,
+    document: rootClientWidth === undefined ? undefined : { documentElement: { clientWidth: rootClientWidth } },
     addEventListener(name, callback, options) {
       const rows = listeners.get(name) || []; rows.push({ callback, options }); listeners.set(name, rows);
     },
@@ -80,7 +81,7 @@ test('visible app section offers an accessible Bottom button using current compo
   const f = fixture({ scrollY: 120 });
   const navigation = f.settled();
   assert.equal(navigation.type, 'div');
-  assert.equal(navigation.props.className, 'mobile-chat-jump');
+  assert.equal(navigation.props.className, 'mobile-chat-jump viewport-bounds');
   assert.deepEqual(labels(navigation), ['Jump to bottom'], 'app section remains visible despite nonzero page scrolling');
   const bottom = button(navigation, 'Jump to bottom');
   assert.equal(bottom.props.type, 'button');
@@ -256,7 +257,7 @@ test('a narrow visual viewport keeps both controls within its explicit bounds de
   f.conversation.start = 200; f.conversation.end = 700;
   const navigation = f.settled();
   assert.deepEqual(labels(navigation), ['Jump to top', 'Jump to bottom'], 'history fills the visible viewport even though it fits inside the layout viewport');
-  assert.equal(navigation.props.className, 'mobile-chat-jump visual-viewport');
+  assert.equal(navigation.props.className, 'mobile-chat-jump viewport-bounds');
   assert.deepEqual(navigation.props.style, {
     '--jump-viewport-left': '125px', '--jump-viewport-top': '250px',
     '--jump-viewport-width': '360px', '--jump-viewport-height': '300px',
@@ -302,23 +303,78 @@ test('Bottom uses fresh visible bounds at the explicit click and Top keeps its e
   f.unmount();
 });
 
-test('invalid visual bounds fall back to window geometry and valid later events restore visual placement', () => {
+test('invalid visual bounds retain explicit fallback bounds and later valid events restore visual placement', () => {
   for (const invalid of [{ width: 0 }, { height: -1 }, { width: NaN }, { height: Infinity }, { offsetLeft: NaN }, { offsetTop: Infinity }]) {
     const visible = viewport(invalid);
     const f = fixture({ visualViewport: visible });
     f.conversation.start = 100; f.conversation.end = 700;
     const navigation = f.settled();
     assert.deepEqual(labels(navigation), []);
-    assert.equal(navigation.props.className, 'mobile-chat-jump');
-    assert.equal(navigation.props.style, undefined);
+    assert.equal(navigation.props.className, 'mobile-chat-jump viewport-bounds');
+    assert.deepEqual(navigation.props.style, {
+      '--jump-viewport-left': '0px', '--jump-viewport-top': '0px',
+      '--jump-viewport-width': '1200px', '--jump-viewport-height': '800px',
+    });
     Object.assign(visible, { offsetLeft: 0, offsetTop: 150, width: 360, height: 300 }); visible.emit('resize');
     assert.deepEqual(labels(f.render()), ['Jump to top', 'Jump to bottom']);
-    assert.equal(f.render().props.className, 'mobile-chat-jump visual-viewport');
+    assert.equal(f.render().props.className, 'mobile-chat-jump viewport-bounds');
     visible.height = 0; visible.emit('resize');
     assert.deepEqual(labels(f.render()), []);
-    assert.equal(f.render().props.style, undefined, 'invalid bounds remove stale visual placement');
+    assert.deepEqual(f.render().props.style, navigation.props.style, 'invalid bounds replace stale visual placement with explicit fallback bounds');
     f.unmount();
   }
+});
+
+test('fallback bounds keep controls in the root viewport when the window geometry is wider', () => {
+  const f = fixture({ rootClientWidth: 360, scrollY: 900 });
+  const navigation = f.settled();
+  assert.deepEqual(labels(navigation), ['Jump to top', 'Jump to bottom']);
+  assert.deepEqual(navigation.props.style, {
+    '--jump-viewport-left': '0px', '--jump-viewport-top': '0px',
+    '--jump-viewport-width': '360px', '--jump-viewport-height': '800px',
+  });
+  assert.equal(f.page.innerWidth, 1200, 'the wider window cannot choose the fallback right edge');
+  const changes = f.stateChanges;
+  f.emit('scroll'); f.emit('resize');
+  assert.equal(f.stateChanges, changes, 'unchanged fallback bounds preserve React state values');
+  assert.deepEqual(f.calls, [], 'observing fallback geometry never pans or scrolls the page');
+  f.unmount();
+});
+
+test('missing or invalid root width uses explicit window bounds', () => {
+  for (const rootClientWidth of [undefined, 0, -1, NaN, Infinity]) {
+    const f = fixture({ rootClientWidth });
+    assert.deepEqual(f.settled().props.style, {
+      '--jump-viewport-left': '0px', '--jump-viewport-top': '0px',
+      '--jump-viewport-width': '1200px', '--jump-viewport-height': '800px',
+    });
+    f.unmount();
+  }
+});
+
+test('fallback resize refreshes explicit bounds without changing reading position', () => {
+  const f = fixture({ rootClientWidth: 360, scrollY: 900 });
+  f.settled();
+  f.page.document.documentElement.clientWidth = 320; f.page.innerHeight = 400;
+  f.emit('resize');
+  const navigation = f.render();
+  assert.equal(navigation.props.style['--jump-viewport-width'], '320px');
+  assert.equal(navigation.props.style['--jump-viewport-height'], '400px');
+  assert.equal(f.page.scrollY, 900); assert.equal(f.conversation.scrollTop, 123);
+  assert.deepEqual(f.calls, []);
+  f.unmount();
+});
+
+test('valid visual bounds remain authoritative when wider than the root viewport during zoom', () => {
+  const visible = viewport({ offsetLeft: 35, offsetTop: 70, width: 600, height: 400 });
+  const f = fixture({ visualViewport: visible, rootClientWidth: 360 });
+  const navigation = f.settled();
+  assert.deepEqual(navigation.props.style, {
+    '--jump-viewport-left': '35px', '--jump-viewport-top': '70px',
+    '--jump-viewport-width': '600px', '--jump-viewport-height': '400px',
+  });
+  assert.deepEqual(f.calls, [], 'native zoom and pan are not reset');
+  f.unmount();
 });
 
 test('tab switches and desktop/unmount cleanup remove listeners from their original visual viewport', () => {

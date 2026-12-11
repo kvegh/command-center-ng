@@ -9,7 +9,7 @@ does not provide multi-tenant isolation. Agent tabs organize projects and
 conversations, not different human users. Additional reverse-proxy logins do not
 create isolated CCNG accounts or workspaces.
 
-Fresh **2.1.0** installations use `~/ccng-wd/{codex,claude,mistral,gemini}`
+Fresh **2.1.1** installations use `~/ccng-wd/{codex,claude,mistral,gemini}`
 for provider state and `~/ccng-wd/projects` for shared project directories. CCNG
 creates missing project folders safely within that root. The Linux account and
 native permission controls still govern access; these folders do not isolate
@@ -461,16 +461,17 @@ claimed by the fixture tests or build.
 
 ### Deployed mobile jump controls
 
-Use an authorized 2.x test deployment, an existing login and an open long test
+Use an authorized 1.x or 2.x test deployment, an existing login and an open long test
 chat in a foreground mobile browser (or its mobile layout). Close the keyboard.
 Run the contents of [verify-deployed-mobile-jump.js](tests/verify-deployed-mobile-jump.js)
 as one command in the browser console. It uses existing browser APIs and needs
 no installed browser automation framework or additional protected input.
 
 The check scrolls within the selected page, verifies both controls are visible
-and uncovered, clicks Top and Bottom, checks the composer and restores the
-initial page position. It sends no agent input, changes no native session or
-task, and does not create or delete resources. It prints JSON `PASS` or `FAIL`
+and uncovered, introduces a temporary wide DOM element and pans horizontally,
+then clicks Top and Bottom and checks the composer. It removes its own element
+and restores the initial page position even after failure. It sends no agent
+input and changes no native session, task or external resource. It prints JSON `PASS` or `FAIL`
 and throws on failure. Repeat after changing chats or viewport zoom to test
 those states. Node/unit tests do not establish this deployed browser result.
 

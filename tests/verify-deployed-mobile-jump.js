@@ -4,11 +4,12 @@
   const require = (condition, message) => { if (!condition) throw new Error(message); };
   const settle = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   const initial = { left: window.scrollX, top: window.scrollY, focus: document.activeElement };
+  let overflowProbe;
   const viewport = () => {
     const v = window.visualViewport;
     return v && [v.offsetLeft, v.offsetTop, v.width, v.height].every(Number.isFinite) && v.width > 0 && v.height > 0
       ? { left: v.offsetLeft, top: v.offsetTop, right: v.offsetLeft + v.width, bottom: v.offsetTop + v.height, height: v.height }
-      : { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight, height: window.innerHeight };
+      : { left: 0, top: 0, right: document.documentElement.clientWidth || window.innerWidth, bottom: window.innerHeight, height: window.innerHeight };
   };
   const button = direction => {
     const node = document.querySelector(`.mobile-chat-jump-${direction}`);
@@ -28,6 +29,16 @@
     window.scrollTo({ left: initial.left, top: middle, behavior: 'instant' });
     await settle();
     button('top'); button('bottom');
+    // Reproduce a document wider than the phone without changing chat content.
+    overflowProbe = document.createElement('div');
+    overflowProbe.setAttribute('aria-hidden', 'true');
+    Object.assign(overflowProbe.style, { position: 'absolute', left: '0', top: '0',
+      width: `${Math.max(2400, document.documentElement.clientWidth * 4)}px`, height: '1px', pointerEvents: 'none' });
+    document.body.appendChild(overflowProbe);
+    window.scrollTo({ left: 0, top: middle, behavior: 'instant' });
+    await settle(); button('top'); button('bottom');
+    window.scrollTo({ left: 120, top: middle, behavior: 'instant' });
+    await settle(); button('top'); button('bottom');
     button('top').click(); await settle();
     require(window.scrollY <= 2, 'Jump to top did not reach the page beginning.');
     button('bottom').click(); await settle();
@@ -37,11 +48,12 @@
     require(end <= view.bottom + 2 && end >= view.top, 'Jump to bottom did not reveal the composer end.');
     button('top');
     require(document.activeElement === initial.focus, 'Navigation changed focus.');
-    console.log(JSON.stringify({ result: 'PASS', scope: 'deployed mobile jump controls', nativeInputSent: false }));
+    console.log(JSON.stringify({ result: 'PASS', scope: 'deployed mobile jump controls with wide content and horizontal panning', nativeInputSent: false }));
   } catch (error) {
     console.error(JSON.stringify({ result: 'FAIL', error: error.message, nativeInputSent: false }));
     throw error;
   } finally {
+    overflowProbe?.remove();
     window.scrollTo({ left: initial.left, top: initial.top, behavior: 'instant' });
   }
 })();

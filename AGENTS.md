@@ -1146,3 +1146,11 @@ provider adapter, account isolation framework, VM provisioner or service is adde
 Actual deployed acceptance is through AAP on selected new test VMs and remains
 separate from source/local synthetic tests. AAP configuration belongs in the
 private companion; keep reusable deployment and generic examples here.
+
+
+## Approved mobile jump-positioning backport — 2026-12-11
+
+The user explicitly requested the off-screen mobile jump-button correction on
+both main2.x and prod-1.x. Backport only this positioning correction and its
+verification/docs; preserve unrelated branch-specific layout and provider homes.
+This source request does not authorize an installed update or service restart.
