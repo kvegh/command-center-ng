@@ -3,6 +3,13 @@
 The [README](../README.md) is for installation and first use. These notes keep
 version history separate from current [usage](usage.md).
 
+## 1.54.2 — Recover completed report requests
+
+Recover missed Codex report completions through exact terminal native history.
+Finished invalid reports permit another explicit Report now request when worker
+input is available. Pending requests remain protected, and unavailable worker
+input has a visible explanation. Reporting cadence is unchanged.
+
 ## 1.54.1 — Keep mobile jump buttons on screen
 
 Keep Jump to top and Jump to bottom within explicit viewport bounds, including
