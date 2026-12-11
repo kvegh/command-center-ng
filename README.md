@@ -322,6 +322,11 @@ This fetches latest `main` and rebuilds the installation. Existing configuration
 certificates, password and saved workspace are preserved. Restart CCNG afterward;
 the installer does not restart the native Codex daemon.
 
+To maintain existing 1.x production, select a verified `prod-1.x` commit and run
+its ordinary installer with the existing prefix. Do not use `--update` for 1.x:
+automatic update follows `main`, which is the 2.x development line. Only Claude
+requires the maintenance quiet period; Codex continues in its separate daemon.
+
 Valid application logins survive normal restarts until their original 12-hour
 expiry. Upgrading from older memory-only sessions requires one final login.
 To explicitly sign out every application session, run the installed launcher
