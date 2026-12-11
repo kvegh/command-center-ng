@@ -14,9 +14,14 @@ The unattended command completes with piped input, no prompt and no login branch
 direct terminal yes/no choices remain explicit. Native full-playbook syntax and
 strict offline production lint passed on existing ansible-core 2.16.19/Python 3.12.14.
 The lint launcher required the existing Python 3.12 interpreter because its default
-interpreter could not import Ansible; no dependency was installed. APME and the
-selected target's 2.20-specific execution were unavailable/unperformed. These are
-source checks, not a successful formal review or complete AAP deployment.
+interpreter could not import Ansible; no dependency was installed. Both new PTY
+fixtures also passed in the existing offline core 2.20.10/Python 3.12.15 execution
+environment (0.165 seconds), with networking disabled and public source only.
+The fixture uses native module JSON arguments: its earlier private-bootstrap
+global lacked the serialization profile required by core 2.20. The same two
+fixtures passed on core 2.16.19 after that test-only correction (0.103 seconds).
+APME and complete live AAP acceptance remain unperformed. These are source checks,
+not a successful formal review or complete deployment.
 
 Next safe step: review the bounded source diff, then publish only within existing
 authority. Any live installation continuation requires its separately authorized

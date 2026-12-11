@@ -110,12 +110,12 @@ class ManagedDeploymentTests(unittest.TestCase):
         # Run the installed native module under a PTY, including run_command's
         # actual stdin handling. Reimplementing it would miss the falsey-empty
         # input that can leave stdin inherited from SSH.
-        runner = (
-            "import json, os, runpy; from ansible.module_utils import basic; "
-            "assert os.isatty(0); basic._ANSIBLE_ARGS = "
-            + repr(json.dumps({"ANSIBLE_MODULE_ARGS": command}).encode())
-            + "; runpy.run_module('ansible.modules.command', run_name='__main__')")
-        result = json.loads(self.run_with_terminal_stdin([sys.executable, "-c", runner]))
+        runner = ("import os, runpy; assert os.isatty(0); "
+                  "runpy.run_module('ansible.modules.command', run_name='__main__')")
+        # Use native module debug arguments, including its runtime's serialization
+        # profile, rather than populate private module-bootstrap globals.
+        result = json.loads(self.run_with_terminal_stdin(
+            [sys.executable, "-c", runner, json.dumps({"ANSIBLE_MODULE_ARGS": command})]))
         self.assertEqual(result["rc"], 0, result)
         self.assertIn("fixture-stdin:pipe", result["stdout"])
         self.assertIn("fixture-complete", result["stdout"])
