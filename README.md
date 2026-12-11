@@ -420,6 +420,23 @@ The frontend uses React, TypeScript, Vite and plain CSS; the backend is Node.js.
 From a development checkout, run `npm ci --ignore-scripts`, `npm run password`
 and `npm run dev`. Use `npm test` and `npm run build` for application checks.
 
+### Deployed mobile jump controls
+
+Use an authorized 1.x or 2.x test deployment, an existing login and an open long test
+chat in a foreground mobile browser (or its mobile layout). Close the keyboard.
+Run the contents of [verify-deployed-mobile-jump.js](tests/verify-deployed-mobile-jump.js)
+as one command in the browser console. It uses existing browser APIs and needs
+no installed browser automation framework or additional protected input.
+
+The check scrolls within the selected page, verifies both controls are visible
+and uncovered, introduces a temporary wide DOM element and pans horizontally,
+then clicks Top and Bottom and checks the composer. It removes its own element
+and restores the initial page position even after failure. It sends no agent
+input and changes no native session, task or external resource. It prints JSON `PASS` or `FAIL`
+and throws on failure. Repeat after changing chats or viewport zoom to test
+those states. Node/unit tests do not establish this deployed browser result.
+
+
 ### Deployed saved-question cards
 
 Use an authorized disposable Codex test chat with Beads available. Ask it for a

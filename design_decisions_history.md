@@ -1,5 +1,21 @@
 # Design decisions history
 
+## 2026-12-11 — Keep mobile jump buttons within explicit viewport bounds
+
+Recorded 2026-12-11 12:16:52 CET; exact user-message time is unavailable.
+The user found the intermittent navigation controls off-screen in the blank area
+to the right of the chat and explicitly requested the fix on both main and1.x.
+This narrowly permits the positioning backport; deployment remains separate.
+The previous2.x native VisualViewport correction remains appropriate when its
+measurements are valid. Extend explicit placement to the fallback too: use the
+root viewport width (then the window width if unavailable), window height and
+zero offsets. Keep native visual bounds authoritative during zoom and panning.
+This avoids restoring implicit far-edge positioning when measurements are absent
+or invalid. Preserve native page scrolling, pinch zoom, safe areas, input focus
+and desktop behavior; add no layout replacement, clipping, timer or dependency.
+
+Implementation reference will be recorded after the implementation commit.
+
 ## 2026-12-11 — Persist unanswered question cards in both release lines
 
 Recorded 2026-12-11 00:29:34 CET; exact user-message time is unavailable.

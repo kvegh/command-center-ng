@@ -1144,3 +1144,11 @@ user restriction overrides the ordinary minor-release production-deployment
 workflow for this feature. Initialization timing and the concrete fresh-install
 flow remain design work; this scope clarification is not an implemented feature
 or permission to enable another provider.
+
+
+## Approved mobile jump-positioning backport — 2026-12-11
+
+The user explicitly requested the off-screen mobile jump-button correction on
+both main2.x and prod-1.x. Backport only this positioning correction and its
+verification/docs; preserve unrelated branch-specific layout and provider homes.
+This source request does not authorize an installed update or service restart.
