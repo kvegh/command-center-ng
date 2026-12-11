@@ -9,7 +9,7 @@ does not provide multi-tenant isolation. Agent tabs organize projects and
 conversations, not different human users. Additional reverse-proxy logins do not
 create isolated CCNG accounts or workspaces.
 
-Fresh **2.1.1** installations use `~/ccng-wd/{codex,claude,mistral,gemini}`
+Fresh **2.1.2** installations use `~/ccng-wd/{codex,claude,mistral,gemini}`
 for provider state and `~/ccng-wd/projects` for shared project directories. CCNG
 creates missing project folders safely within that root. The Linux account and
 native permission controls still govern access; these folders do not isolate
@@ -128,7 +128,7 @@ questions and approvals remain visible. See [chat display and typing](docs/usage
 - See linked Beads tasks with input needs and blockers first, conditional On hold states and optional native browser task notifications.
   Open ordinary tasks to read their recorded context and blocker notes directly;
   actual questions retain their separate Needed/Why answer prompts.
-- Request task reports in a consistent colourful task/status table, with optional detailed action histories. Report now also explains what the worker is doing, what comes next and where it needs your input. Choose a saved interval, or Never to disable automatic startup and recurring reports. Report now remains available when ordinary coordinator messages fill the queue, retaining those messages and coalescing repeated report requests.
+- Request task reports in a consistent colourful task/status table, with optional detailed action histories. Report now also explains what the worker is doing, what comes next and where it needs your input. Choose a saved interval, or Never to disable automatic startup and recurring reports. Report now remains available when ordinary coordinator messages fill the queue, retaining those messages and coalescing repeated report requests. Read-only history checks recover missed report completions; a finished invalid report releases Report now for another explicit request when worker input is available.
 - Match the active conversation tab background to its chat-input title tab while retaining status frame colours.
 - Fill available desktop tab space up to Coordinator and expand titles with their chat tint on hover up to the visible strip width, keeping close controls reachable; above six conversations use two rows with the selected row nearest the chat. Mobile keeps one horizontally scrollable row.
 - Recheck overlooked tasks and stalled delegated work silently every 10 minutes, including safe recovery of stalled child waits, with the next check shown in the coordinator.

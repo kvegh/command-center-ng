@@ -1,5 +1,24 @@
 # Design decisions history
 
+## 2026-12-11 — Recover terminal report requests without automatic retries
+
+Recorded 2026-12-11 18:22:54 CET; exact user-message time is unavailable.
+The user requested correction of a disabled Report now beside a missing-format
+warning, then explicitly requested both2.x and1.x. Exact user-message time is
+unavailable. Source investigation reproduced a missed worker completion event
+leaving a confirmed report pending; the exact reported chat state was not
+available to prove that incident's cause.
+
+Reuse the existing read-only native poll and bounded history read. Settle only
+the same confirmed report record with its exact terminal turn at the native
+history head, recognizing its assistant report text first. Preserve active,
+unconfirmed, unrelated and approval-blocked turns and live-event races. Do not
+add reset buttons, forced retries, a store, a timer or a new architecture. Explain
+unavailable worker input and offer explicit retry guidance only when available.
+This is a narrow source backport; deployment and live acceptance remain separate.
+
+Implementation: pending source commit.
+
 ## 2026-12-11 — Keep mobile jump buttons within explicit viewport bounds
 
 Recorded 2026-12-11 12:16:52 CET; exact user-message time is unavailable.

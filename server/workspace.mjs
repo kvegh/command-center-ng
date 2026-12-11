@@ -651,6 +651,8 @@ export class Workspace extends EventEmitter {
     const job = (async () => {
       try {
         const before = { status: agent.thread.status, turnId: agent.turnId, finishedTurn: agent.finishedTurn };
+        const report = this.coordinator?.reportResponses?.get(id);
+        const pendingReport = report?.confirmed && report.turnId && (!before.turnId || before.turnId === report.turnId);
         const { thread } = await this.rpc.call('thread/read', { threadId: id });
         if (!this.rpc.ready || epoch !== this.requestEpoch || this.agents.get(id) !== agent || (agent.historyRevision || 0) !== revision) return;
         if (thread?.id !== id) throw new Error('Saved conversation is unavailable.');
@@ -659,17 +661,25 @@ export class Workspace extends EventEmitter {
         const sameTurn = agent.thread.status === before.status && agent.turnId === before.turnId && agent.finishedTurn === before.finishedTurn;
         agent.thread = sameTurn ? thread : { ...thread, status: agent.thread.status };
         agent.observeError = null; this.requestWaitEpisode(agent);
-        // A missed completion before disconnect/unload can leave the main
-        // Coordinator blocked on an obsolete turn. Reconcile through the existing
-        // read-only poll; native terminal history, not elapsed time, releases it.
-        if (agent.role === 'coordinator' && before.turnId && sameTurn && ['idle', 'notLoaded'].includes(thread.status?.type)) {
+        // A missed completion can block the Coordinator or leave a worker report
+        // pending. Only exact terminal native history releases that state; this
+        // read-only recovery never sends another report or answers a question.
+        if (((agent.role === 'coordinator' && before.turnId) || pendingReport) && sameTurn && ['idle', 'notLoaded'].includes(thread.status?.type)) {
           const observedStatus = agent.thread.status;
           const page = await this.history(id), latest = page?.data[0];
           if (this.rpc.ready && epoch === this.requestEpoch && this.agents.get(id) === agent && (agent.historyRevision || 0) === revision
             && agent.thread.status === observedStatus && !agent.turnId && latest?.id === agent.finishedTurn?.id
             && ['completed', 'interrupted', 'failed'].includes(latest?.status) && agent.finishedTurn.status === latest.status
             && !agent.questions.length && !agent.requestStopIntent && !this.coordinator?.paused && !this.coordinator?.stopped) {
-            this.coordinator?.completed(id, latest.id);
+            if (agent.role === 'coordinator') this.coordinator?.completed(id, latest.id);
+            else if (this.coordinator?.reportResponses?.get(id) === report && latest.id === report.turnId) {
+              // Restored history does not emit live item/completed events. Read
+              // only the fetched report turn so a valid report is recognized
+              // before its terminal state is settled.
+              const itemIds = new Set((latest.items || []).filter(item => item.type === 'agentMessage').map(item => item.id));
+              for (const message of agent.messages) if (message.turnId === latest.id && itemIds.has(message.id)) this.coordinator.reportMessageCompleted(id, message);
+              this.coordinator.completed(id, latest.id);
+            }
           }
         } else if (agent.observingOnly && (changed || thread.status?.type === 'active')) { await this.history(id); this.changed(); void this.coordinator?.flush(id); }
         else if (changed || recovered) this.changed();

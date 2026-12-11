@@ -29,8 +29,9 @@ export function WorkerSettings({ agentId, minutes = 0, compact = false, disabled
   const detailedChoice = <label title="Include up to 10 evidenced recent actions per in-progress task, with available timestamps."><input type="checkbox" checked={detailed} disabled={reportDisabled} onChange={event => setDetailed(event.target.checked)} /><span>Detailed report</span></label>;
   const cadence = minutes === 60 ? '1h' : minutes > 0 ? `${minutes}min` : 'Never';
   const feedback = <>
+    {disabled && !reportState && <p className="field-note" role="status">Report now is unavailable while this worker is disconnected or cannot accept input.</p>}
     {((!compact && minutes > 0) || reportState || settingPending || requestNotice) && <p className="field-note" role="status">{requestNotice && <>{requestNotice} </>}{reportState === 'queued' ? paused ? 'Report queued. Delivery is paused with the coordinator.' : 'Report queued for the next safe checkpoint. Pending questions stay open.' : reportState === 'generating' ? 'Report requested; waiting for response.' : settingPending ? paused ? 'Reporting update queued. Delivery is paused with the coordinator.' : 'Reporting update queued for this agent.' : !compact && minutes > 0 ? 'Command Center schedules reports at this interval. Request prompts stay hidden.' : ''}</p>}
-    {(requestError || error) && <p className="error-text" role="alert">{requestError || error} Check the agent before requesting another report.</p>}
+    {(requestError || error) && <p className="error-text" role="alert">{requestError || error}{!reportDisabled && !requestError && ' Use Report now to request another report.'}</p>}
   </>;
   return <section className={`worker-settings${compact ? ' compact' : ''}`} aria-label="Worker specific settings">
     <details className="worker-settings-disclosure" open={!compact}>

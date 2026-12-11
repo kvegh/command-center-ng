@@ -1906,6 +1906,104 @@ test('native request acceptance waits for a report; ordinary turn completion rep
   } finally { await f.close(); }
 });
 
+test('worker refresh settles exact terminal report history and permits an explicit new request after failure', async () => {
+  for (const kind of ['valid', 'malformed', 'missing']) {
+    const clock = fakeReportClock(); const f = await fixture({ reportClock: clock });
+    try {
+      const worker = f.workspace.agent('worker'); worker.turnId = 'report-work'; worker.thread.status = { type: 'active' };
+      f.coordinator.requestUserReport('worker'); await waitFor(() => !worker.coordinatorSending);
+      const text = kind === 'valid' ? standardReport : kind === 'malformed' ? standardReport.replace('🟨 In progress', 'Building') : 'The work is still under review.';
+      f.rpc.threads.set('worker', { ...worker.thread, status: { type: 'idle' } });
+      f.rpc.historyPages.set(JSON.stringify(['worker', undefined]), { data: [{ id: 'report-work', status: 'completed', items: [{ id: 'polled-report', type: 'agentMessage', text }] }], nextCursor: null });
+      const sent = f.rpc.calls.filter(call => ['turn/start', 'turn/steer'].includes(call.method)).length;
+      await f.workspace.refreshObserved('worker');
+      assert.equal(f.coordinator.reportState('worker'), null, kind);
+      assert.equal(f.coordinator.reportPending.has('worker'), false, kind);
+      assert.equal(f.coordinator.reportResponses.has('worker'), false, kind);
+      assert.equal(worker.reportIntervalMinutes, 0, 'Never remains selected');
+      assert.ok(worker.messages.some(message => message.id === 'polled-report' && message.text === text), 'the original native response stays visible');
+      if (kind === 'valid') {
+        assert.equal(worker.reportError, null);
+        assert.equal(f.coordinator.audit.some(row => row.outcome === 'missing-response'), false);
+      } else {
+        assert.match(worker.reportError, kind === 'malformed' ? /canonical coloured status/ : /without a recognized Standard Task Report/);
+        assert.equal(f.coordinator.audit.filter(row => row.outcome === 'missing-response').length, 1);
+      }
+      await f.workspace.refreshObserved('worker'); clock.advance(10 * 60_000); await f.coordinator.flush('worker');
+      assert.equal(f.rpc.calls.filter(call => ['turn/start', 'turn/steer'].includes(call.method)).length, sent, 'terminal reconciliation never retries or sends another report automatically');
+      if (kind !== 'valid') {
+        const result = f.coordinator.requestUserReport('worker');
+        assert.notEqual(result.alreadyPending, true, 'the completed request no longer blocks an explicit replacement');
+        await waitFor(() => !worker.coordinatorSending);
+        assert.equal(f.rpc.calls.filter(call => ['turn/start', 'turn/steer'].includes(call.method)).length, sent + 1);
+        assert.equal(worker.reportError, null);
+        assert.equal(worker.reportIntervalMinutes, 0, 'an explicit replacement does not enable scheduled reporting');
+      }
+      assert.equal(f.rpc.calls.some(call => call.method === 'turn/interrupt'), false);
+      assert.equal(f.rpc.replies.length, 0);
+    } finally { await f.close(); }
+  }
+});
+
+test('worker report refresh preserves active, unrelated, unconfirmed and approval-blocked requests', async () => {
+  for (const kind of ['active', 'unrelated', 'unconfirmed', 'approval']) {
+    const f = await fixture(); let release;
+    try {
+      const worker = f.workspace.agent('worker'); worker.turnId = 'report-work'; worker.thread.status = { type: 'active' };
+      if (kind === 'unconfirmed') {
+        const send = f.workspace.send.bind(f.workspace), gate = new Promise(resolve => { release = resolve; });
+        f.workspace.send = async (...args) => { const result = await send(...args); await gate; return result; };
+      }
+      f.coordinator.requestUserReport('worker');
+      await waitFor(() => kind === 'unconfirmed' ? f.rpc.calls.some(call => call.method === 'turn/steer') : !worker.coordinatorSending);
+      const response = f.coordinator.reportResponses.get('worker');
+      assert.equal(response.confirmed, kind !== 'unconfirmed');
+      if (kind === 'approval') f.rpc.ask('report-approval', 'worker');
+      const originalQuestion = worker.questions[0];
+      f.rpc.threads.set('worker', { ...worker.thread, status: { type: kind === 'active' ? 'active' : 'idle' } });
+      f.rpc.historyPages.set(JSON.stringify(['worker', undefined]), { data: [{ id: kind === 'unrelated' ? 'newer-unrelated-turn' : 'report-work', status: 'completed', items: [{ id: 'unsettled-report', type: 'agentMessage', text: standardReport }] }], nextCursor: null });
+      const sent = f.rpc.calls.filter(call => ['turn/start', 'turn/steer'].includes(call.method)).length;
+      await f.workspace.refreshObserved('worker');
+      assert.equal(f.coordinator.reportResponses.get('worker'), response, kind);
+      assert.equal(f.coordinator.reportPending.has('worker'), true, kind);
+      assert.equal(worker.reportError, null, kind);
+      if (kind === 'approval') assert.equal(worker.questions[0], originalQuestion, 'a pending native approval remains unanswered');
+      assert.equal(f.rpc.calls.filter(call => ['turn/start', 'turn/steer'].includes(call.method)).length, sent);
+      assert.equal(f.rpc.calls.some(call => call.method === 'turn/interrupt'), false);
+      assert.equal(f.rpc.replies.length, 0);
+    } finally {
+      if (release) { release(); await waitFor(() => !f.workspace.agent('worker').coordinatorSending); }
+      await f.close();
+    }
+  }
+});
+
+test('a newer live worker turn during terminal report history reading preserves the report response', async () => {
+  const f = await fixture(); let release;
+  try {
+    const worker = f.workspace.agent('worker'); worker.turnId = 'report-work'; worker.thread.status = { type: 'active' };
+    f.coordinator.requestUserReport('worker'); await waitFor(() => !worker.coordinatorSending);
+    const response = f.coordinator.reportResponses.get('worker');
+    f.rpc.threads.set('worker', { ...worker.thread, status: { type: 'idle' } });
+    let entered;
+    const reading = new Promise(resolve => { entered = resolve; });
+    const page = { data: [{ id: 'report-work', status: 'completed', items: [{ id: 'stale-polled-report', type: 'agentMessage', text: standardReport }] }], nextCursor: null };
+    f.rpc.historyPages.set(JSON.stringify(['worker', undefined]), () => { entered(); return new Promise(resolve => { release = () => resolve(page); }); });
+    const refresh = f.workspace.refreshObserved('worker');
+    await Promise.race([reading, refresh.then(() => { throw new Error('The confirmed idle report did not inspect terminal history.'); })]);
+    f.rpc.emit('notification', { method: 'turn/started', params: { threadId: 'worker', turn: { id: 'newer-live-turn' } } });
+    const sent = f.rpc.calls.filter(call => ['turn/start', 'turn/steer'].includes(call.method)).length;
+    release(); await refresh;
+    assert.equal(worker.turnId, 'newer-live-turn'); assert.equal(worker.thread.status.type, 'active');
+    assert.equal(f.coordinator.reportResponses.get('worker'), response);
+    assert.equal(f.coordinator.reportPending.has('worker'), true);
+    assert.equal(worker.reportError, null);
+    assert.equal(f.rpc.calls.filter(call => ['turn/start', 'turn/steer'].includes(call.method)).length, sent);
+    assert.equal(f.rpc.calls.some(call => call.method === 'turn/interrupt'), false);
+    assert.equal(f.rpc.replies.length, 0);
+  } finally { release?.(); await f.close(); }
+});
+
 test('turn completion before send acknowledgement settles once after confirmation, with or without a real report', async () => {
   for (const withReport of [true, false]) {
     const f = await fixture();

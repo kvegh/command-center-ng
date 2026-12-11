@@ -901,6 +901,14 @@ report bursts and preserve pending native questions, pause, ownership and
 permission protections. Stop older agent-owned report loops during migration.
 This supersedes the earlier native-agent-owned timing requirement.
 
+Confirmed Codex report requests must also settle through the existing read-only
+poll when their exact terminal native completion event was missed. Require the
+unchanged report identity and exact terminal native history head, recognize any
+valid report text before settling, and preserve native requests and stop/pause
+controls. A completed invalid/missing report must allow another explicit request
+when worker input is available; pending/uncertain deliveries must not be blindly
+cleared or resent. Show why input availability disables Report now.
+
 ## Coordinator startup dashboard
 
 After startup, the coordinator reaches out for current worker summaries and

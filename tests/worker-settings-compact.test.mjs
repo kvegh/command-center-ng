@@ -191,3 +191,26 @@ test('the keyed worker action posts only the chosen detail flag and returns actu
   assert.equal(await reportNow(true), response);
   assert.deepEqual(calls, [['agents/selected-worker/report', { detailed: true }]]);
 });
+
+
+test('terminal report errors allow explicit retry on desktop and mobile while genuine pending input remains disabled', async () => {
+  const error = 'The worker turn ended without a recognized Standard Task Report. Follow the table with Release: evidence.';
+  for (const compact of [false, true]) {
+    const calls = [];
+    const retry = fixture({ compact, minutes: 0, error, reportNow: async detailed => { calls.push(detailed); return { detailed, queued: true }; } });
+    assert.match(retry.html, /Use Report now to request another report/);
+    assert.doesNotMatch(retry.html, /Check the agent before/);
+    const buttons = descendants(retry.element, node => node.type === 'button');
+    assert.ok(buttons.every(button => !button.props.disabled));
+    await buttons[compact ? 1 : 0].props.onClick();
+    assert.deepEqual(calls, [false]);
+    for (const reportState of ['queued', 'generating']) {
+      const pending = fixture({ compact, error, reportState });
+      assert.ok(descendants(pending.element, node => node.type === 'button').every(button => button.props.disabled));
+      assert.doesNotMatch(pending.html, /Use Report now to request another report/);
+    }
+    const unavailable = fixture({ compact, error, disabled: true });
+    assert.match(unavailable.html, /Report now is unavailable while this worker is disconnected or cannot accept input/);
+    assert.doesNotMatch(unavailable.html, /Use Report now to request another report/);
+  }
+});

@@ -1154,3 +1154,11 @@ The user explicitly requested the off-screen mobile jump-button correction on
 both main2.x and prod-1.x. Backport only this positioning correction and its
 verification/docs; preserve unrelated branch-specific layout and provider homes.
 This source request does not authorize an installed update or service restart.
+
+
+## Approved report-recovery backport — 2026-12-11
+
+The user explicitly requested the disabled Report now correction on both2.x and
+1.x. Backport only this report-state recovery, UI feedback and verification/docs.
+Preserve genuine pending requests, unknown delivery, branch-specific features
+and native permissions. This source request grants no installed update or restart.

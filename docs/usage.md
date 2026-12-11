@@ -1203,7 +1203,18 @@ Report feedback distinguishes queuing from a confirmed request waiting for a
 response; it does not claim the worker has started writing. If the turn ends
 without a recognized Standard Task Report, a visible error replaces a false ready
 announcement. Pending permissions and unsafe work are not interrupted, and
-unconfirmed delivery is not automatically retried.
+unconfirmed delivery is not automatically retried. A finished invalid or missing
+report releases **Report now** for another explicit request when worker input is
+available. The warning remains visible until another request is delivered.
+A queued or confirmed pending report still disables duplicate requests; its status
+explains the wait. Disconnected workers or workers that cannot accept input show
+an availability note.
+
+The existing read-only native history poll also recovers a missed completion event
+for a confirmed Codex report. It requires the exact report turn to be terminal at
+the native history head and preserves pending native requests, pause and stop
+controls. It recognizes valid report text from that turn before settling it;
+it never automatically resends a report or changes the saved cadence.
 
 Recognition requires the table and release line above in a fresh completed
 assistant reply associated with the confirmed request's exact turn. Quoted/code
