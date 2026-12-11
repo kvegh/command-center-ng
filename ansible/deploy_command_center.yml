@@ -457,6 +457,10 @@
           ansible.builtin.command:
             argv: [sh, "{{ ccng_source_dir }}/install.sh", --prefix, "{{ ccng_install_dir }}", --workspace, "{{ ccng_workspace_root }}"]
             chdir: "{{ ccng_project_dir }}"
+            # A nonempty pipe prevents inherited SSH PTYs from enabling installer prompts.
+            # See docs/ansible-deployment.md#unattended-installer-input.
+            stdin: "\n"
+            stdin_add_newline: false
           changed_when: true
           when: ccng_installed.content | default('') | b64decode | trim != ccng_checkout.after
           notify: Restart Command Center NG

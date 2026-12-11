@@ -9,6 +9,9 @@ import base64
 import json
 import re
 import os
+import pty
+import signal
+import sys
 from pathlib import Path
 import subprocess
 import tempfile
@@ -66,6 +69,68 @@ class ManagedDeploymentTests(unittest.TestCase):
                                 timeout=10, check=False)
         self.assertEqual(result.returncode, 0, result.stderr)
         return json.loads(result.stdout)
+
+    def installer_confirmation_fixture(self):
+        # Only the shipped confirmation function runs: no installer prerequisites,
+        # providers, services or tracker operations. See the deployment doc's
+        # unattended-installer-input section for why the native PTY matters.
+        fixture = self.work / "confirmation.sh"
+        fixture.write_text(
+            '. "$1"\nCCNG_CHECK_ONLY=0\n'
+            'if [ -t 0 ]; then echo fixture-stdin:tty; else echo fixture-stdin:pipe; fi\n'
+            'if ccng_confirm "Fixture optional sign-in?"; then echo login > "$2"; fi\n'
+            'echo fixture-complete\n')
+        marker = self.work / "synthetic-login"
+        return ["sh", str(fixture), str(ROOT / "installer/prerequisites.sh"), str(marker)], marker
+
+    def run_with_terminal_stdin(self, argv, reply=None):
+        master, slave = pty.openpty()
+        try:
+            process = subprocess.Popen(argv, stdin=slave, stdout=subprocess.PIPE,
+                                       stderr=subprocess.PIPE, text=True, start_new_session=True)
+            try:
+                if reply is not None:
+                    os.write(master, reply)
+                stdout, stderr = process.communicate(timeout=10)
+            except subprocess.TimeoutExpired:
+                # This session contains only this test's synthetic local fixture.
+                os.killpg(process.pid, signal.SIGKILL)
+                process.communicate()
+                self.fail("Synthetic installer waited for terminal input")
+            self.assertEqual(process.returncode, 0, stderr)
+            return stdout
+        finally:
+            os.close(slave)
+            os.close(master)
+
+    def test_unattended_installer_uses_a_pipe_even_with_inherited_terminal(self):
+        args, marker = self.installer_confirmation_fixture()
+        task = named(OWNER["block"], "Build and install the app with its installer")
+        command = dict(task["ansible.builtin.command"], argv=args, chdir=str(self.work))
+        # Run the installed native module under a PTY, including run_command's
+        # actual stdin handling. Reimplementing it would miss the falsey-empty
+        # input that can leave stdin inherited from SSH.
+        runner = (
+            "import json, os, runpy; from ansible.module_utils import basic; "
+            "assert os.isatty(0); basic._ANSIBLE_ARGS = "
+            + repr(json.dumps({"ANSIBLE_MODULE_ARGS": command}).encode())
+            + "; runpy.run_module('ansible.modules.command', run_name='__main__')")
+        result = json.loads(self.run_with_terminal_stdin([sys.executable, "-c", runner]))
+        self.assertEqual(result["rc"], 0, result)
+        self.assertIn("fixture-stdin:pipe", result["stdout"])
+        self.assertIn("fixture-complete", result["stdout"])
+        self.assertNotIn("Fixture optional sign-in?", result["stdout"])
+        self.assertFalse(marker.exists(), "Unattended installation must not select login")
+
+    def test_interactive_confirmation_still_requires_the_terminal_answer(self):
+        args, marker = self.installer_confirmation_fixture()
+        for reply, approved in ((b"n\n", False), (b"y\n", True)):
+            with self.subTest(reply=reply):
+                output = self.run_with_terminal_stdin(args, reply)
+                self.assertIn("fixture-stdin:tty", output)
+                self.assertIn("Fixture optional sign-in?", output)
+                self.assertIn("fixture-complete", output)
+                self.assertEqual(marker.exists(), approved)
 
     def test_application_initialization_creates_layout_once_and_preserves_profile(self):
         before = dict(os.environ)

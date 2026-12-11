@@ -3,6 +3,12 @@
 The [README](../README.md) is for installation and first use. These notes keep
 version history separate from current [usage](usage.md).
 
+## 2.1.3 — Keep Ansible installation unattended
+
+Ansible installation no longer waits for optional installer confirmations when
+SSH supplies a terminal. Native sign-in remains a separate explicit action;
+ordinary interactive installation retains its confirmation prompts.
+
 ## 2.1.2 — Recover completed report requests
 
 Recover missed Codex report completions through exact terminal native history.

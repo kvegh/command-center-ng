@@ -143,6 +143,22 @@ the daemon, installer and application retain explicit shared routing. Native
 Beads owns its shared Dolt server. The play adds no database manager, custom
 states or Beads boot service.
 
+## Unattended installer input
+
+The build/install command supplies a nonempty newline through native
+`ansible.builtin.command` stdin, with automatic newline addition disabled. This
+forces a pipe even when SSH provides a PTY; an empty stdin value can still leave
+terminal input inherited. The installer's existing terminal guard then skips
+optional confirmations, including native sign-in, without answering them. Missing
+required prerequisites still fail. The ordinary interactive installer is unchanged.
+
+The maintained shell installer owns application build/layout and preservation;
+Ansible invokes it instead of duplicating that behavior in deployment tasks.
+The focused regression runs the actual native command module under a synthetic
+PTY and sources only the installer's confirmation function. It verifies completion
+without a prompt or login branch, and preserves explicit yes/no confirmation on
+an interactive terminal. It performs no installation, service or provider action.
+
 ## Existing-target prerequisites
 
 Read-only checks precede package, account and service changes. An existing
@@ -247,8 +263,7 @@ ansible-lint --profile production --strict --offline ansible/ collections/
 python3 -m unittest discover -s tests -p 'test_command_center_codex_boot.py' -v
 ```
 
-The ten focused managed-deployment checks passed. They run the real CCNG
-initializer twice in owned temporary data, check private/idempotent directory
+The focused managed-deployment checks run the real CCNG initializer twice in owned temporary data, check private/idempotent directory
 creation and retained profile contents, evaluate existing-target refusal, and
 render the actual service/configuration templates. Shared-instruction cases pass
 the rendered settings through the real runtime parser, covering omission and
@@ -257,15 +272,14 @@ reject nonstrings, empty values, control characters and a leading `~`.
 
 The test-only Python uses the existing Node.js runtime to exercise the JavaScript
 parser and initializer directly rather than reproduce their behavior in a mock.
-It needs existing Node.js, Python, PyYAML and Jinja2; it makes no provider call or
-live-service change. The boot fixtures additionally need an existing Ansible
+It needs existing Node.js, Python, PyYAML, Jinja2 and Ansible; it makes no provider
+call or live-service change. The boot fixtures additionally need an existing Ansible
 runtime and use substitutes rather than real daemons or a user manager.
 
 These focused checks do not run the complete Ansible deployment or its
 certified firewall role. Full-playbook syntax, strict Ansible lint/APME, Ansible
 boot fixtures, live AAP installation, authenticated deployed workflows and
-cold-boot acceptance remain separate checks. No live deployment was selected
-for this shared-instruction correction. Do not install missing tools automatically
-or treat passing source fixtures as deployed acceptance. Application logs are
+cold-boot acceptance remain separate checks. Local source fixtures do not
+establish deployed acceptance. Do not install missing tools automatically. Application logs are
 available through the CCNG system unit journal; retain protected logging when
 investigating failures.
