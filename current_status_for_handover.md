@@ -1,5 +1,37 @@
 # Current status for handover
 
+## 2026-12-11 — Maintained source and existing production
+
+Verified at **2026-12-11 18:53:57 CET**. Existing production now runs **1.54.2**
+from exact payload `79193d21f0fdf459fd734a8432ecce3b388ae16f` on `prod-1.x`.
+The separately published main source is **2.1.2**; this update did not install 2.x
+or migrate provider profiles. The user explicitly requested the 1.x update.
+
+The user clarified that the maintenance quiet period applies only to Claude.
+Codex may continue working in its separate native daemon during a CCNG-only
+restart. The successful update observed 125.569 seconds of Claude quiet, preserved
+protected settings/workspace/native identities and restarted only the existing
+CCNG service. An earlier guarded attempt stopped before installation; its broad
+Codex idle gate has been superseded by this clarified scope. An unidentified
+short-lived Claude process from that attempt was not assigned a guessed purpose.
+
+Verification compared 134 installed files to the exact source tree, including
+full parsed lockfile data (npm changed formatting only). Actual HTTPS/version,
+authentication gates and served build assets passed. The installed Beads adapter
+verified the same existing tracker across four project directories without task
+writes. Thirteen isolated installed-component suites passed 286/286 checks,
+covering question cards, report recovery, mobile layout and existing state handling.
+Those fixtures use mocked provider calls. No test model request or native approval
+answer was generated. Actual Android rendering and live question-answer/report
+workflows remain unverified; use the documented deployed verifiers only with the
+required existing protected inputs and authorized harmless test data.
+
+The update includes saved question cards for newly observed complete questions,
+the mobile jump-position fix and terminal-report recovery. It does not reconstruct
+obsolete native question callbacks or prove phone geometry. Fresh 2.x integration
+on separately selected new test VMs remains a separate unverified scope. The
+private companion's fresh-demo main selectors and AAP objects were not changed.
+
 ## 1.53.0 — Shared-tracker handovers across project directories
 
 Verified deployment: **2026-12-09, 09:05 CET**. The existing installation runs the

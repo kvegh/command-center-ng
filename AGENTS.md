@@ -215,12 +215,14 @@ in a temporary directory, then replaces the live installation before service
 restart; wait before that live replacement too, since browser assets are read
 from disk. Preserve the existing fresh native-state and history checks.
 
-Apply the two-minute requirement conservatively across the other worker chats,
-excluding the maintenance chat and Coordinator performing the update. The extra
-scope question was withdrawn as unnecessary; do not ask it again or claim the
-user selected an option. Preserve pending native requests and recheck before
-proceeding. Observe elapsed idle time; do not claim a future quiet window is
-predictable. This adds no scheduler, timer, service or permission exception.
+User clarification (2026-12-11): the two-minute quiet requirement applies only
+to Claude work affected by the CCNG application restart. Codex runs in its
+separate native daemon and may continue working during that restart; do not
+require its turns to become idle. Preserve the daemon, profiles, native approvals
+and unrelated work. Observe actual Claude process/history quiet time and recheck
+before live replacement and restart. Identify unknown processes through fresh
+bounded reads; do not infer their purpose from disappearance. Do not interrupt
+other work or add a scheduler, timer, service or permission exception.
 
 ## Interface
 

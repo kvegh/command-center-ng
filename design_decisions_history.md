@@ -1,5 +1,29 @@
 # Design decisions history
 
+## 2026-12-11 — Authorize the pinned existing-production 1.x update
+
+Recorded 2026-12-11 18:43:30 CET; exact user-message time is unavailable.
+The user explicitly requested the existing production update with 1.x after
+reporting that Claude agents were no longer running. Select the already
+published 1.54.2 payload `79193d21f0fdf459fd734a8432ecce3b388ae16f` from
+`prod-1.x`, including the report-recovery implementation
+`c4abcaab8f5bef99edaf40bd429b1cb3c7379611`. Preserve main2.x development,
+protected configuration, native profiles/daemon, approvals and other work.
+Use the existing AAP maintenance route and observe two minutes of Claude quiet
+before live replacement and restart. The user clarified that this gate applies
+only to Claude: Codex may continue in its separate unchanged native daemon. This permits only the existing
+CCNG application restart; no provider upgrade, native restart or host reboot.
+The ordinary1.x installer uses an explicitly pinned source tree; automatic
+update-follow-main is inappropriate after the 2.x branch transition.
+
+Deployment verified 2026-12-11 18:53:57 CET at the selected 1.54.2 payload.
+The application-only restart preserved protected settings, workspace and native
+Codex daemon/profile identities after 125.569 seconds of observed Claude quiet.
+Actual HTTPS/authentication/assets and installed tracker selection passed;
+13 isolated installed-component suites passed 286/286. Physical browser geometry
+and live model/question-answer workflows remain unverified. No 2.x migration,
+provider restart, new credential source or controller configuration change was made.
+
 ## 2026-12-11 — Recover terminal report requests without automatic retries
 
 Recorded 2026-12-11 18:22:54 CET; exact user-message time is unavailable.
