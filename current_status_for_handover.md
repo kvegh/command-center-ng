@@ -1,5 +1,28 @@
 # Current status for handover
 
+## 2026-12-11 — Unattended Ansible installer source candidate
+
+Prepared 2026-12-11 21:20:50 CET. Version **2.1.3**, implementation
+`1e3aca3bb89fd3ff0707d4ae51261b59734c8ec4`, changes only native stdin arguments for
+the Ansible build/install command. The ordinary interactive installer is unchanged.
+This candidate is locally committed, unpublished and not deployed. Preserve the
+separate maintained 1.x installation and all native profiles and services.
+
+All 12 focused managed-deployment checks passed, including the actual native
+Ansible command module with terminal stdin and synthetic confirmation fixtures.
+The unattended command completes with piped input, no prompt and no login branch;
+direct terminal yes/no choices remain explicit. Native full-playbook syntax and
+strict offline production lint passed on existing ansible-core 2.16.19/Python 3.12.14.
+The lint launcher required the existing Python 3.12 interpreter because its default
+interpreter could not import Ansible; no dependency was installed. APME and the
+selected target's 2.20-specific execution were unavailable/unperformed. These are
+source checks, not a successful formal review or complete AAP deployment.
+
+Next safe step: review the bounded source diff, then publish only within existing
+authority. Any live installation continuation requires its separately authorized
+controller/target and accounting for existing child work; do not retry an uncertain
+installation or answer native login/permission questions automatically.
+
 ## 2026-12-11 — Maintained source and existing production
 
 Verified at **2026-12-11 18:53:57 CET**. Existing production now runs **1.54.2**

@@ -1,5 +1,22 @@
 # Design decisions history
 
+## 2026-12-11 — Keep the Ansible installer noninteractive under SSH PTYs
+
+Recorded 2026-12-11 21:20:50 CET; exact original request time is unavailable.
+The authorized fresh-development installation exposed an installer still reading
+terminal stdin after its controller job had timed out. Use native command-module
+stdin with a nonempty newline and disable automatic newline addition. This
+creates a pipe, allowing the installer's existing terminal guard to skip optional
+confirmations without answering them. An empty value can preserve inherited
+terminal input, so it is insufficient for this purpose.
+
+Keep the ordinary interactive installer and its explicit yes/no choices unchanged.
+Do not add an unattended global mode, select native authentication or change
+prerequisite/install/service behavior. Runtime execution and acceptance remain
+separate from this source correction.
+
+Implementation: `1e3aca3bb89fd3ff0707d4ae51261b59734c8ec4` (2.1.3).
+
 ## 2026-12-11 — Authorize the pinned existing-production 1.x update
 
 Recorded 2026-12-11 18:43:30 CET; exact user-message time is unavailable.
