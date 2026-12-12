@@ -209,3 +209,40 @@ test('browser-memory inputs retain the exact card draft and delivery latch acros
   assert.doesNotMatch(otherWorker, /Answer retained before switching tabs/);
   assert.match(otherWorker, /<textarea/);
 });
+
+// Exercise the App's actual request identity expression, including tab changes.
+const appSource = await readFile(new URL('../src/main.tsx', import.meta.url), 'utf8');
+const revealExpression = appSource.slice(appSource.indexOf('  const overviewQuestionIds ='), appSource.indexOf('  const nativeWorkers ='));
+assert.match(revealExpression, /const overviewQuestionKey =/);
+const revealIdentity = new Function('active', 'questionCardInputs', 'activeOwnStatus', ts.transpileModule(revealExpression, {
+  compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+}).outputText + '\nreturn overviewQuestionKey;');
+
+test('selected worker and exact retained questions drive sidebar reveal without snapshot churn', () => {
+  const worker = { id: 'worker-one', questions: [], questionCards: [card()] };
+  const identity = revealIdentity(worker, {}, 'idle');
+  assert.ok(identity);
+  assert.equal(revealIdentity({ ...worker, name: 'Updated name', questionCards: [{ ...card() }] }, {}, 'running'), identity);
+  const other = { ...worker, id: 'worker-two', questionCards: [card({ id: 'other-card', threadId: 'worker-two' })] };
+  assert.notEqual(revealIdentity(other, {}, 'idle'), identity);
+  assert.equal(revealIdentity(worker, {}, 'idle'), identity, 'returning to the original tab restores its exact identity');
+  assert.notEqual(revealIdentity({ ...worker, questionCards: [card(), card({ id: 'new-card' })] }, {}, 'idle'), identity);
+  assert.equal(revealIdentity({ ...worker, questionCards: [card({ id: 'new-card' }), card()] }, {}, 'idle'),
+    revealIdentity({ ...worker, questionCards: [card(), card({ id: 'new-card' })] }, {}, 'idle'));
+});
+
+test('closed and explicitly dismissed questions do not request reveal; native waits and load errors remain discoverable', () => {
+  const worker = { id: 'worker-one', questions: [], questionCards: [] };
+  assert.equal(revealIdentity(worker, {}, 'idle'), undefined);
+  assert.equal(revealIdentity({ ...worker, questionCards: [card({ state: 'closed' })] }, {}, 'idle'), undefined);
+  assert.equal(revealIdentity({ ...worker, questionCards: [card()] }, { '["worker-one","test-q-123"]': { draft: '', dismissed: true } }, 'idle'), undefined);
+  assert.ok(revealIdentity({ ...worker, questionCardsError: 'Question records unavailable.' }, {}, 'idle'));
+  assert.ok(revealIdentity(worker, {}, 'attention'));
+  const native = { ...worker, questions: [{ id: 'native-request', reviewToken: 'review-one' }] };
+  assert.ok(revealIdentity(native, {}, 'attention'));
+  assert.notEqual(revealIdentity(native, {}, 'attention'), revealIdentity({ ...native, questions: [{ id: 'native-request', reviewToken: 'review-two' }] }, {}, 'attention'));
+});
+
+test('worker sidebar passes the stable identity and mobile layout gate to its existing sections', () => {
+  assert.match(appSource, /<OverviewSections[^>]*compact=\{compactLayout\}[^>]*revealSection="questions"[^>]*revealKey=\{overviewQuestionKey\}/);
+});

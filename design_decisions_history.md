@@ -4355,3 +4355,21 @@ login, remains an unresolved proxy issue. The application session fix and this
 maintenance approval do not establish its resolution or authorize removal of
 either authentication layer. Final deployment evidence is recorded separately
 in the current handover document; approval alone is not successful deployment.
+
+
+## 2026-12-12 18:31:48 CET — Reveal retained questions on desktop chat selection
+
+Version 2.1.6 addresses a confirmed sidebar visibility gap: retained questions
+can sit below Tasks outside the scrolling group's view, while selecting another
+worker and returning does not reveal them. The reported saved question remains
+pending and readable; the exact screenshot viewport is not independently known.
+
+Use the existing OverviewSections container and native layout effect. A stable
+worker/request identity reveals the existing questions body once, scrolling only
+that desktop container when needed. Preserve focus, page/chat position, section
+sizes, drafts and manual/native authority. Repeated snapshots do not follow the
+question continuously. Mobile retains its normal page layout. This is a routine
+visibility correction within the existing design, not new question storage or a
+native approval replay. The actual implementation commit reference is recorded
+in the following documentation commit. Publication and live deployment remain
+separate; production1.54.4 is unchanged by source work.

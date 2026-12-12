@@ -689,6 +689,10 @@ missing details stay explicit; a displayed count is not proof of every request.
 Some Codex questions arrive as assistant-message metadata rather than a
 blocking approval request. Newly observed complete questions are saved in the
 selected Beads tracker and shown under **Open questions → Unanswered questions**.
+On desktop, selecting the chat or receiving a new question reveals that section
+inside the sidebar. Ordinary state updates do not repeatedly move it. This does
+not focus or scroll the conversation, change saved section sizes, or send an answer.
+Mobile retains its normal page scrolling.
 Their prompts and choices survive completed turns, history paging, browser
 refreshes and backend restarts. This uses the existing tracker, not browser-local
 question storage. Historic questions that were never captured are not guessed

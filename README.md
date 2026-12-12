@@ -9,7 +9,7 @@ does not provide multi-tenant isolation. Agent tabs organize projects and
 conversations, not different human users. Additional reverse-proxy logins do not
 create isolated CCNG accounts or workspaces.
 
-Fresh **2.1.5** installations use `~/ccng-wd/{codex,claude,mistral,gemini}`
+Fresh **2.1.6** installations use `~/ccng-wd/{codex,claude,mistral,gemini}`
 for provider state and `~/ccng-wd/projects` for shared project directories. CCNG
 creates missing project folders safely within that root. The Linux account and
 native permission controls still govern access; these folders do not isolate
@@ -71,6 +71,8 @@ conversation's saved reading position. See [chat scrolling](docs/usage.md#deskto
 
 Agents discuss and clarify proposals in chat before requesting approval through
 a card. Actual unanswered chat questions remain visible through Beads Tasks.
+On desktop, selecting a chat with pending questions reveals its Open questions
+section within the sidebar, keeping the conversation and answer drafts in place.
 
 Operators can select one local shared `AGENTS.md` through the existing runtime
 configuration, independently of each chat's project directory. Ansible accepts
