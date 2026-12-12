@@ -1,5 +1,31 @@
 # Design decisions history
 
+## 2026-12-12 — Maintain features on both release lines and recover browser return
+
+Recorded 2026-12-12 09:47:47 CET; exact user-message time is unavailable. The user explicitly
+requires CCNG features in both1.x and2.x, replacing the general1.x source freeze
+and individual source-backport exceptions. Develop/publish features and fixes on
+`prod-1.x` and `main`, preserving each branch's supported behavior and explicit
+feature limits. This is CCNG-only. Source publication does not grant deployment,
+native restart, migration or new target authority.
+
+The user then explicitly requested implementation of the pending browser-recovery
+fix and production1.x deployment. Carry main2.1.4's existing React correction
+without unrelated2.x installer/layout/provider-home changes. Replace browser
+EventSource on hidden-to-visible return, persisted pageshow or visible online,
+and require current authenticated state before restoring Send. Bound state GETs
+to15 seconds, cancel obsolete reads and preserve newer questions, native gates,
+draft text/images and unknown send outcomes. Clear only owned connection errors.
+A full reload can disrupt drafts/forms; native reconnect or input replay changes
+operational state. None is used. There is no new service, dependency or polling.
+
+Main browser implementation: `988177b464f16bfe9900e4ad7e05e375c732f3bb` (2.1.4).
+Main policy implementation: `676420c` (documentation only).
+1.x implementation reference: pending this1.54.3 implementation commit.
+The separately authorized production update must retain the existing Claude-only
+120-second quiet period and preserve the separate Codex daemon; its verified
+outcome is recorded in the handover after execution, not assumed here.
+
 ## 2026-12-11 — Authorize the pinned existing-production 1.x update
 
 Recorded 2026-12-11 18:43:30 CET; exact user-message time is unavailable.

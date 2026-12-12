@@ -3,6 +3,13 @@
 The [README](../README.md) is for installation and first use. These notes keep
 version history separate from current [usage](usage.md).
 
+## 1.54.3 — Recover after returning to the browser
+
+Returning to CCNG after switching apps rebuilds the browser connection and checks
+fresh workspace state before restoring Send. Unfinished connection checks expire
+so later recovery can proceed. Typed text and attached images remain in place;
+messages and approvals are never resent automatically.
+
 ## 1.54.2 — Recover completed report requests
 
 Recover missed Codex report completions through exact terminal native history.

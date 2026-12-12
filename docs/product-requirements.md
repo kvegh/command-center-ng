@@ -1080,6 +1080,14 @@ read results/errors after newer snapshots, another disconnection, cleanup or
 authentication-generation change. Reuse existing state GET and transport signals;
 never replay input or invoke native reconnect as browser recovery.
 
+On return from a hidden page, persisted pageshow or visible online event, replace
+the browser stream and request current authenticated state. Coalesce overlapping
+recovery events, but allow another real background/foreground cycle to replace a
+hung check. Bound state GETs to 15 seconds and cancel obsolete reads. Retry failed
+reads only on existing transport or lifecycle signals, without a polling loop.
+Keep text/image drafts, pending requests, unknown send outcomes and native gates;
+clear only connection errors owned by a successful recovery.
+
 Honor output backpressure for initial snapshots, broadcasts and heartbeats. Keep
 one in-flight snapshot per browser and coalesce pending updates to the latest
 state after drain. Do not close a legitimate stream using a fixed queued-byte

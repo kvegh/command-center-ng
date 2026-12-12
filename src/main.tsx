@@ -77,9 +77,9 @@ function authenticationRequired(path: string, status: number, code?: string) {
     || (status === 401 && (!code || code === 'authentication_required')));
 }
 
-async function api(path: string, data?: unknown) {
+async function api(path: string, data?: unknown, signal?: AbortSignal) {
   const generation = apiAuthentication.generation;
-  const response = await fetch('/api/' + path, { method: data === undefined ? 'GET' : 'POST', credentials: 'same-origin', ...(data === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }) });
+  const response = await fetch('/api/' + path, { method: data === undefined ? 'GET' : 'POST', credentials: 'same-origin', ...(signal ? { signal } : {}), ...(data === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }) });
   const result = await response.json();
   if (!response.ok) {
     const code = typeof result.code === 'string' ? result.code : undefined;
@@ -483,41 +483,94 @@ function App() {
   useEffect(() => {
     if (!authenticated) return;
     let current = true; let stateRevision = 0; let stateRead = 0; let recoveryNeeded = false;
+    let streamGeneration = 0; let stopStream = () => {};
+    let pendingRead: AbortController | null = null; let readTimeout: number | undefined;
+    let lifecycleRecoveryPending = false; let wasHidden = document.visibilityState === 'hidden';
+    let connectionError = '';
     const generation = apiAuthentication.generation;
     const belongsToSession = () => current && apiAuthentication.generation === generation;
+    const cancelRead = () => {
+      stateRead++;
+      window.clearTimeout(readTimeout); readTimeout = undefined;
+      pendingRead?.abort(); pendingRead = null;
+    };
+    const showConnectionError = (message: string) => { connectionError = message; setError(message); };
+    const recovered = () => {
+      recoveryNeeded = false; lifecycleRecoveryPending = false;
+      setWorkspaceReconnecting(false);
+      if (connectionError) {
+        const previousError = connectionError; connectionError = '';
+        setError(previous => previous === previousError ? '' : previous);
+      }
+    };
     // Opening the browser stream proves transport only. Read authoritative
     // state before restoring Send, without resuming Codex or replaying input.
-    const readState = (recovering = false) => {
+    const readState = () => {
+      cancelRead();
       const revision = stateRevision, read = ++stateRead;
+      const controller = new AbortController(); pendingRead = controller;
       const isCurrent = () => belongsToSession() && revision === stateRevision && read === stateRead;
-      return api('state').then(data => {
+      readTimeout = window.setTimeout(() => {
         if (!isCurrent()) return;
-        setState(data); setWorkspaceReconnecting(false);
+        cancelRead(); recoveryNeeded = true; lifecycleRecoveryPending = false;
+        showConnectionError('Connection check timed out. Reconnecting automatically; your unsent text is kept.');
+      }, 15_000);
+      return api('state', undefined, controller.signal).then(data => {
+        if (!isCurrent()) return;
+        setState(data); recovered();
       }).catch(error => {
         if (!isCurrent()) return;
-        setError(error.message);
-        // A later transport signal may retry this read-only check. Keep sends
-        // blocked; never retry native input or treat a heartbeat as acceptance.
-        if (recovering) recoveryNeeded = true;
+        showConnectionError(error.message); recoveryNeeded = true;
+      }).finally(() => {
+        if (read !== stateRead) return;
+        window.clearTimeout(readTimeout); readTimeout = undefined; pendingRead = null;
+        lifecycleRecoveryPending = false;
       });
     };
-    void readState();
-    const stream = new EventSource('/api/events');
-    const stop = observeWorkspaceStream(stream, data => {
-      if (!belongsToSession()) return;
-      stateRevision++; recoveryNeeded = false;
-      setState(data as Snapshot); setWorkspaceReconnecting(false);
-    }, health => {
-      if (!belongsToSession()) return;
-      setStreamHealth(health);
-      if (health.state === 'connected' && recoveryNeeded) { recoveryNeeded = false; void readState(true); }
-    }, () => {
-      if (!belongsToSession()) return;
-      stateRevision++; recoveryNeeded = true; setWorkspaceReconnecting(true);
-      setState(previous => ({ ...previous, connected: false }));
-      api('session').then(data => { if (belongsToSession() && !data.authenticated) applySession(data); }).catch(error => { if (belongsToSession()) setError(error.message); });
-    });
-    return () => { current = false; stop(); };
+    const connectStream = () => {
+      const thisStream = ++streamGeneration;
+      stopStream();
+      const belongsToStream = () => belongsToSession() && thisStream === streamGeneration;
+      const stream = new EventSource('/api/events');
+      stopStream = observeWorkspaceStream(stream, data => {
+        if (!belongsToStream()) return;
+        stateRevision++; cancelRead();
+        setState(data as Snapshot); recovered();
+      }, health => {
+        if (!belongsToStream()) return;
+        setStreamHealth(health);
+        if (health.state === 'connected' && recoveryNeeded) { recoveryNeeded = false; void readState(); }
+      }, () => {
+        if (!belongsToStream()) return;
+        stateRevision++; cancelRead(); recoveryNeeded = true; lifecycleRecoveryPending = false;
+        setWorkspaceReconnecting(true);
+        setState(previous => ({ ...previous, connected: false }));
+        api('session').then(data => { if (belongsToStream() && !data.authenticated) applySession(data); }).catch(error => { if (belongsToStream()) showConnectionError(error.message); });
+      });
+    };
+    const recoverBrowser = () => {
+      if (!belongsToSession() || document.visibilityState === 'hidden' || lifecycleRecoveryPending) return;
+      lifecycleRecoveryPending = true; recoveryNeeded = false; stateRevision++;
+      setWorkspaceReconnecting(true); setState(previous => ({ ...previous, connected: false }));
+      // A suspended mobile page can retain an apparently OPEN stream forever.
+      // Replace browser transport on return instead of waiting for another event.
+      connectStream(); void readState();
+    };
+    const visibilityChanged = () => {
+      if (document.visibilityState === 'hidden') { wasHidden = true; lifecycleRecoveryPending = false; }
+      else if (wasHidden) { wasHidden = false; recoverBrowser(); }
+    };
+    const pageShown = (event: PageTransitionEvent) => { if (event.persisted) recoverBrowser(); };
+    void readState(); connectStream();
+    document.addEventListener('visibilitychange', visibilityChanged);
+    window.addEventListener('pageshow', pageShown);
+    window.addEventListener('online', recoverBrowser);
+    return () => {
+      current = false; cancelRead(); stopStream();
+      document.removeEventListener('visibilitychange', visibilityChanged);
+      window.removeEventListener('pageshow', pageShown);
+      window.removeEventListener('online', recoverBrowser);
+    };
   }, [authenticated]);
   useLayoutEffect(() => {
     const node = scroll.current; if (!node || !active) return;

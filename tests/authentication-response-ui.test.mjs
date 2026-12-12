@@ -185,3 +185,29 @@ test('implicit authentication loss has no image/draft cleanup; explicit sign-out
   assert.match(main, /act\('logout', \{\}\)[^\n]*setImageDrafts\(\{\}\)/);
   assert.doesNotMatch(functions.get('api'), /document.cookie|localStorage|sessionStorage/);
 });
+
+test('a cancellable workspace GET forwards its signal without changing ordinary message requests', async () => {
+  const calls = [];
+  const f = fixture(async (url, options) => {
+    calls.push({ url, options });
+    if (options.signal) return new Promise((resolve, reject) => {
+      options.signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+    });
+    return response(200, { accepted: true });
+  });
+  try {
+    const controller = new AbortController();
+    const read = f.api('state', undefined, controller.signal);
+    const cancelled = assert.rejects(read, error => error.name === 'AbortError');
+    controller.abort(); await cancelled;
+    assert.equal(calls[0].options.signal, controller.signal);
+    assert.equal(calls[0].options.method, 'GET');
+    assert.equal(f.state.authenticated, true, 'cancellation cannot expire application authentication');
+    assert.deepEqual(await f.api('agents/worker/message', { text: 'explicit input' }), { accepted: true });
+    assert.equal(calls.length, 2, 'cancelling state must not replay the message or any other operation');
+    assert.equal(calls[1].options.method, 'POST');
+    assert.equal(calls[1].options.signal, undefined, 'read cancellation does not affect an explicit send');
+    assert.equal(calls[1].options.credentials, 'same-origin');
+    assert.deepEqual(JSON.parse(calls[1].options.body), { text: 'explicit input' });
+  } finally { f.cleanup(); }
+});

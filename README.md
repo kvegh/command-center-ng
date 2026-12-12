@@ -157,7 +157,7 @@ questions and approvals remain visible. See [chat display and typing](docs/usage
 - Save the open-agent list when creating, opening, branching or closing tabs;
   restore the same conversations after restart and reconnect when Codex starts later.
 - Reload an unloaded Codex conversation when sending input, preserving its saved history and native permissions.
-- Recover browser updates with a fresh workspace read before restoring Send, distinguish browser reconnection from native disconnection, and stream large histories with output backpressure. See [browser connection recovery](docs/usage.md#browser-connection-recovery).
+- Recover browser updates after returning from another app with a fresh workspace read before restoring Send, distinguish browser reconnection from native disconnection, and stream large histories with output backpressure. See [browser connection recovery](docs/usage.md#browser-connection-recovery).
 - Refresh the website automatically after a backend update/restart, saving text drafts first and waiting for unsent images or open forms.
 - Read Markdown, copy messages/code, and paste or attach images to a draft.
 - Keep desktop settings at the bottom of a full-height overview, with scrollable tasks and questions; task-list edges hand vertical scrolling to the sidebar.
@@ -412,11 +412,12 @@ POST; inspect a retained/uncertain child before rerunning. It does not establish
 popup rendering or long-term automatic-check suppression; controlled regression
 checks cover scheduling, and actual browser acceptance remains separate.
 
-Develop 2.x on `main`; retain `prod-1.x` for the frozen 1.x source. The user
-explicitly authorized the persistent-question-card feature as a narrow backport
-in **1.54.0**. Do not copy unrelated 2.x changes or infer production deployment
-from this source delivery. Record the actual built version and selected revision;
-a branch name is not a release.
+Develop and publish CCNG features and fixes on both release lines: **1.x** on
+`prod-1.x` and **2.x** on `main`. Preserve branch-specific behavior and run the
+relevant tests/build on each changed codebase. This supersedes the former frozen
+1.x policy and individual source-backport exceptions. Production selects a
+verified 1.x commit; source publication does not authorize deployment, migration
+or restarts. Record the actual version/revision separately from the branch name.
 
 For completed question/answer history and the original native response, see
 [Questions and approvals](docs/usage.md#questions-and-approvals).

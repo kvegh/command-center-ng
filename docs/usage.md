@@ -1292,8 +1292,14 @@ connection. During browser recovery, CCNG says it is reconnecting and keeps Send
 disabled until it receives a fresh workspace snapshot or an authenticated
 read-only state response. Transport open/heartbeat signals may trigger that
 read, but do not prove the agent is connected. A failed recovery read can retry
-on the next existing transport signal; no new timer is used. Later snapshots,
-disconnections and login changes invalidate obsolete reads and errors.
+on the next existing transport signal. Returning from a hidden page, restoring
+from the browser back/forward cache, or regaining network connectivity replaces
+the browser stream and reads fresh state. Overlapping recovery events share the
+pending check; another background/foreground cycle supersedes an unfinished one.
+Each state read has a 15-second deadline, so a suspended fetch cannot block later
+recovery. There is no polling loop. Later snapshots, disconnections, cleanup and
+login changes invalidate obsolete reads and errors. A successful current snapshot
+or read clears only its own connection error, preserving unrelated errors.
 
 Recovery does not submit input, answer requests or resume native conversations.
 Unsent text and existing native request/ownership controls remain. Genuine native

@@ -159,12 +159,15 @@ this repository. Keep screenshots and fixtures free of private data.
 
 ## Workflow
 
-Narrow user exception (2026-12-11 CET): implement and publish Beads-backed
-persistent unanswered question cards on both 1.x and 2.x. Backport only this
-feature to `prod-1.x`; ongoing 2.x development uses `main`. Preserve unrelated
-1.x layout, provider homes and installer behavior. This source request does not
-authorize production installation or restart and supersedes the older automatic
-deployment workflow below for this feature.
+Develop and publish CCNG features and fixes on both codebases: 1.x on
+`prod-1.x` and 2.x on `main` (user decision 2026-12-12 CET). This supersedes the
+frozen-1.x policy and per-feature source-backport exceptions. Preserve each
+branch's existing layout, provider homes, installer and supported behavior;
+carry compatible changes without merging unrelated branch-specific features.
+Verify relevant tests/builds on each changed codebase and document publication.
+Deployment, installed migration, application/native restarts and target selection
+retain their separate user authorization and maintenance requirements. Source
+publication alone does not authorize them. This rule applies only to CCNG.
 
 Use Beads for development tracking in the existing workspace. Do not create
 Markdown task backlogs or initialize a separate tracker without user direction.
@@ -1148,7 +1151,10 @@ flow remain design work; this scope clarification is not an implemented feature
 or permission to enable another provider.
 
 
-## Approved mobile jump-positioning backport — 2026-12-11
+## Historical mobile jump-positioning backport — 2026-12-11
+
+Source eligibility now follows the both-codebase rule above; this earlier
+feature-specific approval is historical. Deployment boundaries still apply.
 
 The user explicitly requested the off-screen mobile jump-button correction on
 both main2.x and prod-1.x. Backport only this positioning correction and its
@@ -1156,7 +1162,10 @@ verification/docs; preserve unrelated branch-specific layout and provider homes.
 This source request does not authorize an installed update or service restart.
 
 
-## Approved report-recovery backport — 2026-12-11
+## Historical report-recovery backport — 2026-12-11
+
+Source eligibility now follows the both-codebase rule above; this earlier
+feature-specific approval is historical. Deployment boundaries still apply.
 
 The user explicitly requested the disabled Report now correction on both2.x and
 1.x. Backport only this report-state recovery, UI feedback and verification/docs.

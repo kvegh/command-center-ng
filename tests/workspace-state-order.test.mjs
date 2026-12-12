@@ -31,7 +31,7 @@ assert.ok(sessionApplier, 'test the actual session state application too');
 const { makeEffect, makeSessionApplier, runtimeReady, sendReady } = await compiledModule(`
 export const runtimeReady = ${runtimeReadiness.getText(ast)};
 export function sendReady({ active, activeConnected, draftText, draftImages, busy, draftLocked, activeOwnStatus, hasReadyDraft }) { return ${sendReadiness.getText(ast)}; }
-export function makeEffect({ authenticated, api, EventSource, observeWorkspaceStream, setState, setError, setStreamHealth, setWorkspaceReconnecting, applySession, apiAuthentication }) { return ${effects[0].getText(ast)}; }
+export function makeEffect({ authenticated, api, EventSource, observeWorkspaceStream, setState, setError, setStreamHealth, setWorkspaceReconnecting, applySession, apiAuthentication, document, window, AbortController }) { return ${effects[0].getText(ast)}; }
 export function makeSessionApplier({ setLoginSession, setAuthenticated, setSessionReadError, apiAuthentication, browserSave }) { return ${sessionApplier.getText(ast)}; }
 `);
 
@@ -41,35 +41,67 @@ const observer = statusAst.statements.find(node => ts.isFunctionDeclaration(node
 const { observeWorkspaceStream } = await compiledModule(observer.getText(statusAst));
 
 const snapshot = (name, questionIds = []) => ({ name, connected: true, codexConnected: true, agents: [{ id: 'worker', canSend: true, status: 'idle', questions: questionIds.map(id => ({ id })) }] });
+const imageSource = await readFile(new URL('../src/image-drafts.tsx', import.meta.url), 'utf8');
+const imageAst = ts.createSourceFile('image-drafts.tsx', imageSource, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+const draftReadiness = imageAst.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === 'hasReadyDraft');
+const { hasReadyDraft } = await compiledModule(draftReadiness.getText(imageAst));
 const checkpoint = () => new Promise(resolve => setImmediate(resolve));
-function fixture({ authenticated = true, state = { value: null, writes: [], errors: [], health: [], authentication: [], setup: [], flushed: 0 }, session = Promise.resolve({ authenticated: true }), apiAuthentication = { generation: 0 } } = {}) {
-  const streams = [], requests = [], reads = [];
+function fixture({ authenticated = true, draft = { text: 'Retained draft', images: [] }, state = { value: null, writes: [], errors: [], health: [], authentication: [], setup: [], flushed: 0 }, session = Promise.resolve({ authenticated: true }), apiAuthentication = { generation: 0 } } = {}) {
+  const streams = [], requests = [], reads = [], timers = new Map();
+  const document = new EventTarget(), window = new EventTarget();
+  document.visibilityState = 'visible';
+  let clock = 0, nextTimer = 0;
+  window.setTimeout = (callback, delay = 0) => { const id = ++nextTimer; timers.set(id, { callback, at: clock + delay }); return id; };
+  window.clearTimeout = id => timers.delete(id);
+  const advance = milliseconds => {
+    const end = clock + milliseconds;
+    for (;;) {
+      const due = [...timers].filter(([, timer]) => timer.at <= end).sort((a, b) => a[1].at - b[1].at)[0];
+      if (!due) break;
+      clock = due[1].at; timers.delete(due[0]); due[1].callback();
+    }
+    clock = end;
+  };
+  const visibility = value => { document.visibilityState = value; document.dispatchEvent(new Event('visibilitychange')); };
+  const pageshow = (persisted = true) => { const event = new Event('pageshow'); Object.defineProperty(event, 'persisted', { value: persisted }); window.dispatchEvent(event); };
+  state.error ??= '';
   class Stream extends EventTarget {
-    constructor(url) { super(); this.url = url; this.closed = false; streams.push(this); }
-    close() { this.closed = true; }
+    constructor(url) { super(); this.url = url; this.closed = false; this.readyState = 0; streams.push(this); }
+    close() { this.closed = true; this.readyState = 2; }
   }
   const cleanup = makeEffect({
-    authenticated, EventSource: Stream, observeWorkspaceStream, apiAuthentication,
-    api: (route, data) => {
+    authenticated, EventSource: Stream, observeWorkspaceStream, apiAuthentication, document, window, AbortController,
+    api: (route, data, signal) => {
       assert.equal(data, undefined, 'browser recovery must never write, resume or replay native input');
       requests.push(route);
-      if (route === 'state') return new Promise((resolve, reject) => reads.push({ resolve, reject }));
+      if (route === 'state') return new Promise((resolve, reject) => {
+        const aborted = () => reject(new DOMException('The operation was aborted.', 'AbortError'));
+        const finish = callback => value => { signal?.removeEventListener('abort', aborted); callback(value); };
+        reads.push({ resolve: finish(resolve), reject: finish(reject), signal });
+        if (signal?.aborted) aborted();
+        else signal?.addEventListener('abort', aborted, { once: true });
+      });
       if (route === 'session') return session;
       throw new Error('Unexpected route: ' + route);
     },
     setState: update => { state.value = typeof update === 'function' ? update(state.value) : update; state.writes.push(state.value); },
-    setError: message => state.errors.push(message),
+    setError: update => {
+      const message = typeof update === 'function' ? update(state.error) : update;
+      if (message && message !== state.error) state.errors.push(message);
+      state.error = message;
+    },
     setStreamHealth: value => state.health.push(value),
     setWorkspaceReconnecting: value => { state.reconnecting = value; },
     applySession: makeSessionApplier({ setAuthenticated: value => state.authentication.push(value), setLoginSession: value => state.setup.push(value), setSessionReadError() {}, apiAuthentication, browserSave: { current: () => { state.flushed++; } } }),
   })();
   return {
-    state, requests, reads, apiAuthentication, stream: streams[0], streams, cleanup,
+    state, requests, reads, apiAuthentication, draft, stream: streams[0], streams, cleanup, document, window, timers, advance, visibility, pageshow,
+    online: () => window.dispatchEvent(new Event('online')),
     resolveInitial: value => reads[0].resolve(value), rejectInitial: error => reads[0].reject(error),
     publish: value => streams[0].dispatchEvent(new MessageEvent('message', { data: JSON.stringify(value) })),
     canSend() {
       const active = state.value?.agents[0];
-      return !!state.value && sendReady({ active, activeConnected: runtimeReady(state.value), draftText: 'Retained draft', draftImages: [], busy: '', draftLocked: false, activeOwnStatus: active?.status, hasReadyDraft: () => true });
+      return !!state.value && sendReady({ active, activeConnected: runtimeReady(state.value), draftText: draft.text, draftImages: draft.images, busy: '', draftLocked: false, activeOwnStatus: active?.status, hasReadyDraft });
     },
   };
 }
@@ -344,6 +376,222 @@ test('cleanup or changed login generation rejects late recovery results and fail
       assert.deepEqual(f.state.errors, []);
       assert.equal(f.canSend(), false);
       assert.equal(f.state.reconnecting, true);
+    } finally { f.cleanup(); }
+  }
+});
+
+
+for (const readyState of [1, 2]) test(`returning to a visible page replaces a silent ${readyState === 1 ? 'OPEN' : 'CLOSED'} stream and refreshes Send`, async () => {
+  const f = fixture();
+  try {
+    f.resolveInitial(snapshot('before background')); await checkpoint();
+    f.stream.readyState = readyState;
+    f.visibility('hidden');
+    assert.equal(f.streams.length, 1, 'backgrounding alone does not start recovery');
+    f.visibility('visible');
+    assert.equal(f.stream.closed, true, 'the stranded transport is closed');
+    assert.equal(f.streams.length, 2);
+    assert.equal(f.reads.length, 2, 'foreground recovery does not wait for a stranded stream event');
+    assert.equal(f.canSend(), false, 'fresh state is required before Send returns');
+    f.streams[1].dispatchEvent(new Event('open'));
+    assert.equal(f.canSend(), false, 'new transport alone cannot enable Send');
+    f.reads[1].resolve(snapshot('fresh foreground state')); await checkpoint();
+    assert.equal(f.canSend(), true);
+    assert.equal(f.state.reconnecting, false);
+    assert.ok(f.requests.every(route => route === 'state' || route === 'session'));
+  } finally { f.cleanup(); }
+});
+
+test('ordinary pageshow and online while hidden do not replace transport; visible online and persisted pageshow recover', async () => {
+  const f = fixture();
+  try {
+    f.resolveInitial(snapshot('initial')); await checkpoint();
+    f.pageshow(false);
+    f.visibility('hidden'); f.online();
+    assert.equal(f.streams.length, 1); assert.equal(f.reads.length, 1);
+    f.visibility('visible');
+    f.reads[1].resolve(snapshot('visible again')); await checkpoint();
+    f.online();
+    assert.equal(f.streams.length, 3);
+    f.reads[2].resolve(snapshot('online again')); await checkpoint();
+    f.pageshow(true);
+    assert.equal(f.streams.length, 4);
+    assert.equal(f.canSend(), false);
+    f.reads[3].resolve(snapshot('restored page')); await checkpoint();
+    assert.equal(f.canSend(), true);
+  } finally { f.cleanup(); }
+});
+
+test('a burst of lifecycle events shares one current recovery', async () => {
+  const f = fixture();
+  try {
+    f.resolveInitial(snapshot('initial')); await checkpoint();
+    f.visibility('hidden'); f.visibility('visible');
+    f.online(); f.pageshow(true); f.visibility('visible');
+    assert.equal(f.streams.length, 2, 'overlapping lifecycle signals reuse the pending transport');
+    assert.equal(f.reads.length, 2);
+    f.streams[1].dispatchEvent(new Event('open'));
+    f.streams[1].dispatchEvent(new Event('heartbeat'));
+    assert.equal(f.reads.length, 2);
+    f.reads[1].resolve(snapshot('recovered')); await checkpoint();
+    assert.equal(f.canSend(), true);
+  } finally { f.cleanup(); }
+});
+
+test('another real background cycle supersedes a hanging recovery and obsolete transport cannot erase questions', async () => {
+  const f = fixture();
+  try {
+    f.resolveInitial(snapshot('initial')); await checkpoint();
+    f.visibility('hidden'); f.visibility('visible');
+    const obsoleteStream = f.streams[1], obsoleteRead = f.reads[1];
+    f.visibility('hidden'); f.visibility('visible'); await checkpoint();
+    assert.equal(f.streams.length, 3);
+    assert.equal(obsoleteStream.closed, true);
+    assert.equal(obsoleteRead.signal.aborted, true);
+    assert.equal(f.reads.length, 3);
+    const current = snapshot('new native question', ['must-answer']);
+    f.streams[2].dispatchEvent(new MessageEvent('message', { data: JSON.stringify(current) }));
+    obsoleteStream.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(snapshot('obsolete no questions')) }));
+    obsoleteRead.resolve(snapshot('obsolete read')); await checkpoint();
+    assert.deepEqual(f.state.value, current);
+    assert.equal(f.canSend(), false);
+    assert.deepEqual(f.state.errors, [], 'superseded aborts remain silent');
+  } finally { f.cleanup(); }
+});
+
+test('a hanging recovery read times out once and retries only after a later transport signal', async () => {
+  const f = fixture();
+  try {
+    f.resolveInitial(snapshot('initial')); await checkpoint();
+    f.visibility('hidden'); f.visibility('visible');
+    const current = f.streams[1], read = f.reads[1];
+    f.advance(14_999); await checkpoint();
+    assert.equal(read.signal.aborted, false);
+    f.advance(1); await checkpoint();
+    assert.equal(read.signal.aborted, true);
+    assert.equal(f.canSend(), false);
+    assert.equal(f.state.reconnecting, true);
+    assert.equal(f.reads.length, 2);
+    assert.ok(f.state.error, 'timeout leaves useful recovery feedback');
+    f.advance(60_000); await checkpoint();
+    assert.equal(f.reads.length, 2, 'timeout creates no polling loop');
+    current.dispatchEvent(new Event('heartbeat'));
+    assert.equal(f.reads.length, 3);
+    f.reads[2].resolve(snapshot('recovered after timeout')); await checkpoint();
+    assert.equal(f.canSend(), true);
+    assert.equal(f.state.error, '', 'successful recovery removes its own obsolete error');
+  } finally { f.cleanup(); }
+});
+
+test('a current snapshot aborts its pending read and removes its deadline', async () => {
+  const f = fixture();
+  try {
+    f.resolveInitial(snapshot('initial')); await checkpoint();
+    f.visibility('hidden'); f.visibility('visible');
+    const fresh = snapshot('fresh question', ['approval']);
+    f.streams[1].dispatchEvent(new MessageEvent('message', { data: JSON.stringify(fresh) })); await checkpoint();
+    assert.equal(f.reads[1].signal.aborted, true);
+    assert.equal(f.timers.size, 0);
+    f.advance(30_000); await checkpoint();
+    assert.deepEqual(f.state.value, fresh);
+    assert.deepEqual(f.state.errors, []);
+    assert.equal(f.canSend(), false);
+  } finally { f.cleanup(); }
+});
+
+test('cleanup aborts recovery and prevents later lifecycle events or deadlines from restarting it', async () => {
+  const f = fixture();
+  f.resolveInitial(snapshot('initial')); await checkpoint();
+  f.visibility('hidden'); f.visibility('visible');
+  const read = f.reads[1], current = f.streams[1];
+  f.cleanup(); await checkpoint();
+  assert.equal(current.closed, true); assert.equal(read.signal.aborted, true);
+  assert.equal(f.timers.size, 0);
+  f.visibility('hidden'); f.visibility('visible'); f.online(); f.pageshow(true); f.advance(30_000); await checkpoint();
+  assert.equal(f.streams.length, 2); assert.equal(f.reads.length, 2);
+  assert.deepEqual(f.state.errors, []);
+});
+
+test('lifecycle events and late state from an old authentication generation cannot replace the current login', async () => {
+  const f = fixture();
+  try {
+    f.resolveInitial(snapshot('initial')); await checkpoint();
+    f.visibility('hidden'); f.visibility('visible');
+    const before = f.state.value;
+    f.apiAuthentication.generation++;
+    f.reads[1].resolve(snapshot('old login response')); await checkpoint();
+    f.visibility('hidden'); f.visibility('visible'); f.online(); f.pageshow(true);
+    assert.equal(f.streams.length, 2); assert.equal(f.reads.length, 2);
+    assert.equal(f.state.value, before); assert.equal(f.canSend(), false);
+    assert.deepEqual(f.state.errors, []);
+  } finally { f.cleanup(); }
+});
+
+test('foreground recovery retains the native connection and unanswered request Send gates', async () => {
+  for (const nativeState of [
+    { ...snapshot('native offline'), codexConnected: false },
+    snapshot('native approval', ['approval']),
+    { ...snapshot('native request details unavailable'), agents: [{ ...snapshot('worker').agents[0], status: 'attention' }] },
+  ]) {
+    const f = fixture();
+    try {
+      f.resolveInitial(snapshot('initial')); await checkpoint();
+      f.visibility('hidden'); f.visibility('visible');
+      f.reads[1].resolve(nativeState); await checkpoint();
+      assert.deepEqual(f.state.value, nativeState);
+      assert.equal(f.state.reconnecting, false);
+      assert.equal(f.canSend(), false);
+    } finally { f.cleanup(); }
+  }
+});
+
+test('successful recovery clears only its own error and preserves unrelated action failures', async () => {
+  const f = fixture();
+  try {
+    f.resolveInitial(snapshot('initial')); await checkpoint();
+    f.visibility('hidden'); f.visibility('visible');
+    f.reads[1].reject(new Error('Recovery network failed')); await checkpoint();
+    f.state.error = 'A separate manual action failed';
+    f.streams[1].dispatchEvent(new Event('heartbeat'));
+    f.reads[2].resolve(snapshot('recovered')); await checkpoint();
+    assert.equal(f.state.error, 'A separate manual action failed');
+    assert.equal(f.canSend(), true);
+  } finally { f.cleanup(); }
+});
+
+
+test('foreground recovery supersedes an unfinished initial read without exposing its stale native state', async () => {
+  const f = fixture();
+  try {
+    f.visibility('hidden'); f.visibility('visible'); await checkpoint();
+    assert.equal(f.reads[0].signal.aborted, true);
+    assert.equal(f.reads.length, 2);
+    f.resolveInitial(snapshot('obsolete initial state'));
+    const fresh = snapshot('current foreground question', ['approval']);
+    f.reads[1].resolve(fresh); await checkpoint();
+    assert.deepEqual(f.state.value, fresh);
+    assert.equal(f.canSend(), false);
+    assert.deepEqual(f.state.errors, []);
+  } finally { f.cleanup(); }
+});
+
+test('foreground recovery preserves text and image drafts and their readiness gates', async () => {
+  const image = { id: 'draft-image', dataUrl: 'data:image/png;base64,AAAA', name: 'draft.png' };
+  for (const draft of [
+    { text: 'Keep my typed message', images: [image] },
+    { text: '', images: [image] },
+    { text: 'Image still preparing', images: [{ id: 'preparing', name: 'pending.png' }] },
+  ]) {
+    const saved = structuredClone(draft), f = fixture({ draft });
+    try {
+      f.resolveInitial(snapshot('initial')); await checkpoint();
+      f.visibility('hidden'); f.visibility('visible');
+      assert.deepEqual(f.draft, saved);
+      assert.equal(f.canSend(), false);
+      f.reads[1].resolve(snapshot('recovered')); await checkpoint();
+      assert.deepEqual(f.draft, saved, 'recovery does not clear or recreate pending draft objects');
+      assert.equal(f.canSend(), hasReadyDraft(saved.text, saved.images), 'an unfinished attachment still blocks Send');
+      assert.ok(f.requests.every(route => route === 'state' || route === 'session'), 'recovery never submits text or attachments');
     } finally { f.cleanup(); }
   }
 });

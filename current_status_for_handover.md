@@ -1,5 +1,26 @@
 # Current status for handover
 
+## 2026-12-12 — Both codebases maintained; browser recovery prepared
+
+Recorded 2026-12-12 09:46:11 CET. The user now requires CCNG features on both 1.x and2.x,
+superseding frozen1.x and individual source-backport exceptions. Preserve the
+separate branch-specific designs and deployment/native permissions. This rule
+is CCNG-only; unrelated project development rules remain unchanged.
+
+Prepared **1.54.3** carries the same browser foreground recovery as main2.1.4:
+replace transport on hidden-to-visible return, persisted pageshow or visible
+online, and require fresh authenticated state before restoring Send. State GETs
+expire after15 seconds; stale reads cannot erase newer questions. Drafts, pending
+native requests and uncertain input outcomes remain protected; no input replay.
+
+The user explicitly directed implementation followed by production1.x deployment.
+Source verification passed94/94 focused cases (4.707s) and TypeScript/Vite
+build319 modules. Source publication and installed verification will be recorded
+separately. Last verified installed state below remains1.54.2 until
+that deployment completes. The Claude-only120-second quiet period applies before
+live replacement/restart; Codex remains in its separate unchanged native daemon.
+Actual Android Firefox app-switch acceptance remains unverified.
+
 ## 2026-12-11 — Maintained source and existing production
 
 Verified at **2026-12-11 18:53:57 CET**. Existing production now runs **1.54.2**
