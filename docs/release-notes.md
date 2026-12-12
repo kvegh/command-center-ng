@@ -3,6 +3,14 @@
 The [README](../README.md) is for installation and first use. These notes keep
 version history separate from current [usage](usage.md).
 
+## 2.1.7 — Keep question cards in the conversation
+
+Assistant questions stay beside their original reply when they are saved and
+when later chat updates arrive. Answer drafts and delivery status stay in place.
+The sidebar links to the visible question, with a saved answer form available
+when its original reply is outside loaded history. Saved replies remain usable
+after a turn ends; uncertain delivery never causes an automatic retry.
+
 ## 2.1.6 — Reveal retained questions when switching chats
 
 On desktop, selecting a chat with open questions brings their sidebar section

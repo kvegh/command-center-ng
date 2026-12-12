@@ -246,3 +246,187 @@ test('closed and explicitly dismissed questions do not request reveal; native wa
 test('worker sidebar passes the stable identity and mobile layout gate to its existing sections', () => {
   assert.match(appSource, /<OverviewSections[^>]*compact=\{compactLayout\}[^>]*revealSection="questions"[^>]*revealKey=\{overviewQuestionKey\}/);
 });
+
+
+test('a loaded inline saved question renders navigation instead of a duplicate answer form', () => {
+  const calls = [], opened = [];
+  const html = section({ cards: [card()], inlineCardIds: new Set(['test-q-123']), openInlineCard: id => opened.push(id), answer: async (...args) => { calls.push(args); return { accepted: true }; } });
+  assert.match(html, />Go to question<\/button>/);
+  assert.doesNotMatch(html, /<form|<textarea|>Send answer</);
+  const item = fixture({ openInline: () => opened.push('test-q-123') });
+  item.button('Go to question').props.onClick();
+  assert.deepEqual(opened, ['test-q-123']); assert.deepEqual(calls, []);
+  assert.match(html, />Dismiss question<\/button>/);
+});
+
+test('paged-out or differently bound questions retain the full saved form and delivery guards', () => {
+  for (const inlineCardIds of [undefined, new Set(), new Set(['another-card'])]) {
+    const html = section({ cards: [card()], inlineCardIds, openInlineCard: () => assert.fail('Unrelated question must not navigate') });
+    assert.match(html, /<form|<textarea/); assert.doesNotMatch(html, />Go to question</);
+  }
+  for (const delivery of ['submitting', 'submitted', 'unconfirmed']) {
+    const html = section({ cards: [card({ delivery })], inlineCardIds: new Set(['test-q-123']), openInlineCard: () => {} });
+    assert.match(html, /role="status"/); assert.match(html, />Go to question</);
+    assert.doesNotMatch(html, /<form|<textarea/);
+  }
+  const retained = section({ cards: [card()], inlineCardIds: new Set(['test-q-123']), openInlineCard: () => {}, inputs: { '["worker-one","test-q-123"]': { draft: 'Retain the previous sidebar answer.' } } });
+  assert.match(retained, /Retain the previous sidebar answer/);
+});
+
+test('dismissing a navigation-only saved record still uses the existing exact-card dismissal', async () => {
+  const f = fixture({ openInline: () => assert.fail('Dismissal must not navigate or answer') });
+  f.button('Dismiss question').props.onClick(); await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(f.dismissals, ['test-q-123']); assert.deepEqual(f.calls, []); assert.equal(f.render(), null);
+});
+
+
+test('App navigation binds only exact questions in actually rendered messages', () => {
+  const ast = ts.createSourceFile('main.tsx', appSource, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  let inline, nativeProps, savedProps;
+  const visit = node => {
+    if (ts.isVariableDeclaration(node) && node.name.getText(ast) === 'inlineCardIds') inline = node.initializer.arguments[0].getText(ast);
+    if (ts.isJsxSelfClosingElement(node) && ['NativeMessageQuestions', 'PersistentQuestionCards'].includes(node.tagName.getText(ast))) {
+      const props = Object.fromEntries(node.attributes.properties.filter(ts.isJsxAttribute).map(attribute => [attribute.name.getText(ast), attribute.initializer?.expression?.getText(ast)]));
+      if (node.tagName.getText(ast) === 'NativeMessageQuestions') nativeProps = props; else savedProps = props;
+    }
+    ts.forEachChild(node, visit);
+  }; visit(ast);
+  assert.ok(inline); assert.equal(nativeProps.savedInputs, 'retainedQuestionInputs');
+  assert.equal(savedProps.inlineCardIds, 'inlineCardIds');
+  const saved = card();
+  const message = { id: saved.messageId, turnId: saved.turnId, type: 'assistant', nativeQuestions: [{ title: saved.title, options: saved.options, questionIndex: saved.questionIndex, savedCardId: saved.id }] };
+  const worker = { id: saved.threadId, questionCards: [saved] };
+  const code = ts.transpileModule(`return (${inline})();`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+  const ids = (active, groups) => new Function('active', 'activeId', 'messageGroups', code)(active, active.id, groups);
+  assert.deepEqual([...ids(worker, [{ kind: 'message', message }])], [saved.id]);
+  for (const change of [{ id: 'other-message' }, { turnId: 'other-turn' }, { type: 'user' }, { nativeQuestionsTruncated: true },
+    ...[{ savedCardId: 'other-id' }, { title: 'Changed question' }, { options: null }, { questionIndex: 9 }].map(patch => ({ nativeQuestions: [{ ...message.nativeQuestions[0], ...patch }] }))]) {
+    assert.deepEqual([...ids(worker, [{ kind: 'message', message: { ...message, ...change } }])], []);
+  }
+  assert.deepEqual([...ids({ ...worker, id: 'other-worker' }, [{ kind: 'message', message }])], []);
+  assert.deepEqual([...ids(worker, [{ kind: 'activity', items: [message] }])], []);
+  assert.deepEqual([...ids(worker, [])], [], 'paged-out or hidden messages retain their sidebar fallback');
+  const opened = [];
+  const openCode = ts.transpileModule(`return (${savedProps.openInlineCard});`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+  new Function('active', 'revealQuestion', openCode)(worker, (...args) => opened.push(args))(saved.id);
+  assert.deepEqual(opened, [[saved.threadId, saved.id]]);
+});
+
+
+function sharedQuestionFixture() {
+  const ast = ts.createSourceFile('main.tsx', appSource, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const expressions = {};
+  const visit = node => {
+    if (ts.isVariableDeclaration(node) && node.name.getText(ast) === 'retainedQuestionInputs') expressions.retained = node.initializer.arguments[0].getText(ast);
+    if (ts.isJsxSelfClosingElement(node) && ['NativeMessageQuestions', 'PersistentQuestionCards'].includes(node.tagName.getText(ast))) {
+      const attribute = node.attributes.properties.find(attribute => ts.isJsxAttribute(attribute) && attribute.name.text === 'changeInput');
+      expressions[node.tagName.getText(ast)] = attribute.initializer.expression.getText(ast);
+    }
+    ts.forEachChild(node, visit);
+  }; visit(ast);
+  for (const name of ['retained', 'NativeMessageQuestions', 'PersistentQuestionCards']) assert.ok(expressions[name], name);
+  const saved = card(), nativeKey = JSON.stringify([saved.threadId, saved.messageId, saved.questionIndex]), savedKey = JSON.stringify([saved.threadId, saved.id]);
+  const env = { active: { id: saved.threadId }, activeQuestionCards: [saved], inlineCardIds: new Set([saved.id]), messageQuestionInputs: {}, questionCardInputs: {}, retainedQuestionInputs: {} };
+  env.setMessageQuestionInputs = update => { env.messageQuestionInputs = update(env.messageQuestionInputs); };
+  env.setQuestionCardInputs = update => { env.questionCardInputs = update(env.questionCardInputs); };
+  const evaluate = name => {
+    const code = ts.transpileModule(`with (env) { return (${expressions[name]}); }`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+    return new Function('env', code)(env);
+  };
+  const refresh = () => { env.retainedQuestionInputs = evaluate('retained')(); return env.retainedQuestionInputs; };
+  return { saved, nativeKey, savedKey, env, refresh, inline: evaluate('NativeMessageQuestions'), sidebar: evaluate('PersistentQuestionCards') };
+}
+
+test('App shares exact bound drafts across inline capture, paged-out history and restored inline editors', () => {
+  const f = sharedQuestionFixture();
+  const otherKey = JSON.stringify(['other-worker', f.saved.messageId, f.saved.questionIndex]);
+  f.env.messageQuestionInputs[otherKey] = { draft: 'Other worker answer.' };
+  f.env.inlineCardIds = new Set();
+  f.inline(f.nativeKey, { draft: 'Typed before capture.' });
+  assert.equal(f.env.questionCardInputs[f.savedKey], undefined);
+  assert.equal(f.refresh()[f.savedKey].draft, 'Typed before capture.', 'captured metadata carries a pre-capture draft even when its message is paged out');
+  f.env.inlineCardIds = new Set([f.saved.id]);
+  f.inline(f.nativeKey, { draft: 'Typed after capture.' });
+  assert.equal(f.env.questionCardInputs[f.savedKey].draft, 'Typed after capture.');
+  f.env.inlineCardIds = new Set();
+  const html = section({ cards: [f.saved], inputs: f.refresh() });
+  assert.match(html, /Typed after capture/); assert.match(html, /<textarea/);
+  f.sidebar(f.savedKey, { draft: 'Edited while history is absent.' }); f.refresh();
+  assert.equal(f.env.messageQuestionInputs[f.nativeKey].draft, 'Edited while history is absent.');
+  assert.equal(f.env.retainedQuestionInputs[f.savedKey].draft, 'Edited while history is absent.');
+  assert.deepEqual(f.env.messageQuestionInputs[otherKey], { draft: 'Other worker answer.' });
+  f.inline(otherKey, { draft: 'Other worker edit.' });
+  assert.equal(f.env.questionCardInputs[f.savedKey].draft, 'Edited while history is absent.', 'another worker cannot overwrite this card');
+});
+
+test('in-flight and uncertain inline answers remain locked after paging out and cannot race sidebar dismissal', async () => {
+  for (const delivery of ['submitting', 'unconfirmed', 'submitted']) {
+    const f = sharedQuestionFixture();
+    f.inline(f.nativeKey, { draft: 'Retain the in-flight answer.', delivery });
+    f.env.inlineCardIds = new Set();
+    const inputs = f.refresh(), html = section({ cards: [f.saved], inputs });
+    assert.equal(inputs[f.savedKey].delivery, delivery);
+    assert.doesNotMatch(html, /<form|<textarea/); assert.match(html, /Retain the in-flight answer/);
+    const item = fixture({ input: inputs[f.savedKey] });
+    if (delivery === 'submitting') {
+      const dismiss = item.button('Dismiss question'); assert.equal(dismiss.props.disabled, true);
+      dismiss.props.onClick(); await new Promise(resolve => setImmediate(resolve));
+      assert.deepEqual(item.dismissals, [], 'an in-flight inline send cannot be dismissed through a saved handler');
+    }
+  }
+  const f = sharedQuestionFixture();
+  f.env.messageQuestionInputs[f.nativeKey] = { draft: 'Original answer.', delivery: 'unconfirmed' };
+  f.env.questionCardInputs[f.savedKey] = { draft: 'Older sidebar answer.', delivery: 'pending', dismissed: true };
+  const retained = f.refresh()[f.savedKey];
+  assert.equal(retained.delivery, 'unconfirmed'); assert.equal(retained.dismissed, true);
+  assert.equal(section({ cards: [f.saved], inputs: f.refresh() }), '');
+});
+
+test('shared known rejections unlock both editors while confirmed or uncertain saved attempts stay latched', () => {
+  const f = sharedQuestionFixture();
+  f.inline(f.nativeKey, { draft: 'Keep this draft.', delivery: 'submitting' });
+  f.inline(f.nativeKey, { delivery: null, error: 'Rejected before delivery.' });
+  assert.equal(f.env.questionCardInputs[f.savedKey].delivery, 'pending');
+  assert.equal(f.refresh()[f.savedKey].delivery, 'pending');
+  assert.equal(f.refresh()[f.savedKey].draft, 'Keep this draft.');
+  for (const delivery of ['submitting', 'unconfirmed', 'submitted']) {
+    f.sidebar(f.savedKey, { delivery });
+    assert.equal(f.env.messageQuestionInputs[f.nativeKey].delivery, delivery);
+    assert.equal(f.refresh()[f.savedKey].delivery, delivery);
+  }
+  f.sidebar(f.savedKey, { delivery: 'pending' });
+  assert.equal(f.env.messageQuestionInputs[f.nativeKey].delivery, null);
+  assert.equal(f.refresh()[f.savedKey].delivery, 'pending');
+});
+
+
+test('a sidebar dismissal shares its busy latch through remounts and clears it after success or failure', async () => {
+  for (const fails of [false, true]) {
+    let finish; const changes = []; let input = { draft: 'Retain the original answer.' };
+    const f = fixture({ input, changeInput: patch => { input = { ...input, ...patch }; changes.push(patch); f.props.input = input; }, dismiss: () => new Promise((resolve, reject) => { finish = () => fails ? reject(new Error('Dismissal failed.')) : resolve({}); }) });
+    f.button('Dismiss question').props.onClick();
+    assert.equal(input.dismissing, true);
+    const remount = fixture({ input });
+    assert.equal(remount.button('Dismissing…').props.disabled, true);
+    assert.equal(remount.find(node => node.type === 'button' && node.props.type === 'submit').props.disabled, true);
+    assert.match(remount.html(), /Retain the original answer/);
+    finish(); await new Promise(resolve => setImmediate(resolve));
+    assert.equal(input.dismissing, false); assert.equal(input.draft, 'Retain the original answer.');
+    assert.equal(!!input.dismissed, !fails);
+    assert.equal(changes[0].dismissing, true); assert.equal(changes.at(-1).dismissing, false);
+    if (fails) assert.match(f.html(), /Dismissal failed/);
+  }
+});
+
+
+test('a stranded persisted submitting card remains explicitly dismissible without an active local attempt', async () => {
+  const stranded = fixture({ card: card({ delivery: 'submitting' }) });
+  assert.match(stranded.html(), /earlier answer attempt has no confirmed receipt/);
+  assert.equal(stranded.button('Dismiss question').props.disabled, false);
+  stranded.button('Dismiss question').props.onClick(); await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(stranded.dismissals, ['test-q-123']); assert.equal(stranded.render(), null);
+  const active = fixture({ card: card({ delivery: 'submitting' }), input: { draft: 'An active inline answer.', delivery: 'submitting' } });
+  assert.equal(active.button('Dismiss question').props.disabled, true);
+  active.button('Dismiss question').props.onClick(); await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(active.dismissals, []);
+});

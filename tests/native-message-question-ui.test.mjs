@@ -10,9 +10,13 @@ import ts from 'typescript';
 const require = createRequire(import.meta.url);
 const compile = source => ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React } }).outputText
   .replace(/from ['"]react['"]/, `from '${pathToFileURL(require.resolve('react')).href}'`)
-  .replace(/from ['"]\.\.\/server\/message-visibility\.mjs['"]/g, `from '${new URL('../server/message-visibility.mjs', import.meta.url).href}'`);
+  .replace(/from ['"]\.\.\/server\/message-visibility\.mjs['"]/g, `from '${new URL('../server/message-visibility.mjs', import.meta.url).href}'`)
+  .replace(/from ['"]\.\.\/server\/native-requests\.mjs['"]/g, `from '${new URL('../server/native-requests.mjs', import.meta.url).href}'`);
 const source = await readFile(new URL('../src/native-message-questions.tsx', import.meta.url), 'utf8');
-const { NativeMessageQuestions, NativeMessageQuestionItem } = await import('data:text/javascript;base64,' + Buffer.from(compile(source)).toString('base64'));
+const openQuestionModule = 'data:text/javascript;base64,' + Buffer.from(compile(await readFile(new URL('../src/open-questions.tsx', import.meta.url), 'utf8'))).toString('base64');
+const { questionTarget } = await import(openQuestionModule);
+const nativeModule = compile(source).replace(/from ['"]\.\/open-questions['"]/, `from '${openQuestionModule}'`);
+const { NativeMessageQuestions, NativeMessageQuestionItem } = await import('data:text/javascript;base64,' + Buffer.from(nativeModule).toString('base64'));
 const groupsSource = await readFile(new URL('../src/activity-groups.tsx', import.meta.url), 'utf8');
 const { groupMessages, isVisibleMessage } = await import('data:text/javascript;base64,' + Buffer.from(compile(groupsSource)).toString('base64'));
 const handoffSource = await readFile(new URL('../src/branch-handoff.tsx', import.meta.url), 'utf8');
@@ -198,7 +202,7 @@ test('App-owned question drafts and delivery state survive unmounts, chat switch
   }; visit(ast);
   let inputs = {};
   const compiledChange = ts.transpileModule(`return (${change});`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
-  const changeInput = new Function('setMessageQuestionInputs', compiledChange)(update => { inputs = update(inputs); });
+  const changeInput = new Function('setMessageQuestionInputs', 'activeQuestionCards', compiledChange)(update => { inputs = update(inputs); }, []);
   const calls = [], composer = { text: 'Keep the ordinary draft', images: [{ id: 'ordinary-image' }] };
   const mount = (agentId, questionIndex, answer = async (...args) => { calls.push([agentId, ...args]); return { accepted: true }; }) => {
     const group = NativeMessageQuestions({ agentId, messageId: 'shared-message-id', questions: [available(questionIndex)], inputs, changeInput, answer });
@@ -355,4 +359,129 @@ test('main binds only assistant metadata, outside the text guard, while retainin
   const evaluateBlock = changes => { const values = { ...environment, ...changes }; return new Function(...Object.keys(values), blockCode)(...Object.values(values)); };
   assert.equal(evaluateBlock({}), null);
   for (const changes of [{ activeConnected: false }, { draftLocked: true }, { activeOwnStatus: 'attention' }, { busy: 'navigate' }, { active: { ...environment.active, canSend: false } }, { active: { ...environment.active, questions: [{ id: 'actual-approval' }] } }]) assert.equal(typeof evaluateBlock(changes), 'string');
+});
+
+
+test('capturing an inline question preserves its editor identity and exact per-question navigation target', () => {
+  const props = { agentId: 'worker-a', messageId: 'message-a', questions: [available(2), available(5)], answer: async () => ({ accepted: true }) };
+  const items = value => descendants(NativeMessageQuestions(value), node => node.type === NativeMessageQuestionItem);
+  const before = items(props);
+  const captured = items({ ...props, questions: [{ ...available(2), savedCardId: 'saved-first' }, { ...available(5), savedCardId: 'saved-second' }] });
+  assert.deepEqual(captured.map(item => item.key), before.map(item => item.key), 'a durable record cannot remount either answer editor');
+  const html = render({ ...props, questions: captured.map(item => item.props.question) });
+  assert.match(html, new RegExp('id="' + questionTarget('worker-a', 'saved-first') + '"'));
+  assert.match(html, new RegExp('id="' + questionTarget('worker-a', 'saved-second') + '"'));
+  assert.equal((html.match(/<form /g) || []).length, 2);
+  assert.notEqual(captured[0].props.targetId, captured[1].props.targetId, 'navigation identifies the exact question, not only its message');
+});
+
+test('a partially typed native answer stays editable when capture attaches its saved card', async () => {
+  let input = { draft: 'Answer typed before capture.' }; const calls = [];
+  const props = { supported: true, input, changeInput: patch => { input = { ...input, ...patch }; }, answer: async (...args) => { calls.push(args); return { accepted: true }; } };
+  const before = itemFixture({ ...props, question: available(4) });
+  assert.match(before.html, /Answer typed before capture/);
+  const after = itemFixture({ ...props, input, question: { ...available(4), savedCardId: 'saved-question' } });
+  assert.match(after.html, /Answer typed before capture/);
+  assert.match(after.html, /maxLength="8000"|maxlength="8000"/);
+  assert.deepEqual(calls, [], 'capture and rendering cannot submit an answer');
+  const form = descendants(after.element, node => node.type === 'form')[0];
+  await form.props.onSubmit({ preventDefault() {} }); await form.props.onSubmit({ preventDefault() {} });
+  assert.deepEqual(calls, [[4, 'Answer typed before capture.']]);
+  assert.equal(input.delivery, 'submitted');
+});
+
+test('capture preserves an oversized native draft and requires shortening to the saved-answer limit', async () => {
+  const draft = 'x'.repeat(9000), calls = [];
+  const { element, html } = itemFixture({ question: { ...available(3), savedCardId: 'saved-question' }, input: { draft }, answer: async (...args) => { calls.push(args); return { accepted: true }; } });
+  const textarea = descendants(element, node => node.type === 'textarea')[0];
+  assert.equal(textarea.props.value, draft); assert.equal(textarea.props.maxLength, 8000);
+  assert.equal(descendants(element, node => node.type === 'button' && node.props.type === 'submit')[0].props.disabled, true);
+  assert.match(html, /Shorten this answer to 8000 characters/);
+  await descendants(element, node => node.type === 'form')[0].props.onSubmit({ preventDefault() {} });
+  assert.deepEqual(calls, []);
+});
+
+test('saved-path definite rejections allow explicit editing while unknown delivery stays latched', async () => {
+  for (const savedCardId of [undefined, 'saved-question']) for (const [code, attempts] of [['invalid_question_card_answer', 2], ['question_card_not_current', 2], ['native_input_not_sent', 2], ['question_card_delivery_unconfirmed', 1], [undefined, 1]]) {
+    const calls = [];
+    const { element } = itemFixture({ question: { ...available(), savedCardId }, answer: async (...args) => { calls.push(args); throw Object.assign(new Error('Answer result'), { code }); } }, 'Retain the answer');
+    const form = descendants(element, node => node.type === 'form')[0];
+    await form.props.onSubmit({ preventDefault() {} }); await form.props.onSubmit({ preventDefault() {} });
+    assert.equal(calls.length, attempts, code || 'unknown delivery');
+  }
+});
+
+test('loading a saved question inline carries its existing sidebar draft and uncertain delivery latch', () => {
+  const props = { agentId: 'worker-a', messageId: 'message-a', questions: [{ ...available(4), savedCardId: 'saved-question' }], answer: () => assert.fail('Rendering cannot send') };
+  for (const delivery of ['pending', 'submitting', 'unconfirmed', 'submitted']) {
+    const html = render({ ...props, savedInputs: { '["worker-a","saved-question"]': { draft: 'Previously typed in the sidebar.', delivery } } });
+    assert.match(html, /Previously typed in the sidebar/);
+    if (delivery === 'pending') assert.match(html, /<form /); else assert.doesNotMatch(html, /<form|<textarea/);
+  }
+  const other = render({ ...props, savedInputs: { '["worker-b","saved-question"]': { draft: 'Other worker draft.', delivery: 'pending' } } });
+  assert.doesNotMatch(other, /Other worker draft/);
+  const dismissed = render({ ...props, savedInputs: { '["worker-a","saved-question"]': { draft: 'Keep text after dismissal.', dismissed: true } } });
+  assert.doesNotMatch(dismissed, /<form|<textarea/); assert.match(dismissed, /Keep text after dismissal/);
+});
+
+
+test('captured question and its sidebar summary expose only one editable form, with saved fallback for unloaded history', async () => {
+  const savedSource = await readFile(new URL('../src/persistent-question-cards.tsx', import.meta.url), 'utf8');
+  const { PersistentQuestionCards } = await import('data:text/javascript;base64,' + Buffer.from(compile(savedSource)).toString('base64'));
+  const saved = { id: 'saved-question', threadId: 'worker-a', turnId: 'turn-a', messageId: 'message-a', questionIndex: 4, title: 'Choose the scope', options: ['One test', 'All selected tests'], delivery: 'pending' };
+  const inline = { agentId: 'worker-a', messageId: 'message-a', questions: [{ ...available(4), savedCardId: saved.id }], answer: () => assert.fail('Rendering cannot answer') };
+  const summary = { cards: [saved], answer: () => assert.fail('Rendering cannot answer'), dismiss: () => assert.fail('Rendering cannot dismiss'), openInlineCard: () => {} };
+  const after = renderToStaticMarkup(React.createElement(React.Fragment, null,
+    React.createElement(NativeMessageQuestions, inline),
+    React.createElement(PersistentQuestionCards, { ...summary, inlineCardIds: new Set([saved.id]) })));
+  assert.equal((after.match(/<form /g) || []).length, 1);
+  assert.match(after, />Go to question</);
+  const historyGone = renderToStaticMarkup(React.createElement(PersistentQuestionCards, { ...summary, inlineCardIds: new Set() }));
+  assert.equal((historyGone.match(/<form /g) || []).length, 1);
+  assert.doesNotMatch(historyGone, />Go to question</);
+});
+
+test('existing inline text takes precedence over a sidebar draft while either uncertain attempt blocks sending', async () => {
+  const key = '["worker-a","message-a",4]'; let inputs = {};
+  const props = { agentId: 'worker-a', messageId: 'message-a', questions: [{ ...available(4), savedCardId: 'saved-question' }], answer: async () => ({ accepted: true }), savedInputs: { '["worker-a","saved-question"]': { draft: 'Sidebar answer.' } } };
+  const own = render({ ...props, inputs: { [key]: { draft: 'Inline answer.' } } });
+  assert.match(own, /Inline answer/); assert.doesNotMatch(own, /Sidebar answer/);
+  const uncertain = render({ ...props, inputs: { [key]: { draft: 'Inline answer.' } }, savedInputs: { '["worker-a","saved-question"]': { draft: 'Sidebar answer.', delivery: 'unconfirmed' } } });
+  assert.match(uncertain, /Inline answer/); assert.doesNotMatch(uncertain, /<form|<textarea/);
+  const group = NativeMessageQuestions({ ...props, inputs, changeInput: (id, patch) => { inputs[id] = { ...inputs[id], ...patch }; } });
+  const item = itemFixture(descendants(group, node => node.type === NativeMessageQuestionItem)[0].props);
+  await descendants(item.element, node => node.type === 'form')[0].props.onSubmit({ preventDefault() {} });
+  assert.equal(inputs[key].draft, 'Sidebar answer.', 'submission seeds its retained draft while changing the delivery latch');
+  assert.equal(inputs[key].delivery, 'submitted');
+});
+
+
+test('an explicit unconfirmed receipt stays latched even if an HTTP status resembles a pre-send rejection', async () => {
+  const calls = [];
+  const { element } = itemFixture({ question: available(), answer: async (...args) => { calls.push(args); throw Object.assign(new Error('Receipt is unconfirmed.'), { code: 'question_card_delivery_unconfirmed', status: 413 }); } }, 'Keep the typed answer');
+  const form = descendants(element, node => node.type === 'form')[0];
+  await form.props.onSubmit({ preventDefault() {} }); await form.props.onSubmit({ preventDefault() {} });
+  assert.equal(calls.length, 1);
+});
+
+
+test('an inline editor keeps its draft while a shared sidebar dismissal blocks sending', () => {
+  const props = { agentId: 'worker-a', messageId: 'message-a', questions: [{ ...available(4), savedCardId: 'saved-question' }], answer: () => assert.fail('A pending dismissal cannot send'), savedInputs: { '["worker-a","saved-question"]': { draft: 'Keep my answer.', dismissing: true } } };
+  const html = render(props);
+  assert.match(html, /<form /); assert.match(html, /Keep my answer/);
+  assert.match(html, /question is being dismissed/);
+  const group = NativeMessageQuestions(props), item = itemFixture(descendants(group, node => node.type === NativeMessageQuestionItem)[0].props);
+  assert.equal(descendants(item.element, node => node.type === 'button' && node.props.type === 'submit')[0].props.disabled, true);
+  const restored = render({ ...props, savedInputs: { '["worker-a","saved-question"]': { draft: 'Keep my answer.', dismissing: false } } });
+  assert.match(restored, /<form /); assert.doesNotMatch(restored, /question is being dismissed/);
+});
+
+test('a confirmed saved-path receipt warning remains visible without unlocking a second answer', async () => {
+  let input = { draft: 'Keep the approved test scope.' }; const calls = [];
+  const props = { question: { ...available(), savedCardId: 'saved-question' }, input, changeInput: patch => { input = { ...input, ...patch }; }, answer: async (...args) => { calls.push(args); return { accepted: true, warning: 'The answer was accepted, but its task receipt could not be saved.' }; } };
+  const first = itemFixture(props), form = descendants(first.element, node => node.type === 'form')[0];
+  await form.props.onSubmit({ preventDefault() {} }); await form.props.onSubmit({ preventDefault() {} });
+  const after = itemFixture({ ...props, input });
+  assert.equal(input.delivery, 'submitted'); assert.match(after.html, /task receipt could not be saved/);
+  assert.doesNotMatch(after.html, /<form|<textarea/); assert.equal(calls.length, 1);
 });

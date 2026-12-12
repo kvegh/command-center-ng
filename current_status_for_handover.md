@@ -1,5 +1,36 @@
 # Current status for handover
 
+## 2026-12-12 — Keep captured questions at their original reply
+
+Prepared 2026-12-12 19:14:44 CET. Source **2.1.7** corrects a confirmed
+native-to-saved transition: snapshots removed the inline question when the exact
+Beads card loaded. Retain the original question and editor identity, bind its
+saved delivery to exact original metadata, and keep saved ordinary replies usable
+after the native turn ends. Existing native callbacks and permission controls
+are not revived. The earlier sidebar reveal remains useful but did not address
+this removal from chat.
+
+The sidebar links to an actually rendered inline question; it retains its saved
+form when the original reply is outside loaded history or hidden. Both directions
+preserve drafts and delivery latches using existing browser-memory input maps.
+Pending/submitted/uncertain attempts cannot become a fresh Send action through
+capture, history loading or tab switches. Current in-flight Send and Dismiss
+operations protect each other; a stranded persisted submitting record remains
+explicitly dismissible after checking the conversation. Confirmed receipt warnings
+stay visible without unlocking Send.
+
+Verification: 62 backend/storage/HTTP/native-question checks and 96 combined
+UI/history/native-control/deployed-verifier checks pass on each release line
+(158 distinct checks per line), with no failures or skips. Both TypeScript/Vite
+builds pass 319 modules with the existing bundle-size advisory. Pre-fix source
+fails the new backend, inline/sidebar and verifier regressions. The existing
+read-only deployed inspect command now checks exact inline retention in loaded
+API history; paged-out original messages remain explicitly unverified. Shared
+components/fixtures and authoritative release metadata match. Actual deployed
+API inspection, browser acceptance and production installation remain unverified. Last verified production is **1.54.4**,
+payload `97aef20aa6d9269ad8d38912c65093681e0521b8`; live deployment still needs
+the existing separate user decision and Claude-only maintenance quiet checks.
+
 ## 2026-12-12 — Retained question visibility correction
 
 Implementation: `988ccdbf97cc5048122fd14c7596ed10810ba080`.

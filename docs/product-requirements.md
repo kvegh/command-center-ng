@@ -527,6 +527,12 @@ index. Preserve prompts/options and pending/submitted/uncertain state across
 completed turns, history paging, browser refresh and backend restart. Do not
 infer unanswered questions from historical-only metadata. This supersedes the
 former active-turn-only editor lifetime for captured cards.
+Keep captured questions at their original inline position with stable identity,
+drafts and delivery latches across snapshots. Bind saved delivery only to exact
+worker/turn/message/index/prompt/options. Offer one editable form: link from the
+sidebar to an actually rendered inline question, or retain the sidebar form when
+its original message is paged out or hidden. Loading history must preserve the
+strongest existing delivery latch and an unsent saved draft.
 
 Show explicit per-question option/free-text Send answer and Dismiss question
 controls in desktop and mobile Open questions. Option selection never sends.

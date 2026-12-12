@@ -6,17 +6,17 @@ export type QuestionCard = {
   delivery: 'pending' | 'submitting' | 'submitted' | 'unconfirmed';
 };
 export type PersistentQuestionInput = {
-  draft: string; delivery?: QuestionCard['delivery']; error?: string; dismissed?: boolean;
+  draft: string; delivery?: QuestionCard['delivery']; error?: string; dismissed?: boolean; dismissing?: boolean;
 };
 type AnswerResult = { accepted: boolean; turnId?: string; warning?: string };
 type CardProps = {
-  card: QuestionCard; disabledReason?: string | null;
+  card: QuestionCard; disabledReason?: string | null; openInline?: () => void;
   input?: PersistentQuestionInput; changeInput?: (patch: Partial<PersistentQuestionInput>) => void;
   answer: (id: string, answer: string) => Promise<AnswerResult>;
   dismiss: (id: string) => Promise<unknown>;
 };
 
-export function PersistentQuestionCardItem({ card, disabledReason, input, changeInput, answer, dismiss }: CardProps) {
+export function PersistentQuestionCardItem({ card, disabledReason, openInline, input, changeInput, answer, dismiss }: CardProps) {
   const [localDraft, setLocalDraft] = useState('');
   const [localDelivery, setLocalDelivery] = useState<QuestionCard['delivery']>('pending');
   const [localError, setLocalError] = useState('');
@@ -36,7 +36,7 @@ export function PersistentQuestionCardItem({ card, disabledReason, input, change
   const editable = delivery === 'pending' && !card.unavailableNotice;
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!editable || disabledReason || busy || operation.current !== 'none' || !draft.trim() || draft.length > 8000) return;
+    if (!editable || disabledReason || busy || input?.dismissing || operation.current !== 'none' || !draft.trim() || draft.length > 8000) return;
     operation.current = 'answer'; setBusy('answer'); setDelivery('submitting');
     try {
       const result = await answer(card.id, draft);
@@ -54,9 +54,9 @@ export function PersistentQuestionCardItem({ card, disabledReason, input, change
     } finally { setBusy(null); }
   };
   const dismissCard = async () => {
-    if (busy || ['answer', 'dismiss'].includes(operation.current)) return;
+    if (busy || input?.dismissing || input?.delivery === 'submitting' || ['answer', 'dismiss'].includes(operation.current)) return;
     const priorOperation = operation.current;
-    operation.current = 'dismiss'; setBusy('dismiss'); setLocalError(''); changeInput?.({ error: '' });
+    operation.current = 'dismiss'; setBusy('dismiss'); setLocalError(''); changeInput?.({ dismissing: true, error: '' });
     try {
       const result = await dismiss(card.id);
       if (result === false) throw new Error('Dismissal was not confirmed. The question is still shown.');
@@ -64,33 +64,35 @@ export function PersistentQuestionCardItem({ card, disabledReason, input, change
     } catch (problem) {
       const message = problem instanceof Error ? problem.message : 'The question could not be dismissed.';
       setLocalError(message); changeInput?.({ error: message });
-    } finally { operation.current = priorOperation; setBusy(null); }
+    } finally { operation.current = priorOperation; setBusy(null); changeInput?.({ dismissing: false }); }
   };
   if (dismissed || input?.dismissed || card.state === 'closed') return null;
   return <li>
     <strong className="question-answer-text">{card.title}</strong>
-    {editable ? <form className="native-message-question-form" onSubmit={submit} aria-label={`Answer: ${card.title}`}>
-      {!!card.options?.length && <div className="choices">{card.options.map((option, index) => <button type="button" className={draft === option ? 'choice selected' : 'choice'} key={index} aria-pressed={draft === option} disabled={!!busy} onClick={() => setDraft(option)}>{option}</button>)}</div>}
-      <label>Your answer<textarea rows={3} maxLength={8000} value={draft} disabled={!!busy} onChange={event => setDraft(event.target.value)} /></label>
-      <button type="submit" className="button subtle small" disabled={!!busy || !!disabledReason || !draft.trim() || draft.length > 8000}>Send answer</button>
+    {openInline && <div className="button-row"><button type="button" className="button subtle small" onClick={openInline}>Go to question</button></div>}
+    {editable && !openInline ? <form className="native-message-question-form" onSubmit={submit} aria-label={`Answer: ${card.title}`}>
+      {!!card.options?.length && <div className="choices">{card.options.map((option, index) => <button type="button" className={draft === option ? 'choice selected' : 'choice'} key={index} aria-pressed={draft === option} disabled={!!busy || !!input?.dismissing} onClick={() => setDraft(option)}>{option}</button>)}</div>}
+      <label>Your answer<textarea rows={3} maxLength={8000} value={draft} disabled={!!busy || !!input?.dismissing} onChange={event => setDraft(event.target.value)} /></label>
+      <button type="submit" className="button subtle small" disabled={!!busy || !!input?.dismissing || !!disabledReason || !draft.trim() || draft.length > 8000}>Send answer</button>
       {disabledReason && <p className="field-note">{disabledReason}</p>}
-    </form> : <>
+    </form> : !editable ? <>
       {!!card.options?.length && <ul>{card.options.map((option, index) => <li key={index}>{option}</li>)}</ul>}
       <p className="field-note" role="status">{card.unavailableNotice || (delivery === 'submitted'
         ? 'The answer was accepted as chat input. The worker must still process it and update the task.'
         : delivery === 'submitting' ? busy === 'answer' ? 'An answer is being sent. Acceptance is not confirmed yet.' : 'An earlier answer attempt has no confirmed receipt. Check the conversation before dismissing this record. Dismissal will not cancel input already accepted.'
           : 'Answer delivery is unconfirmed. Check the conversation; this card will not resend automatically.')}</p>
       {!!draft.trim() && <><p className="field-note">Your answer text:</p><pre>{draft}</pre></>}
-    </>}
-    <div className="button-row"><button type="button" className="button subtle small" disabled={!!busy} onClick={() => void dismissCard()}>{busy === 'dismiss' ? 'Dismissing…' : 'Dismiss question'}</button></div>
+    </> : !!draft.trim() && <><p className="field-note">Your answer text:</p><pre>{draft}</pre></>}
+    <div className="button-row"><button type="button" className="button subtle small" disabled={!!busy || !!input?.dismissing || input?.delivery === 'submitting'} onClick={() => void dismissCard()}>{busy === 'dismiss' || input?.dismissing ? 'Dismissing…' : 'Dismiss question'}</button></div>
     <p className="field-note">Dismissal closes this recorded question. It does not answer or cancel a native approval.</p>
     {error && <p className="error-text" role="alert">{error}</p>}
   </li>;
 }
 
-export function PersistentQuestionCards({ cards, error, disabledReason, inputs, changeInput, answer, dismiss }: {
+export function PersistentQuestionCards({ cards, error, disabledReason, inputs, changeInput, inlineCardIds, openInlineCard, answer, dismiss }: {
   cards?: QuestionCard[]; error?: string | null; disabledReason?: string | null;
   inputs?: Record<string, PersistentQuestionInput>;
+  inlineCardIds?: ReadonlySet<string>; openInlineCard?: (id: string) => void;
   changeInput?: (key: string, patch: Partial<PersistentQuestionInput>) => void;
   answer: CardProps['answer']; dismiss: CardProps['dismiss'];
 }) {
@@ -102,6 +104,7 @@ export function PersistentQuestionCards({ cards, error, disabledReason, inputs, 
     {!!visible.length && <ol>{visible.map(card => {
       const key = JSON.stringify([card.threadId, card.id]);
       return <PersistentQuestionCardItem key={key} card={card} disabledReason={disabledReason} input={inputs?.[key]}
+        openInline={inlineCardIds?.has(card.id) && openInlineCard ? () => openInlineCard(card.id) : undefined}
         changeInput={changeInput ? patch => changeInput(key, patch) : undefined} answer={answer} dismiss={dismiss} />;
     })}</ol>}
   </section>;
