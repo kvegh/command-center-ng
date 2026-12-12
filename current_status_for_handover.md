@@ -1,6 +1,35 @@
 # Current status for handover
 
+## 2026-12-12 — Production 1.54.4 installed and verified
+
+Recorded 2026-12-12 14:51:30 CET. The user explicitly approved this production 1.x
+update after source publication. Production now runs exact prod-1.x payload
+`97aef20aa6d9269ad8d38912c65093681e0521b8`, version **1.54.4**, containing
+implementation `b925dcfdc22d30c8759466e35111be92b2cf07e0`. Main **2.1.5** remains
+the published 2.x source counterpart; no 2.x installation or migration occurred.
+
+The updater completed 14:46:55.439189–14:49:27.579341 CET (152.140 seconds),
+including 125.721 seconds of verified Claude-only quiet. Only CCNG restarted.
+All 14 protected files, six saved worker IDs, workspace pause/report settings,
+and native Codex identities/version/profile configuration were preserved.
+No native input, approval answer, provider restart or host reboot was performed.
+
+Separate installed verification completed 14:50:09.047034–14:50:42.697378 CET
+(33.650 seconds). All 134 selected installed files and complete lockfile JSON
+match the pinned source; the lockfile byte difference is formatting only.
+Strict live HTTPS, version, authentication gates, both served assets and the
+installed adapter's existing shared tracker across four directories pass.
+All **28 installed-component suites pass 567/567**, with zero failures/skips
+(10.973 seconds), including the topic and Claude handback corrections.
+These fixtures mock providers; actual browser/phone handback and foreground
+recovery acceptance remain unverified. Already failed handbacks were not resent
+or force-closed. Existing Codex boot registration is unchanged; cold boot remains
+unverified. Repeated nginx popups before the separate application login remain
+an unresolved proxy issue; this release does not claim that issue is fixed.
+
 ## 2026-12-12 — Branch topic and Claude receipt source fixes published
+
+Historical source-only state; superseded by the verified production update above.
 
 Updated 2026-12-12 11:43:46 CET. Published source **1.54.4** addresses the user's new topic-quality
 and Claude handback-receipt examples. Both source lines are maintained; last
