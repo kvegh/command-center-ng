@@ -434,13 +434,19 @@ POST; inspect a retained/uncertain child before rerunning. It does not establish
 popup rendering or long-term automatic-check suppression; controlled regression
 checks cover scheduling, and actual browser acceptance remains separate.
 
-Develop on `main` (2.x). The frozen `prod-1.x` branch preserves the former
-1.x production source; production automation must select that branch or a fixed
-1.x tag. New dev/test deployments select `main`, or a fixed 2.x tag/commit for
-reproducibility. `v2.0.0` identifies one release commit, independently of branch
-names. Earlier two-branch synchronization instructions are superseded. Do not
-migrate or redeploy the existing production installation. The obsolete
-`2.0.0-beta` branch is retired; use `main` or a fixed 2.x release tag.
+Maintain and publish features and bug fixes on both `main` (2.x) and
+`prod-1.x` (1.x). Adapt changes to each branch's design and preserve its layout,
+provider homes and explicit feature limits; the fresh-install provider-home and
+project-directory initializer remains 2.x-only. This supersedes the 1.x source
+freeze and individual source-backport exceptions, without requiring unrelated
+branch changes or installation migration.
+
+Production automation for existing 1.x installations selects `prod-1.x` or a
+fixed 1.x revision. New dev/test deployments select `main`, or a fixed 2.x
+release/commit for reproducibility. Source publication does not grant deployment,
+application/native restart or migration authority; each uses its separately
+authorized scope. `v2.0.0` identifies one release commit, independently of branch
+names. The obsolete `2.0.0-beta` branch is retired.
 
 
 ### Deployed saved-question cards

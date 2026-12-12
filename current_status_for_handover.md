@@ -1,5 +1,24 @@
 # Current status for handover
 
+## 2026-12-12 — Both CCNG release lines receive features and fixes
+
+Recorded 2026-12-12 09:47:27 CET. The user replaced the general1.x source freeze with
+maintained feature/fix development on both `main`2.x and `prod-1.x`1.x. Individual
+source-backport exceptions are no longer required. This is a CCNG-only rule;
+preserve explicit branch-specific feature limits and all native permissions.
+The fresh2.x provider-home initializer still does not migrate1.x installations.
+
+The user then explicitly directed the browser recovery implementation and a
+production1.x deployment. Main2.1.4 is already published; the compatible1.54.3
+backport has passed94 focused checks and TypeScript/Vite build. Production
+preflight still observes1.54.2; its current maintained update is authorized but
+not yet performed. Observe the existing Claude-only120-second quiet period before
+live replacement/restart and preserve the separate native Codex daemon. Source,
+installed verification and actual Android app-switch acceptance stay distinct.
+
+The source-freeze blocker in the earlier foreground-recovery entry below is
+superseded by this user decision. Earlier delivery evidence remains historical.
+
 ## 2026-12-12 — Browser foreground recovery source correction
 
 Source publication verified 2026-12-12 08:50:58 CET: SSH remote `main` was read back at

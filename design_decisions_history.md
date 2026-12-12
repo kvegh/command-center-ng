@@ -1,6 +1,34 @@
 # Design decisions history
 
+## 2026-12-12 — Maintain features and fixes on both release lines
+
+Recorded 2026-12-12 09:44:41 CET; exact user-message time is unavailable. The user
+explicitly requested a CCNG repository development-rule change: features belong
+in both 1.x and 2.x. Maintain and publish features and bug fixes on `main` (2.x)
+and `prod-1.x` (1.x), adapting each change to its branch's design and supported
+behavior. The general 1.x source freeze and individual source-backport exceptions
+are superseded. Earlier approvals remain historical evidence of their original
+scope; they are no longer prerequisites for source eligibility on either line.
+
+This avoids requiring another per-feature source decision for the maintained
+production line. It does not select wholesale branch merging or copy unrelated
+layout/provider-home changes. Explicit feature limits still apply: the managed
+provider-home/project initializer remains limited to fresh 2.x installations,
+and existing profiles/projects are not migrated.
+
+Source publication, deployment and native operations retain separate authority.
+The user also requested the current browser-recovery fix and deployment to the
+existing 1.x production installation; that specific request does not become a
+general deployment, application/native-restart or migration permission. Protected
+configuration, native requests, pauses/stops and existing access controls remain.
+
+Implementation reference: pending the policy-documentation commit.
+
 ## 2026-12-12 — Recover browser transport after a suspended page returns
+
+Historical source restriction below: the 2026-12-12 maintained-release-lines
+decision supersedes its requirement for a new narrow 1.x source exception.
+Deployment remains governed by the separately authorized request.
 
 Recorded 2026-12-12 08:50 CET; exact user-message time is unavailable. The user
 reported losing browser connectivity and Send after switching away from the
@@ -71,6 +99,9 @@ provider restart, new credential source or controller configuration change was m
 
 ## 2026-12-11 — Recover terminal report requests without automatic retries
 
+The per-feature source-backport restriction below is historical and superseded
+by the 2026-12-12 maintained-release-lines decision; operational boundaries remain.
+
 Recorded 2026-12-11 18:22:54 CET; exact user-message time is unavailable.
 The user requested correction of a disabled Report now beside a missing-format
 warning, then explicitly requested both2.x and1.x. Exact user-message time is
@@ -90,6 +121,9 @@ Implementation: `c690a5608407d465b8e9c1cd6934603b6240cdf2`.
 
 ## 2026-12-11 — Keep mobile jump buttons within explicit viewport bounds
 
+The per-feature source-backport restriction below is historical and superseded
+by the 2026-12-12 maintained-release-lines decision; operational boundaries remain.
+
 Recorded 2026-12-11 12:16:52 CET; exact user-message time is unavailable.
 The user found the intermittent navigation controls off-screen in the blank area
 to the right of the chat and explicitly requested the fix on both main and1.x.
@@ -105,6 +139,10 @@ and desktop behavior; add no layout replacement, clipping, timer or dependency.
 Implementation: `6e3cf63416200fc2262609433b1f847decde9294`.
 
 ## 2026-12-11 — Persist unanswered question cards in both release lines
+
+The narrow exception to frozen source development below is historical and
+superseded by the 2026-12-12 maintained-release-lines decision. Original feature
+scope and operational boundaries remain.
 
 Recorded 2026-12-11 00:29:34 CET; exact user-message time is unavailable.
 The user explicitly requested implementation in both 1.x and 2.x after confirming
@@ -4131,6 +4169,10 @@ recreation. Concrete IaC, required classified project information and recreation
 verification remain pending; no runtime implementation commit exists yet.
 
 ## 2026-12-09 — Use main for 2.x and retain the former production line
+
+The general 1.x source freeze below is historical and superseded by the
+2026-12-12 maintained-release-lines decision. Branch mapping, fresh-install
+feature scope and separate deployment authority remain.
 
 Decision date: 2026-12-09, Europe/Vienna (CET); exact user-message time unknown.
 The user explicitly selected ongoing 2.x development on main, frozen former

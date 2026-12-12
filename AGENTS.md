@@ -183,18 +183,22 @@ concise, imperative subjects. Validate relevant behavior and inspect command
 outcomes. Ask before installing missing tools or dependencies. Do not select a
 license or accept legal terms on the user's behalf.
 
-Develop and publish 2.x on `main`. Preserve frozen 1.x as `prod-1.x`; do not
-synchronize new fixes back or redeploy the existing production installation.
-Narrow user exception (2026-12-11 CET): implement and publish Beads-backed
-persistent unanswered question cards on both 1.x and 2.x. Backport only this
-feature; do not copy unrelated 2.x layout or provider-home changes. Production
-installation and restart remain separate and unauthorized by this source request.
+Maintain and publish features and bug fixes on both release lines: `main`
+for 2.x and `prod-1.x` for 1.x (user decision, 2026-12-12 CET). Adapt each change
+to the branch's existing design and supported behavior; preserve branch-specific
+layout, provider homes and explicitly limited feature scope. The fresh-install
+provider-home/project initializer remains 2.x-only. Do not copy unrelated branch
+changes or migrate existing installations as part of maintaining source parity.
+This supersedes the general 1.x source freeze and the need for individual source
+backport exceptions, including the earlier persistent unanswered-question cards.
+Those approvals remain historical evidence of their original scope.
 
 New dev/test deployments use the existing automated AAP deployment on an exact
-selected fresh VM. Pin a 2.x release/commit for reproducibility. Publishing source
-or a release does not authorize an unspecified live deployment, native restart
-or migration. This supersedes historical automatic production-release and
-two-branch synchronization instructions below.
+selected fresh VM. Pin a 2.x release/commit for reproducibility. Existing 1.x
+production updates select `prod-1.x` or a fixed 1.x revision. Publishing source
+or a release does not authorize a live deployment, application/native restart
+or migration; use the actual separately authorized scope. Historical automatic
+production-release instructions remain superseded.
 
 The user withdrew the separate drained-queue/queued-notice-loss approval gate
 on 2026-11-15 and directed deployment. Already-authorized CCNG release updates
@@ -1134,9 +1138,10 @@ from next-boot acceptance. A host reboot still requires separate agreement.
 
 ## New-installation provider-home and project-directory scope
 
-The user approved implementation for fresh 2.x installations only, with ongoing
-2.x development on `main` and frozen former production source on `prod-1.x`.
-Do not migrate profiles/projects or redeploy production. The application owns
+The user approved this initializer for fresh 2.x installations only. The later
+2026-12-12 decision maintains both release lines but does not expand this
+feature's scope to 1.x or existing installations. Do not migrate profiles/projects
+or redeploy production for this feature. The application owns
 managed root/provider/project directory creation before native profile use;
 Ansible deploys/configures and invokes that same CCNG initializer. Linux HOME
 and native permission controls remain unchanged. Preserve existing explicit
@@ -1152,15 +1157,17 @@ private companion; keep reusable deployment and generic examples here.
 
 ## Approved mobile jump-positioning backport — 2026-12-11
 
-The user explicitly requested the off-screen mobile jump-button correction on
-both main2.x and prod-1.x. Backport only this positioning correction and its
-verification/docs; preserve unrelated branch-specific layout and provider homes.
-This source request does not authorize an installed update or service restart.
+Historical source approval: the user explicitly requested the off-screen mobile
+jump-button correction on both `main` 2.x and `prod-1.x`. Its per-feature source
+exception is superseded by the 2026-12-12 maintained-release-lines decision.
+Preserve the correction's scope and unrelated branch-specific layout and provider
+homes. This source request does not authorize an installed update or service restart.
 
 
 ## Approved report-recovery backport — 2026-12-11
 
-The user explicitly requested the disabled Report now correction on both2.x and
-1.x. Backport only this report-state recovery, UI feedback and verification/docs.
-Preserve genuine pending requests, unknown delivery, branch-specific features
-and native permissions. This source request grants no installed update or restart.
+Historical source approval: the user explicitly requested the disabled Report
+now correction on both 2.x and 1.x. Its per-feature source exception is superseded
+by the 2026-12-12 maintained-release-lines decision. Preserve genuine pending
+requests, unknown delivery, branch-specific features and native permissions.
+This source request grants no installed update or restart.
