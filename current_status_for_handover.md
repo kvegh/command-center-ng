@@ -2,6 +2,8 @@
 
 ## 2026-12-12 — Keep captured questions at their original reply
 
+Implementation: `39990c039c5760579e3f2e051512e8e40eafb4ec`.
+
 Prepared 2026-12-12 19:14:44 CET. Source **2.1.7** corrects a confirmed
 native-to-saved transition: snapshots removed the inline question when the exact
 Beads card loaded. Retain the original question and editor identity, bind its

@@ -4372,3 +4372,23 @@ question continuously. Mobile retains its normal page layout. This is a routine
 visibility correction within the existing design, not new question storage or a
 native approval replay. Implementation: `988ccdbf97cc5048122fd14c7596ed10810ba080`. Publication and live deployment remain
 separate; production1.54.4 is unchanged by source work.
+
+
+## 2026-12-12 19:14:44 CET — Preserve inline questions through saved capture
+
+A normal snapshot suppressed the original native question after its exact Beads
+card loaded. This explains the reported inline editor disappearing after a chat
+update. Keep the question at the original reply and attach the existing saved
+identity only when worker, turn, message, original index, prompt and options match.
+Use the existing saved ordinary-message delivery path after native turn retirement;
+never revive the obsolete native callback. Keep native delivery latches and
+current worker/request/handoff checks, including a final check before emission.
+
+Use a sidebar link when the inline question is actually rendered, with its saved
+form as the paging/hidden-history fallback. Preserve drafts and the strongest
+existing delivery latch through the existing input maps in both directions. The
+alternative of moving the editor to the sidebar loses its original position and
+was observed to hide the form. No new store, API, dependency, model call or native
+permission flow is introduced. This is a routine defect correction within the
+approved saved-question design, maintained on both release lines. Implementation: `39990c039c5760579e3f2e051512e8e40eafb4ec` (2.1.7). The user-approved
+temporary nginx diagnostics are separate; they do not authorize CCNG deployment.
