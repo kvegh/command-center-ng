@@ -22,7 +22,8 @@ and36 topic/native-branch cases pass;1.x combined topic/handback/provider cases
 160/160, handover controls12/12 and additional handoff UI/task-transfer22/22 pass
 (194 distinct1.x checks). Both TypeScript/Vite builds pass319 modules with the
 existing bundle-size advisory. Both changed source modules and regression files
-match across release lines. Source publication remains pending at this entry. No extra model call,
+match across release lines. Implementation references: main `2f9613080af5243519b88736d2a3bbff28a2cc40`;
+1.x `b925dcfdc22d30c8759466e35111be92b2cf07e0`. Source publication is the next delivery step. No extra model call,
 new transcript reader, SDK setting change or dependency is selected. Already
 failed handbacks are not automatically replayed or force-closed.
 

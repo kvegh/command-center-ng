@@ -32,7 +32,8 @@ input sequencing is sufficient, so no new reader/store/API/provider is selected.
 The user may close an ordinary branch tab while native history stays preserved;
 this does not itself confirm parent delivery or authorize this worker to retry.
 
-Implementation: pending this 1.54.4 implementation commit.
+Implementation: `b925dcfdc22d30c8759466e35111be92b2cf07e0` (1.54.4).
+Matching maintained-source implementation: `2f9613080af5243519b88736d2a3bbff28a2cc40`.
 
 ## 2026-12-12 — Maintain features on both release lines and recover browser return
 
