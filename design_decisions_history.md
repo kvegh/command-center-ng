@@ -20,8 +20,8 @@ A full reload can disrupt drafts/forms; native reconnect or input replay changes
 operational state. None is used. There is no new service, dependency or polling.
 
 Main browser implementation: `988177b464f16bfe9900e4ad7e05e375c732f3bb` (2.1.4).
-Main policy implementation: `676420c` (documentation only).
-1.x implementation reference: pending this1.54.3 implementation commit.
+Main policy implementation: `676420c747b414d0c1afac8b936b05229da113c9` (documentation only).
+1.x implementation: `6f6a50edace70bbf1bc5caca27c554a2eeed3e60` (1.54.3).
 The separately authorized production update must retain the existing Claude-only
 120-second quiet period and preserve the separate Codex daemon; its verified
 outcome is recorded in the handover after execution, not assumed here.
