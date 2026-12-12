@@ -3,6 +3,14 @@
 The [README](../README.md) is for installation and first use. These notes keep
 version history separate from current [usage](usage.md).
 
+## 1.54.7 — Separate background-check activity
+
+Completed activity from verified background-check-only turns appears in its own
+collapsed group. Repeated checks no longer join an expanded ordinary action list.
+Expand the background group to inspect the original details. Findings, running
+or failed actions, questions and mixed conversation turns keep their existing
+presentation. The ten-minute check schedule is unchanged.
+
 ## 1.54.6 — Keep question cards in the conversation
 
 Assistant questions stay beside their original reply when they are saved and

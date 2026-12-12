@@ -1,5 +1,32 @@
 # Current status for handover
 
+## 2026-12-12 — Separate silent-check activity from ordinary actions
+
+Prepared 2026-12-12 21:32:33 CET. Source **1.54.7** adds a conservative
+presentation correction for accumulated internal task-check tool activity.
+The internal trigger was already hidden, but its completed tools merged into an
+ordinary activity group and remained visible when that group was expanded.
+Keep verified check-only completed activity in a separate collapsed group with
+all original details; preserve mixed/unknown turns, meaningful replies, failures,
+running activity, native questions and subagent visibility. Use existing native
+input/turn provenance, with no text/command matching, new store or scheduler.
+This is contextual presentation, not exact per-input causal attribution. Native
+history normally supplies complete turns, but the message projection has no full-
+turn completeness attestation and can omit unprojectable input items. A collapsed
+group therefore does not certify every command was a routine check; full details
+remain accessible and no history/control record is removed by this correction.
+The published inline-card correction from the preceding source version remains
+included. Each release line passes167 combined activity/card/native-control/
+scheduling/provenance checks plus5 isolated deployed-verifier checks (172 distinct
+checks per line), with no failures or skips. Both TypeScript/Vite builds pass319
+modules with the existing bundle-size advisory. The616-action regression passes,
+and the real App key separates old ordinary/background disclosure state. Shared
+components/fixtures and authoritative versions match; no scheduler/backend/native
+input behavior changed. The deployed-browser verifier is version controlled and
+documented, but an actual deployed/browser run remains unperformed. Source is
+ready for publication. Last verified production remains1.54.4; source changes
+do not themselves authorize its update or an application/native restart.
+
 ## 2026-12-12 — Keep captured questions at their original reply
 
 Implementation: `4bb83a899a19234a0774c035a3cc8aea0f887fb0`.

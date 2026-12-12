@@ -172,6 +172,16 @@ not prove agent progress, and quiet work is not automatically declared stuck.
 
 Consecutive command/tool activity appears in a closed **N actions** group.
 Expand the group for individual actions, then expand an action for details.
+Completed activity from verified background-check-only turns appears separately
+under **Background check activity**. It starts collapsed and retains every action
+and its details, including any follow-up work resumed by that check.
+Human/assistant replies, native questions, running/failed actions,
+and turns shared with ordinary input keep their existing presentation. Where the
+original marked input is not loaded, CCNG leaves the activity ordinary rather
+than guessing from the command text. Classification uses the loaded conversation;
+it does not certify that each grouped command was only a routine check. Original
+and follow-up action details remain available. This display change does not stop
+checks or change their ten-minute schedule.
 Running, failed and stopped counts remain visible while the group is closed.
 
 Use **Interrupt** or **Escape** for the eligible running turn in the visible

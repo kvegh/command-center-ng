@@ -299,6 +299,18 @@ native-request, safe-checkpoint and handoff guards; a due check can wait for
 eligibility. Known active Codex turns use supported steering without interruption.
 Hide internal triggers in both histories, preserve useful agent output and keep
 existing task-report settings independent.
+Separate successful completed activity from verified check-only turns into a
+collapsed background group so it cannot merge into an expanded ordinary action
+list. Identify it from existing typed native input/turn provenance, never words
+or command names. Require the first loaded turn record to be a marked task-ping
+input and reject any turn containing other loaded user input. Without that
+opening marked input, activity stays ordinary. Running/failed/stopped/unknown
+activity, native question payloads and subagent activity keep normal presentation.
+This describes loaded context rather than full-turn completeness or per-command
+causation; a background group can include follow-up work. Preserve every original record,
+its order, exact controls, meaningful replies and accessible details. Changing a
+group's origin uses a different rendering key so an old expanded ordinary group
+cannot carry its open state into a background group.
 
 ## History and tasks
 
