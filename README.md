@@ -65,6 +65,8 @@ conversation's saved reading position. See [chat scrolling](docs/usage.md#deskto
 
 Agents discuss and clarify proposals in chat before requesting approval through
 a card. Actual unanswered chat questions remain visible through Beads Tasks.
+On desktop, selecting a chat with pending questions reveals its Open questions
+section within the sidebar, keeping the conversation and answer drafts in place.
 
 Operators can select one local shared `AGENTS.md` through the existing runtime
 configuration, independently of each chat's project directory. See

@@ -164,6 +164,13 @@ Request native keyboard content resizing through viewport metadata on supporting
 browsers, including Android Firefox, without disabling pinch zoom or changing
 the continuous mobile page into bounded panels. Device acceptance stays separate.
 
+On desktop, selecting a worker with current native or retained questions, or
+receiving a new request identity, reveals its questions section within the
+existing scrolling sidebar. Scroll only that container when the section is
+outside its visible bounds. Preserve focus, conversation/document position,
+saved section heights and answer drafts. Repeated state snapshots do not repeat
+the reveal; mobile continues to use normal document scrolling.
+
 ## Dashboard and project context
 
 Starting a new agent requires an existing absolute directory on the backend

@@ -1,4 +1,4 @@
-import React, { useId, useRef, useState } from 'react';
+import React, { useId, useLayoutEffect, useRef, useState } from 'react';
 
 export type OverviewSection = { id: string; label: string; content: React.ReactNode };
 const minimum = 64;
@@ -10,16 +10,34 @@ export function sectionPairHeights(before: number, after: number, delta: number)
   return { before: Math.round(upper), after: Math.round(lower) };
 }
 
-export function OverviewSections({ sections, heights, change, bottomSection }: {
+export function OverviewSections({ sections, heights, change, bottomSection, revealSection, revealKey, compact = false }: {
   sections: OverviewSection[];
   heights: Record<string, number>;
   change: (id: string, height: number | undefined) => void;
   bottomSection?: string;
+  revealSection?: string;
+  revealKey?: string;
+  compact?: boolean;
 }) {
   const instance = useId();
   const bodies = useRef(new Map<string, HTMLDivElement>());
+  const scrollport = useRef<HTMLDivElement>(null);
   const drag = useRef<{ pointer: number; y: number; before: string; after: string; upper: number; lower: number; originalUpper?: number; originalLower?: number } | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
+  useLayoutEffect(() => {
+    if (compact || !revealSection || !revealKey) return;
+    const container = scrollport.current, body = bodies.current.get(revealSection);
+    if (!container || !body || !container.contains(body) || container.clientHeight <= 0) return;
+    const target = body.getBoundingClientRect();
+    if (target.height <= 0) return;
+    const top = container.getBoundingClientRect().top + container.clientTop;
+    const bottom = top + container.clientHeight;
+    // Reveal only inside this sidebar. Repeated snapshots must not follow the
+    // question or disturb the user's page, chat position, focus or saved sizes.
+    const delta = target.top < top || target.height > container.clientHeight
+      ? target.top - top : target.bottom > bottom ? target.bottom - bottom : 0;
+    if (delta) container.scrollTop = Math.max(0, Math.min(container.scrollHeight - container.clientHeight, container.scrollTop + delta));
+  }, [compact, revealSection, revealKey]);
   const measure = (id: string) => bodies.current.get(id)?.getBoundingClientRect().height || heights[id] || minimum;
   const resize = (before: string, after: string, upper: number, lower: number, delta: number) => {
     const size = sectionPairHeights(upper, lower, delta);
@@ -69,7 +87,7 @@ export function OverviewSections({ sections, heights, change, bottomSection }: {
         }} />;
   };
   return <div className="overview-sections">
-    <div className="overview-scroll-sections">{scrolling.map((section, index) => <React.Fragment key={section.id}>
+    <div className="overview-scroll-sections" ref={scrollport}>{scrolling.map((section, index) => <React.Fragment key={section.id}>
       {renderSection(section)}
       {scrolling[index + 1] && renderDivider(section, scrolling[index + 1])}
     </React.Fragment>)}</div>

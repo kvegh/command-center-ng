@@ -3,6 +3,13 @@
 The [README](../README.md) is for installation and first use. These notes keep
 version history separate from current [usage](usage.md).
 
+## 1.54.5 — Reveal retained questions when switching chats
+
+On desktop, selecting a chat with open questions brings their sidebar section
+into view. New requests are revealed once; ordinary updates leave your sidebar
+reading position alone. Answer drafts, saved section sizes, conversation position
+and mobile page scrolling are preserved.
+
 ## 1.54.4 — Improve branch topics and Claude handback
 
 Branch here skips generic headings and acknowledgments such as “Caveats” and

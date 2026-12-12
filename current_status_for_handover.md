@@ -1,5 +1,32 @@
 # Current status for handover
 
+## 2026-12-12 — Retained question visibility correction
+
+Prepared 2026-12-12 18:31:48 CET. Source **1.54.5** reveals the selected worker's
+questions inside the existing desktop sidebar when selecting that chat or when
+a new request identity arrives. Ordinary snapshots leave the sidebar reading
+position alone. The correction preserves focus, conversation/document position,
+saved section heights, mobile scrolling and retained answer drafts. No request
+is answered, resumed, dismissed or replayed by revealing it.
+
+Read-only inspection of the user-reported saved-question record and the existing
+adapter confirms that it remains pending and readable. This is not established
+question-data loss. The source layout places questions below Tasks inside a
+scrolling group without a selection reveal; controlled production-effect tests
+reproduce that visibility gap. The screenshot's exact rendered geometry and
+running backend/browser snapshot remain unverified. Do not claim that every
+reported missing-card cause is resolved.
+
+The original five overview cases pass on old code; all six new visibility cases
+fail there and pass with the correction (11/11 overall). Five focused UI test
+files pass on each release line; both TypeScript/Vite builds pass 319 modules
+with the existing bundle-size advisory. Both changed shared component/tests and
+the App identity wiring match across release lines. Actual browser acceptance
+has not run. Last verified production remains **1.54.4**, exact payload
+`97aef20aa6d9269ad8d38912c65093681e0521b8`. This source correction is not
+installed, and live deployment/application restart requires a separate actual
+user decision and the existing Claude-only maintenance quiet checks.
+
 ## 2026-12-12 — Production 1.54.4 installed and verified
 
 Recorded 2026-12-12 14:51:30 CET. The user explicitly approved this production 1.x
