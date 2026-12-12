@@ -2,7 +2,7 @@
 
 ## 2026-12-12 — Recover browser transport after a suspended page returns
 
-Recorded 2026-12-12 08:51 CET; exact user-message time is unavailable. The user
+Recorded 2026-12-12 08:50 CET; exact user-message time is unavailable. The user
 reported losing browser connectivity and Send after switching away from the
 mobile browser. Reusing the same stream and waiting for another transport event
 cannot recover a silent or closed connection. A pending state fetch can also
