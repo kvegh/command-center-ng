@@ -1,8 +1,8 @@
 # Current status for handover
 
-## 2026-12-12 — Branch topic and Claude receipt source correction verified
+## 2026-12-12 — Branch topic and Claude receipt source fixes published
 
-Updated 2026-12-12 11:43:46 CET. Source candidate **1.54.4** addresses the user's new topic-quality
+Updated 2026-12-12 11:43:46 CET. Published source **1.54.4** addresses the user's new topic-quality
 and Claude handback-receipt examples. Both source lines are maintained; last
 verified production remains **1.54.3**, exact payload
 `4455e144094359b7ac834e2328e2fc2bb37a060b`. No new installation, service/native
@@ -23,7 +23,13 @@ and36 topic/native-branch cases pass;1.x combined topic/handback/provider cases
 (194 distinct1.x checks). Both TypeScript/Vite builds pass319 modules with the
 existing bundle-size advisory. Both changed source modules and regression files
 match across release lines. Implementation references: main `2f9613080af5243519b88736d2a3bbff28a2cc40`;
-1.x `b925dcfdc22d30c8759466e35111be92b2cf07e0`. Source publication is the next delivery step. No extra model call,
+1.x `b925dcfdc22d30c8759466e35111be92b2cf07e0`. SSH source publication was independently read back 2026-12-12 11:45:30 CET:
+main `c6cbfaf7e70c4702b8a675dfb45bcf11694ce99d`;1.x
+`4a6372a36f215a61d8585c150bf56cb0e0be64a0`. Later handover-only commits do
+not change the tested executable source. Production remains1.54.3; a new1.54.4
+installation/application restart needs the separate actual user decision and
+existing Claude-only maintenance quiet checks. No failed real handback was
+resent, force-closed or marked delivered by this work. No extra model call,
 new transcript reader, SDK setting change or dependency is selected. Already
 failed handbacks are not automatically replayed or force-closed.
 
