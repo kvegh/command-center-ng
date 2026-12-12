@@ -67,6 +67,9 @@ Agents discuss and clarify proposals in chat before requesting approval through
 a card. Actual unanswered chat questions remain visible through Beads Tasks.
 On desktop, selecting a chat with pending questions reveals its Open questions
 section within the sidebar, keeping the conversation and answer drafts in place.
+Captured assistant questions also stay beside their original reply through chat
+updates. The sidebar links to that question, or offers its answer form when the
+original reply is outside loaded history.
 
 Operators can select one local shared `AGENTS.md` through the existing runtime
 configuration, independently of each chat's project directory. See
@@ -460,7 +463,10 @@ node tests/verify-deployed-question-cards.mjs https://ccng.example.invalid /priv
 ```
 
 Expected: JSON `PASS` and exit zero, with the exact question retained in two fresh
-snapshots. Repeat `inspect` after a browser refresh and after a separately
+snapshots. When the original assistant reply is loaded, `inspect` also checks
+its exact inline question and saved-card binding in each snapshot. Paged-out
+replies are reported as unverified for inline retention; API checks do not prove
+browser visibility. Repeat `inspect` after a browser refresh and after a separately
 authorized backend restart; the verifier never restarts services. Use `answer`
 with one pending test card to send its fixed harmless answer, or `dismiss` with
 a separate test card to verify explicit closure. Each write occurs once; unknown

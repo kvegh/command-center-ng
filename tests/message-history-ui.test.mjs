@@ -7,7 +7,7 @@ const source = await readFile(new URL('../src/main.tsx', import.meta.url), 'utf8
 const ast = ts.createSourceFile('main.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 const hooks = new Map();
 const visit = node => {
-  if (ts.isVariableDeclaration(node) && ['focusComposer', 'choose', 'navigate', 'messageHistory'].includes(node.name.getText(ast))) hooks.set(node.name.getText(ast), node.initializer);
+  if (ts.isVariableDeclaration(node) && ['focusComposer', 'choose', 'navigate', 'messageHistory', 'messageGroups'].includes(node.name.getText(ast))) hooks.set(node.name.getText(ast), node.initializer);
   ts.forEachChild(node, visit);
 };
 visit(ast);
@@ -25,10 +25,10 @@ test('ordinary composer edits leave the real history and navigation dependencies
   const environment = {
     activeId: 'worker-a', activeName: 'Example project', activeCwd: '/example/project', activeMessages: [{ id: 'reply', type: 'assistant', text: 'Existing reply' }],
     activeProvider: 'codex', activeRole: 'worker', activeCanBranch: true, activeConnected: true,
-    workerCount: 2, busy: '', messageQuestionBlocked: null, messageQuestionInputs: {}, showSubagentMessages: true,
+    workerCount: 2, busy: '', messageQuestionBlocked: null, messageQuestionInputs: {}, questionCardInputs: {}, retainedQuestionInputs: {}, activeQuestionCards: [], inlineCardIds: new Set(), messageGroups: [], showSubagentMessages: true,
     navigate() {}, choose() {}, focusComposer() {}, compactLayout: false, dialog: false, branchTopic: null, returnReviews: [], taskAgent: null
   };
-  const names = ['messageHistory', 'navigate', 'choose', 'focusComposer'];
+  const names = ['messageHistory', 'navigate', 'choose', 'focusComposer', 'messageGroups'];
   const before = names.map(name => dependencies(name, environment));
   for (const draftText of ['a', 'a longer follow-up', 'A correction with another line\nkept in this composer']) {
     const changed = { ...environment, draftText, drafts: { 'worker-a': draftText }, imageDrafts: { 'worker-a': [{ id: 'unsent-image' }] } };
@@ -39,7 +39,7 @@ test('ordinary composer edits leave the real history and navigation dependencies
     { activeProvider: 'claude' }, { activeRole: 'coordinator' }, { activeCanBranch: false },
     { activeConnected: false }, { workerCount: 16 }, { busy: 'navigate' },
     { messageQuestionBlocked: 'Answer the current request first.' },
-    { messageQuestionInputs: { 'question-a': { draft: 'Native answer' } } }, { showSubagentMessages: false }, { navigate() {} }
+    { messageQuestionInputs: { 'question-a': { draft: 'Native answer' } } }, { retainedQuestionInputs: { 'saved-card': { draft: 'Saved answer' } } }, { activeQuestionCards: [] }, { inlineCardIds: new Set() }, { messageGroups: [] }, { showSubagentMessages: false }, { navigate() {} }
   ]) assert.equal(equalReferences(before[0], dependencies('messageHistory', { ...environment, ...changed })), false, 'real history/control changes must invalidate the boundary');
   assert.equal(equalReferences(before[1], dependencies('navigate', { ...environment, activeId: 'worker-b' })), false);
   assert.equal(equalReferences(before[3], dependencies('focusComposer', { ...environment, dialog: true })), false);

@@ -27,6 +27,25 @@ function selected(state, workerId, cardId, { writing = false, missing = false } 
   return { worker, card };
 }
 
+// Read only the original metadata already present in each state response. An
+// absent history page cannot establish loss or justify fetching/creating input.
+function inspectInlineQuestion(worker, card) {
+  const messages = (worker.messages || []).filter(message => message.id === card.messageId && message.turnId === card.turnId);
+  if (!messages.length) return 'not-loaded';
+  assert.equal(messages.length, 1, 'The original message identity is ambiguous.');
+  const message = messages[0];
+  assert.equal(message.nativeType, 'agentMessage', 'The original message is not a native assistant message.');
+  assert.ok(!message.nativeQuestionsTruncated, 'The original question metadata is incomplete; inline retention cannot be verified.');
+  assert.ok(Number.isInteger(card.questionIndex) && card.questionIndex >= 0 && card.questionIndex < 32, 'The original inline question index is invalid.');
+  const questions = (message.nativeQuestions || []).filter(question => question.questionIndex === card.questionIndex);
+  assert.ok(questions.length, 'The original inline question is missing from its loaded message.');
+  assert.equal(questions.length, 1, 'The original inline question identity is ambiguous.');
+  assert.equal(questions[0].title, card.title, 'The original inline question wording does not match the saved question.');
+  assert.deepEqual(questions[0].options, card.options, 'The original inline question options do not match the saved question.');
+  assert.equal(questions[0].savedCardId, card.id, 'The original inline question has a different or missing saved-card binding.');
+  return 'matched';
+}
+
 export async function verifyQuestionCards(request, { workerId, cardId, action = 'inspect', output = value => console.log(JSON.stringify(value)) } = {}) {
   let pendingOperation = null;
   try {
@@ -35,11 +54,20 @@ export async function verifyQuestionCards(request, { workerId, cardId, action = 
     assert.ok(['inspect', 'answer', 'dismiss'].includes(action), 'Choose inspect, answer or dismiss.');
     const initial = await request('/api/state');
     const first = selected(initial, workerId, cardId);
+    const firstInline = action === 'inspect' ? inspectInlineQuestion(first.worker, first.card) : null;
     const repeated = await request('/api/state');
     const current = selected(repeated, workerId, cardId, { writing: action !== 'inspect' });
     assert.deepEqual(identity(current.card), identity(first.card), 'The selected question changed between snapshots; inspect it manually.');
     assert.equal(current.card.delivery, first.card.delivery, 'The question delivery state changed before verification.');
-    let outcome = 'visible across two fresh snapshots';
+    const inlineRetention = action === 'inspect' ? {
+      snapshots: [firstInline, inspectInlineQuestion(current.worker, current.card)],
+      scope: 'API metadata only; browser visibility is not verified.'
+    } : null;
+    if (inlineRetention) inlineRetention.status = inlineRetention.snapshots.every(state => state === 'matched') ? 'verified' : 'unverified';
+    let outcome = 'saved card visible across two fresh snapshots';
+    if (inlineRetention) outcome += inlineRetention.status === 'verified'
+      ? '; exact original inline question retained in both API snapshots'
+      : '; inline retention unverified because the original message is not loaded in every snapshot';
     if (action !== 'inspect') {
       if (action === 'answer') assert.equal(current.card.delivery, 'pending', 'Only a question awaiting an answer can receive the harmless test input.');
       else assert.notEqual(current.card.delivery, 'submitting', 'Do not dismiss an answer while its delivery is in progress.');
@@ -65,7 +93,7 @@ export async function verifyQuestionCards(request, { workerId, cardId, action = 
         outcome = 'explicit dismissal removed the selected saved question';
       }
     }
-    const result = { result: 'PASS', version: initial.version, workerId, cardId, action, outcome, nativeApprovalsAnswered: false, chatsCreated: 0 };
+    const result = { result: 'PASS', version: initial.version, workerId, cardId, action, outcome, ...(inlineRetention ? { inlineRetention } : {}), nativeApprovalsAnswered: false, chatsCreated: 0 };
     output(result); return result;
   } catch (error) {
     output({ result: 'FAIL', workerId, cardId, action, pendingOperation, error: error.message, next: 'Inspect this test chat and its Beads question before retrying. An unconfirmed POST may have succeeded. No action was retried and no native approval was answered.' });

@@ -697,6 +697,12 @@ On desktop, selecting the chat or receiving a new question reveals that section
 inside the sidebar. Ordinary state updates do not repeatedly move it. This does
 not focus or scroll the conversation, change saved section sizes, or send an answer.
 Mobile retains its normal page scrolling.
+A captured question stays beside its original assistant reply through later chat
+updates. The sidebar offers **Go to question** when that reply is visible in
+loaded history; otherwise it retains its saved answer form. Existing drafts and
+submitting, accepted or uncertain delivery state stay attached to the question.
+Saved answers are limited to 8,000 characters; a longer retained draft must be
+shortened before sending.
 Their prompts and choices survive completed turns, history paging, browser
 refreshes and backend restarts. This uses the existing tracker, not browser-local
 question storage. Historic questions that were never captured are not guessed

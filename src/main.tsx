@@ -8,7 +8,7 @@ import { loadBrowserWorkspace, saveBrowserWorkspace, type ThemeName, type ChatCo
 import { ThemeSwitcher } from './theme-switcher';
 import { CoordinatorWorkerCard } from './coordinator-worker-card';
 import { DecisionHistory, type CoordinatorAuditEntry } from './coordinator-audit';
-import { OpenQuestions, RequestRecovery, questionTarget, type Question } from './open-questions';
+import { OpenQuestions, RequestRecovery, questionTarget, revealQuestion, type Question } from './open-questions';
 import { ActivityGroup, groupMessages } from './activity-groups';
 import { ChatDraft, clearSubmittedDraft } from './chat-draft';
 import { ImageAttachmentPicker, ImageDraftPreviews, MessageImages, prepareImageDrafts, readImageFile, finishImageDraft, removeImageDrafts, hasReadyDraft, type ImageDrafts, type MessageImage } from './image-drafts';
@@ -701,11 +701,47 @@ function App() {
   };
   // Ordinary composer drafts must not regroup or rebuild the existing history.
   // Keep live approval and recovery controls below outside this boundary.
+  const messageGroups = useMemo(() => activeMessages ? groupMessages(activeMessages, showSubagentMessages) : [], [activeMessages, showSubagentMessages]);
+  const inlineCardIds = useMemo(() => {
+    const ids = new Set<string>();
+    const cards = new Map((active?.questionCards || []).map(card => [card.id, card]));
+    for (const group of messageGroups) {
+      if (group.kind !== 'message' || group.message.type !== 'assistant' || group.message.nativeQuestionsTruncated) continue;
+      const message = group.message;
+      for (const question of message.nativeQuestions || []) {
+        const card = question.savedCardId ? cards.get(question.savedCardId) : undefined;
+        if (card && card.threadId === activeId && card.turnId === message.turnId && card.messageId === message.id
+          && card.questionIndex === question.questionIndex && card.title === question.title
+          && JSON.stringify(card.options) === JSON.stringify(question.options)) ids.add(card.id);
+      }
+    }
+    return ids;
+  }, [activeId, active?.questionCards, messageGroups]);
+  const activeQuestionCards = active?.questionCards;
+  const retainedQuestionInputs = useMemo(() => {
+    let retained = questionCardInputs;
+    for (const card of activeQuestionCards || []) {
+      const own = messageQuestionInputs[JSON.stringify([card.threadId, card.messageId, card.questionIndex])];
+      if (!own) continue;
+      const key = JSON.stringify([card.threadId, card.id]), saved = questionCardInputs[key];
+      const delivery = (['submitted', 'unconfirmed', 'submitting'] as const).find(state => own.delivery === state || saved?.delivery === state);
+      if (retained === questionCardInputs) retained = { ...retained };
+      retained[key] = { ...saved, draft: own.draft, delivery: delivery || saved?.delivery || 'pending', error: own.error ?? saved?.error };
+    }
+    return retained;
+  }, [activeQuestionCards, messageQuestionInputs, questionCardInputs]);
   const messageHistory = useMemo(() => {
     if (!activeId || !activeMessages) return null;
-    const groups = groupMessages(activeMessages, showSubagentMessages);
-    return <>{!groups.length && <div className="conversation-empty"><Icon name="chat" size={30} /><h3>{showSubagentMessages ? 'A clear goal. A fresh start.' : 'Subagent messages hidden'}</h3><p>{showSubagentMessages ? 'Send a message to begin this conversation.' : 'Enable Show subagent messages in Project to see them again.'}</p></div>}{groups.map(group => { if (group.kind === 'activity') return <ActivityGroup key={group.id} messages={group.items} />; const message = group.message; return <article className={`message ${message.type}`} key={message.id}><div className="message-avatar">{message.type === 'user' ? 'Y' : <span className="mini-mark">✳</span>}</div><div className="message-body"><div className="message-author">{message.text.startsWith('[Command Center coordinator]') || (message.type === 'assistant' && activeRole === 'coordinator') ? 'Coordinator' : message.type === 'user' ? 'You' : providerLabel(activeProvider)}<MessageTime timestamp={message.timestamp} source={message.timestampSource} />{message.state === 'inProgress' && <span className="writing">writing</span>}<span className="message-actions">{!!message.text.trim() && <CopyButton text={message.text} />}{activeRole !== 'coordinator' && activeCanBranch !== false && message.type === 'assistant' && message.branchable && <button className="message-branch" title="Branch with context through this completed reply" disabled={!activeConnected || workerCount >= limits.maxWorkers || busy === 'navigate'} onClick={() => setBranchTopic(branchTopicContext({ id: activeId, name: activeName, cwd: activeCwd, provider: activeProvider, messages: activeMessages }, message.id))}><Icon name="branch" size={12} />Branch here</button>}</span></div><MessageText message={message} />{message.type === 'assistant' && <NativeMessageQuestions key={JSON.stringify([activeId, message.id])} agentId={activeId} messageId={message.id} questions={message.nativeQuestions} truncated={message.nativeQuestionsTruncated} disabledReason={messageQuestionBlocked} inputs={messageQuestionInputs} changeInput={(key, patch) => setMessageQuestionInputs(previous => ({ ...previous, [key]: { ...previous[key], ...patch, draft: patch.draft ?? previous[key]?.draft ?? '' } }))} answer={activeProvider === 'claude' || activeProvider === 'mistral' || activeRole === 'coordinator' ? undefined : (questionIndex, answer) => api(`agents/${activeId}/message-question-answer`, { messageId: message.id, questionIndex, answer })} />}<MessageImages images={message.images || []} agentId={activeId} messageId={message.id} /></div></article>; })}</>;
-  }, [activeId, activeName, activeCwd, activeMessages, activeProvider, activeRole, activeCanBranch, activeConnected, workerCount, busy, messageQuestionBlocked, messageQuestionInputs, showSubagentMessages, navigate]);
+    const groups = messageGroups;
+    return <>{!groups.length && <div className="conversation-empty"><Icon name="chat" size={30} /><h3>{showSubagentMessages ? 'A clear goal. A fresh start.' : 'Subagent messages hidden'}</h3><p>{showSubagentMessages ? 'Send a message to begin this conversation.' : 'Enable Show subagent messages in Project to see them again.'}</p></div>}{groups.map(group => { if (group.kind === 'activity') return <ActivityGroup key={group.id} messages={group.items} />; const message = group.message; return <article className={`message ${message.type}`} key={message.id}><div className="message-avatar">{message.type === 'user' ? 'Y' : <span className="mini-mark">✳</span>}</div><div className="message-body"><div className="message-author">{message.text.startsWith('[Command Center coordinator]') || (message.type === 'assistant' && activeRole === 'coordinator') ? 'Coordinator' : message.type === 'user' ? 'You' : providerLabel(activeProvider)}<MessageTime timestamp={message.timestamp} source={message.timestampSource} />{message.state === 'inProgress' && <span className="writing">writing</span>}<span className="message-actions">{!!message.text.trim() && <CopyButton text={message.text} />}{activeRole !== 'coordinator' && activeCanBranch !== false && message.type === 'assistant' && message.branchable && <button className="message-branch" title="Branch with context through this completed reply" disabled={!activeConnected || workerCount >= limits.maxWorkers || busy === 'navigate'} onClick={() => setBranchTopic(branchTopicContext({ id: activeId, name: activeName, cwd: activeCwd, provider: activeProvider, messages: activeMessages }, message.id))}><Icon name="branch" size={12} />Branch here</button>}</span></div><MessageText message={message} />{message.type === 'assistant' && <NativeMessageQuestions key={JSON.stringify([activeId, message.id])} agentId={activeId} messageId={message.id} questions={message.nativeQuestions} truncated={message.nativeQuestionsTruncated} disabledReason={messageQuestionBlocked} inputs={messageQuestionInputs} savedInputs={retainedQuestionInputs} changeInput={(key, patch) => {
+        setMessageQuestionInputs(previous => ({ ...previous, [key]: { ...previous[key], ...patch, draft: patch.draft ?? previous[key]?.draft ?? '' } }));
+        const card = activeQuestionCards?.find(card => inlineCardIds.has(card.id) && JSON.stringify([card.threadId, card.messageId, card.questionIndex]) === key);
+        if (card) {
+          const savedKey = JSON.stringify([card.threadId, card.id]);
+          setQuestionCardInputs(previous => ({ ...previous, [savedKey]: { ...previous[savedKey], ...patch, draft: patch.draft ?? previous[savedKey]?.draft ?? '', delivery: patch.delivery === null ? 'pending' : patch.delivery ?? previous[savedKey]?.delivery } }));
+        }
+      }} answer={activeProvider === 'claude' || activeProvider === 'mistral' || activeRole === 'coordinator' ? undefined : (questionIndex, answer) => api(`agents/${activeId}/message-question-answer`, { messageId: message.id, questionIndex, answer })} />}<MessageImages images={message.images || []} agentId={activeId} messageId={message.id} /></div></article>; })}</>;
+  }, [activeId, activeName, activeCwd, activeMessages, activeProvider, activeRole, activeCanBranch, activeConnected, workerCount, busy, messageQuestionBlocked, messageQuestionInputs, activeQuestionCards, retainedQuestionInputs, inlineCardIds, messageGroups, showSubagentMessages, navigate]);
   if (authenticated === null) return <div className="loading-page"><Brand />{sessionReadError ? <><p className="error-text" role="alert">{sessionReadError}</p><button type="button" className="button subtle" onClick={() => { setSessionReadError(''); void checkSession(applySession).catch(error => setSessionReadError(error.message)); }}>Retry sign-in check</button></> : <p>Opening your workspace…</p>}</div>;
   if (!authenticated) return <Login key={loginMode(loginSession)} mode={loginMode(loginSession)} brand={<Brand />} lockIcon={<Icon name="lock" />} submitIcon={<Icon name="chevron" />} version={VERSION} notice={loginNotice} request={api} refreshSession={refreshLoginSession} onLogin={() => { apiAuthentication.generation++; setLoginSession({}); setLoginNotice(''); setError(''); setAuthenticated(true); }} />;
   const canReview = coordinatorReviewAvailable(state);
@@ -794,7 +830,15 @@ function App() {
 { id: 'subagent-questions', label: 'Subagent questions', visible: nativeWorkers.some(worker => worker.needsInput || worker.questions.length > 0), content: <NativeSubagentOverview workers={nativeWorkers} /> },
 { id: 'questions', label: 'Open questions', visible: !compactLayout || !!active.questions.length || !!active.questionCards?.length || !!active.questionCardsError || !!active.questionCardsNotice || activeOwnStatus === 'attention', content: <><OpenQuestions agentId={active.id} questions={active.questions} attention={activeOwnStatus === 'attention'} provider={active.provider} />
   <PersistentQuestionCards key={'saved:' + active.id} cards={active.questionCards} error={active.questionCardsError || active.questionCardsNotice} disabledReason={active.questionCardsError || messageQuestionBlocked}
-    inputs={questionCardInputs} changeInput={(key, patch) => setQuestionCardInputs(previous => ({ ...previous, [key]: { ...previous[key], ...patch, draft: patch.draft ?? previous[key]?.draft ?? '' } }))}
+    inlineCardIds={inlineCardIds} openInlineCard={cardId => revealQuestion(active.id, cardId)}
+    inputs={retainedQuestionInputs} changeInput={(key, patch) => {
+      setQuestionCardInputs(previous => ({ ...previous, [key]: { ...previous[key], ...patch, draft: patch.draft ?? previous[key]?.draft ?? retainedQuestionInputs[key]?.draft ?? '' } }));
+      const card = activeQuestionCards?.find(card => card.threadId === active.id && JSON.stringify([card.threadId, card.id]) === key);
+      if (card) {
+        const nativeKey = JSON.stringify([card.threadId, card.messageId, card.questionIndex]);
+        setMessageQuestionInputs(previous => ({ ...previous, [nativeKey]: { ...previous[nativeKey], draft: patch.draft ?? previous[nativeKey]?.draft ?? retainedQuestionInputs[key]?.draft ?? '', delivery: patch.delivery === 'pending' ? null : patch.delivery ?? previous[nativeKey]?.delivery, error: patch.error ?? previous[nativeKey]?.error } }));
+      }
+    }}
     answer={(cardId, answer) => api(`agents/${active.id}/question-cards/${encodeURIComponent(cardId)}/answer`, { answer })}
     dismiss={cardId => api(`agents/${active.id}/question-cards/${encodeURIComponent(cardId)}/dismiss`, {})} /></> },
 { id: 'settings', label: 'Worker specific settings', visible: true, content: <><WorkerSettings key={active.id} compact={compactLayout} agentId={active.id} minutes={active.reportIntervalMinutes} reportState={active.reportState} settingPending={active.reportSettingPending} disabled={!activeConnected || !active.canSend} paused={!!state.coordinator?.paused} error={active.reportError} save={minutes => act(`agents/${active.id}/report-settings`, { minutes })} reportNow={detailed => api(`agents/${active.id}/report`, { detailed })}><WorkerModelSettings key={active.id} agentId={active.id} connected={activeConnected && active.canSend && active.modelSettingsAvailable !== false} currentModel={active.model} currentEffort={active.reasoningEffort} change={active.modelChange} load={() => api(`agents/${active.id}/model-settings`)} save={choice => api(`agents/${active.id}/model-settings`, choice)} />{active.provider === 'claude' && <ClaudePermissionSettings key={'permissions:' + active.id} agentId={active.id} connected={activeConnected && active.canSend} available={active.permissionSettingsAvailable === true} configuredAuto={active.autoReviewConfigured} permissionMode={active.permissionMode} permissionChange={active.permissionChange} load={() => api(`agents/${active.id}/permission-settings`)} save={choice => api(`agents/${active.id}/permission-settings`, choice)} />}{active.provider === 'claude' && active.modelSettingsAvailable === false && active.canSend && <p className="field-note">Start this session here to load its model settings.</p>}</WorkerSettings></> }
