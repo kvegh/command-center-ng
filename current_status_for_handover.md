@@ -2,6 +2,10 @@
 
 ## 2026-12-12 — Browser foreground recovery source correction
 
+Source publication verified 2026-12-12 08:50:58 CET: SSH remote `main` was read back at
+`f4c6c9cb85860062fd8bb939abc6e2d7c659797e`, containing implementation
+`988177b464f16bfe9900e4ad7e05e375c732f3bb`. This is source delivery only.
+
 Prepared 2026-12-12 08:49 CET. Main **2.1.4**, implementation
 `988177b464f16bfe9900e4ad7e05e375c732f3bb`, replaces a browser stream on return
 from a hidden page, persisted pageshow or a visible online event, then requires
@@ -20,7 +24,7 @@ The maintained 1.x source remains **1.54.2**. Its frozen-branch rule requires a
 new narrow backport decision; prior feature exceptions do not transfer. No
 installation, application restart, native restart or deployment occurred for
 this correction. Keep the separately verified production 1.54.2 state below
-distinct from this source candidate.
+distinct from this published source fix.
 
 ## 2026-12-12 — Unattended installer fix published
 
