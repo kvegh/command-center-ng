@@ -16,6 +16,9 @@ prerequisite/install/service behavior. Runtime execution and acceptance remain
 separate from this source correction.
 
 Implementation: `1e3aca3bb89fd3ff0707d4ae51261b59734c8ec4` (2.1.3).
+The user explicitly approved publication on 2026-12-12 (approval processing
+recorded at 06:50 CET; exact user-message time is unavailable). That source-only
+approval does not select a live installation, restart or native authentication.
 
 ## 2026-12-11 — Authorize the pinned existing-production 1.x update
 

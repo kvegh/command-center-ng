@@ -1,5 +1,20 @@
 # Current status for handover
 
+## 2026-12-12 — Unattended installer fix published
+
+Verified 2026-12-12 06:50:48 CET. The user explicitly approved publication of
+CCNG **2.1.3**. Public `main` was pushed and independently read back at
+`f64dc6139a96f872a2a49c947c81f61d9a53dc18`, including implementation
+`1e3aca3bb89fd3ff0707d4ae51261b59734c8ec4` and the native-module PTY fixture
+correction. The earlier unpublished status below is historical and superseded.
+Previously recorded focused checks still apply to this unchanged executable
+revision; publication did not rerun or establish complete live AAP acceptance.
+
+This approval covers source publication only. No installation, application
+restart, native sign-in or production migration was performed. A fresh-target
+installation must use its separately authorized target and current protected
+inputs, with actual AAP completion and deployed behavior verified afterward.
+
 ## 2026-12-11 — Unattended Ansible installer source candidate
 
 Prepared 2026-12-11 21:20:50 CET. Version **2.1.3**, implementation
