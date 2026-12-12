@@ -1,5 +1,30 @@
 # Design decisions history
 
+## 2026-12-12 — Recover browser transport after a suspended page returns
+
+Recorded 2026-12-12 08:51 CET; exact user-message time is unavailable. The user
+reported losing browser connectivity and Send after switching away from the
+mobile browser. Reusing the same stream and waiting for another transport event
+cannot recover a silent or closed connection. A pending state fetch can also
+prevent later checks indefinitely.
+
+Within the existing React/browser architecture, replace EventSource and read
+current authenticated state on hidden-to-visible return, persisted pageshow or
+a visible online event. Coalesce overlapping recovery signals and bound state
+GETs to 15 seconds using AbortController. Preserve authentication, stream/read
+ordering, current native questions, draft text/images and unknown input outcomes.
+Only a current snapshot or state response restores workspace readiness; clearing
+an owned connection error must preserve unrelated action failures.
+
+A full page reload can disrupt drafts and open forms; native reconnect or input
+replay changes operational state. Neither is used. There is no polling loop,
+new dependency, service, store or native-runtime operation. The existing 2.1.3
+installer correction is retained. The reported 1.x installation remains separate:
+the current frozen-branch rule needs a new narrow source-backport decision.
+No deployment or restart is authorized by this source correction.
+
+Implementation: `988177b464f16bfe9900e4ad7e05e375c732f3bb` (2.1.4).
+
 ## 2026-12-11 — Keep the Ansible installer noninteractive under SSH PTYs
 
 Recorded 2026-12-11 21:20:50 CET; exact original request time is unavailable.

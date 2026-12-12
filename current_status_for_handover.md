@@ -2,7 +2,8 @@
 
 ## 2026-12-12 — Browser foreground recovery source correction
 
-Prepared 2026-12-12 08:49 CET. Main **2.1.4** replaces a browser stream on return
+Prepared 2026-12-12 08:49 CET. Main **2.1.4**, implementation
+`988177b464f16bfe9900e4ad7e05e375c732f3bb`, replaces a browser stream on return
 from a hidden page, persisted pageshow or a visible online event, then requires
 fresh authenticated state before restoring Send. State reads expire after 15
 seconds; obsolete reads are cancelled and cannot replace newer native questions.
