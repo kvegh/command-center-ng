@@ -190,7 +190,14 @@ does not establish that its assigned work is complete.
 
 Per-reply **Branch here** opens a topic-selection popup before creating a child.
 Offer short topic candidates from the selected reply and surrounding context,
-allow editing, and preview the title `Branch <topic>`. After confirmation, copy
+allow editing, and preview the title `Branch <topic>`. Skip generic section labels
+and acknowledgments; retain substantive sentences after them. Prefer specific
+reply headings, then useful nearby real conversation, with bounded lookback to
+12 prior messages. Exclude later messages, internal notices, subagent/activity
+and fenced code from suggestions. Shorten at word boundaries within 60 characters;
+return fewer candidates when evidence is weak, without inventing topics. This
+uses existing local text processing, with no additional model call or dependency.
+After confirmation, copy
 native history only through that completed reply and supply the chosen focus as
 handover context. Request exactly `This is a branch chat for <topic>` and then
 wait for actual user direction without starting investigations, tools or inherited
@@ -1096,6 +1103,16 @@ threshold smaller than a full history snapshot. Preserve authentication checks,
 client independence, cleanup and full loaded history. Reuse existing service
 logging for sanitized connection diagnostics only, without a new logging system.
 
+
+### Claude parent handback receipts
+
+Deliver a Claude handback summary with the supported SDK `priority: 'later'`
+mode, so it starts after current parent work and persists as a normal user
+message. Mid-turn injected attachments cannot satisfy the existing SDK
+user-history receipt check. Use the existing configured handback timeout for
+Claude receipts; retain the Codex receipt bound. Preserve exact identity/full
+text, no-resend/unknown-delivery protections, parent work/questions and final
+child safety checks. Do not add a transcript reader or change native settings.
 
 ### Subagent message attribution
 

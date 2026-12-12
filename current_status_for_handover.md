@@ -1,5 +1,31 @@
 # Current status for handover
 
+## 2026-12-12 — Branch topic and Claude receipt source correction verified
+
+Updated 2026-12-12 11:43:46 CET. Source candidate **2.1.5** addresses the user's new topic-quality
+and Claude handback-receipt examples. Both source lines are maintained; last
+verified production remains **1.54.3**, exact payload
+`4455e144094359b7ac834e2328e2fc2bb37a060b`. No new installation, service/native
+restart, manual handback retry or parent message is authorized by source repair.
+
+The local topic extractor now skips generic headings/acknowledgments and keeps
+substantive bounded prior context. Twenty UI tests and36 combined topic/native
+branch checks pass; main frontend TypeScript/Vite build passes. Original10 UI
+cases pass on pre-fix code while9 new defect regressions fail there. These are
+isolated source checks, not actual browser/phone acceptance.
+
+Handback diagnostics confirmed native mid-turn attachment delivery cannot satisfy
+the SDK user-message receipt lookup. The focused repair uses documented later
+input scheduling and the existing bounded handback wait, retaining exact native
+UUID/full-text verification and no-resend protections. Final source validation is complete: main137 focused handback/provider cases
+and36 topic/native-branch cases pass;1.x combined topic/handback/provider cases
+160/160, handover controls12/12 and additional handoff UI/task-transfer22/22 pass
+(194 distinct1.x checks). Both TypeScript/Vite builds pass319 modules with the
+existing bundle-size advisory. Both changed source modules and regression files
+match across release lines. Source publication remains pending at this entry. No extra model call,
+new transcript reader, SDK setting change or dependency is selected. Already
+failed handbacks are not automatically replayed or force-closed.
+
 ## 2026-12-12 — Production1.54.3 installed and verified
 
 Recorded 2026-12-12 09:52:56 CET after the updater's terminal result. The user explicitly

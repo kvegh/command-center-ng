@@ -9,7 +9,7 @@ does not provide multi-tenant isolation. Agent tabs organize projects and
 conversations, not different human users. Additional reverse-proxy logins do not
 create isolated CCNG accounts or workspaces.
 
-Fresh **2.1.4** installations use `~/ccng-wd/{codex,claude,mistral,gemini}`
+Fresh **2.1.5** installations use `~/ccng-wd/{codex,claude,mistral,gemini}`
 for provider state and `~/ccng-wd/projects` for shared project directories. CCNG
 creates missing project folders safely within that root. The Linux account and
 native permission controls still govern access; these folders do not isolate
@@ -123,8 +123,10 @@ questions and approvals remain visible. See [chat display and typing](docs/usage
 - Write multiline messages on mobile with Enter for newlines and the Send button
   for sending; desktop keeps Enter to send and Shift+Enter for newlines.
 - Branch a Codex or Claude conversation, then hand tasks and a summary back to its parent.
-  **Branch here** first lets you choose a short topic, names the child `Branch <topic>`,
+  **Branch here** suggests substantive topics from the selected reply and nearby conversation,
+  lets you edit the topic, names the child `Branch <topic>`,
   and requests only a greeting before it waits for your direction.
+  Claude handback waits for the parent turn boundary and verifies native receipt before closing.
 - See linked Beads tasks with input needs and blockers first, conditional On hold states and optional native browser task notifications.
   Open ordinary tasks to read their recorded context and blocker notes directly;
   actual questions retain their separate Needed/Why answer prompts.

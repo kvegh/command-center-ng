@@ -1,5 +1,39 @@
 # Design decisions history
 
+## 2026-12-12 — Improve branch topics and preserve verifiable Claude handback
+
+Recorded 2026-12-12 11:40:33 CET; exact user-message times are unavailable. The user supplied a
+new topic-mismatch example, then requested repair of a Claude handback whose
+parent received the summary while the branch retained an unconfirmed receipt.
+Both maintained source lines receive these corrections. Deployment remains a
+separate action; the earlier production update does not authorize another one.
+
+For topics, keep the existing local extractor. Skip generic headings and
+acknowledgments, retain substantive sentences after them, and consider at most
+12 prior messages while excluding later messages, internal notices, subagent
+activity and fenced code. Prefer meaningful headings and shorten whole words
+within60 characters. Offer fewer candidates instead of generic filler; keep the
+editable topic and all native cutoff/title/greeting/wait controls. This fixes the
+observed structural cause without a semantic-model request, service or dependency.
+It cannot infer an intended topic absent from the available context.
+
+For Claude handback, native mid-turn injection can persist as an attachment,
+which the SDK's user-message history does not return as the exact receipt the
+handoff requires. Use the existing SDK's documented `priority: 'later'` input
+mode so the summary starts after the current parent turn and yields a verifiable
+normal user receipt. Retain the configured bounded handback window for Claude,
+rather than the independent10-second cap; Codex keeps its existing bound. This
+preserves parent work and exact persisted message identity/full text. It never
+substitutes an optimistic echo, text-only match, duplicate input or forced close.
+
+A raw-transcript fallback or internal SDK environment override adds complexity
+and would bypass the supported session reader. Neither is added to CCNG. Existing SDK
+input sequencing is sufficient, so no new reader/store/API/provider is selected.
+The user may close an ordinary branch tab while native history stays preserved;
+this does not itself confirm parent delivery or authorize this worker to retry.
+
+Implementation: pending this 2.1.5 implementation commit.
+
 ## 2026-12-12 — Maintain features and fixes on both release lines
 
 Recorded 2026-12-12 09:44:41 CET; exact user-message time is unavailable. The user

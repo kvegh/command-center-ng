@@ -28,7 +28,7 @@ async function until(check) {
 }
 
 async function fixture(options = {}) {
-  const queries = new Map(), inputs = [], events = [], controls = [], rpcCalls = [], links = [], external = new Set();
+  const queries = new Map(), inputs = [], events = [], controls = [], rpcCalls = [], links = [], external = new Set(), deferredParentInputs = [];
   const sessions = new Map([branchNativeId, parentNativeId].map(sessionId => [sessionId, {
     info: { sessionId, cwd: tmpdir(), summary: sessionId === branchNativeId ? 'Explore branch' : 'Parent project' }, messages: []
   }]));
@@ -69,6 +69,18 @@ async function fixture(options = {}) {
       query.driver = (async () => {
         for await (const input of params.prompt) {
           inputs.push({ nativeId: query.nativeId, input }); events.push(['input', query.nativeId, input.uuid]);
+          if (options.parentTurnReceipt && query.nativeId === parentNativeId && input.message.content.startsWith('Branch summary from "')) {
+            // Native mid-turn injection can reach the model as an attachment,
+            // without a canonical user row in getSessionMessages. Later-priority
+            // input receives its own persisted user row after the current turn.
+            if (input.priority === 'later') deferredParentInputs.push({ query, input });
+            else {
+              events.push(['attachment', query.nativeId, input.uuid]);
+              query.push({ type: 'attachment', session_id: query.nativeId, uuid: input.uuid,
+                attachment: { type: 'queued_command', content: input.message.content } });
+            }
+            continue;
+          }
           echo(query, input, !(query.nativeId === parentNativeId && options.noParentReceipt));
           const checkpoint = input.message.content.startsWith(HANDOFF_CHECKPOINT_REQUEST);
           if (query.nativeId === parentNativeId || (options.holdInitial && input.message.content === 'Existing branch work.') || (options.holdCheckpoint && checkpoint)) continue;
@@ -101,6 +113,7 @@ async function fixture(options = {}) {
   const branch = await workspace.open(branchId), parent = await workspace.open(parentId);
   branch.parentId = parentId;
   return { workspace, runtime, sdk, branch, parent, queries, inputs, events, controls, rpcCalls, links, sessions, tasks, originalTasks, external, complete,
+    releaseParentInputs() { for (const { query, input } of deferredParentInputs.splice(0)) echo(query, input); },
     async done() { const job = workspace.returnJobs.get(branchId); if (job) await job; },
     async close() { await runtime.shutdown(); await Promise.all([...queries.values()].map(query => query.driver)); }
   };
@@ -150,6 +163,75 @@ test('Claude queued parent input without persisted receipt retains the branch an
     assert.equal(f.workspace.agents.has(branchId), false, f.branch.handoff?.error);
     assert.equal(f.inputs.length, 3); assert.deepEqual(f.controls, []); assert.deepEqual(f.rpcCalls, []);
   } finally { await f.close(); }
+});
+
+test('Claude parent receipt delayed beyond ten seconds still closes once, only after exact persisted delivery', async t => {
+  const f = await fixture({ noParentReceipt: true, timeout: 20_000 });
+  let now = Date.now(), delayed = false, persistTimer;
+  t.mock.method(Date, 'now', () => now);
+  const readMessages = f.sdk.getSessionMessages;
+  f.sdk.getSessionMessages = async (id, options) => {
+    const delivery = f.inputs.find(item => item.nativeId === parentNativeId && item.input.message.content.startsWith('Branch summary from "'));
+    if (id === parentNativeId && delivery && !delayed) {
+      delayed = true;
+      assert.equal(f.parent.thread.status.type, 'active', 'the parent handoff turn may run while its receipt is being persisted');
+      assert.equal(f.workspace.agents.has(branchId), true);
+      assert.equal(f.queries.get(branchNativeId).closeFromEof, undefined, 'a live input echo alone cannot close the branch');
+      // Advance the deadline clock without spending ten seconds in this test.
+      // The persisted chain appears only on a later native-history read.
+      now += 11_000;
+      persistTimer = setTimeout(() => {
+        f.sessions.get(parentNativeId).messages.push(structuredClone(delivery.input));
+        f.events.push(['persist', parentNativeId, delivery.input.uuid]);
+      }, 0);
+      return [];
+    }
+    return readMessages(id, options);
+  };
+  try {
+    f.workspace.startHandoff(branchId); await f.done();
+    assert.equal(delayed, true, 'the regression exercises receipt latency beyond the former short deadline');
+    assert.equal(f.workspace.agents.has(branchId), false, f.branch.handoff?.error);
+    const deliveries = f.inputs.filter(item => item.nativeId === parentNativeId && item.input.message.content.startsWith('Branch summary from "'));
+    assert.equal(deliveries.length, 1, 'waiting longer never resends accepted parent input');
+    assert.equal(f.inputs.filter(item => item.nativeId === branchNativeId).length, 2, 'checkpoint and summary run only once');
+    const persisted = f.events.findIndex(event => event[0] === 'persist' && event[1] === parentNativeId);
+    const closed = f.events.findIndex(event => event[0] === 'eof' && event[1] === branchNativeId);
+    assert.ok(persisted >= 0 && closed > persisted, 'exact persisted delivery must precede closure');
+    assert.equal(f.runtime.runs.has(parentId), true, 'parent work is not interrupted or forced idle');
+    assert.deepEqual(f.controls, []); assert.deepEqual(f.rpcCalls, []);
+  } finally { clearTimeout(persistTimer); await f.close(); }
+});
+
+test('Claude active parent receives one later-priority handoff as its own persisted user input, not a mid-turn attachment', async () => {
+  const f = await fixture({ parentTurnReceipt: true });
+  try {
+    await f.workspace.send(parentId, 'Existing parent work.');
+    await until(() => f.inputs.some(item => item.nativeId === parentNativeId));
+    const original = f.inputs.find(item => item.nativeId === parentNativeId).input;
+    f.workspace.startHandoff(branchId);
+    await until(() => f.inputs.some(item => item.nativeId === parentNativeId && item.input.message.content.startsWith('Branch summary from "')));
+    const delivery = f.inputs.find(item => item.nativeId === parentNativeId && item.input.message.content.startsWith('Branch summary from "')).input;
+    assert.equal(f.parent.handoffCompletedSequence || 0, 0, 'existing parent work is allowed to continue');
+    assert.equal(f.sessions.get(parentNativeId).messages.some(message => message.uuid === delivery.uuid), false);
+    assert.equal(f.workspace.agents.has(branchId), true, 'queue acceptance cannot close the branch');
+    assert.equal(f.queries.get(branchNativeId).closeFromEof, undefined);
+    assert.deepEqual(f.controls, []);
+
+    f.complete(f.queries.get(parentNativeId), original, 'Existing parent work completed.');
+    await until(() => f.parent.handoffCompletedSequence === 1);
+    f.releaseParentInputs();
+    await f.done();
+    assert.equal(f.workspace.agents.has(branchId), false, f.branch.handoff?.error);
+    assert.equal(delivery.priority, 'later', 'default/next priority injects into the current turn and cannot provide this canonical receipt');
+    assert.equal(f.inputs.filter(item => item.nativeId === parentNativeId && item.input.message.content.startsWith('Branch summary from "')).length, 1);
+    assert.equal(f.events.some(event => event[0] === 'attachment'), false, 'the handoff bypasses mid-turn attachment delivery');
+    const persisted = f.events.findIndex(event => event[0] === 'persist' && event[1] === parentNativeId && event[2] === delivery.uuid);
+    const closed = f.events.findIndex(event => event[0] === 'eof' && event[1] === branchNativeId);
+    assert.ok(persisted >= 0 && closed > persisted, 'exact canonical user receipt precedes branch closure');
+    assert.equal(f.runtime.runs.has(parentId), true);
+    assert.deepEqual(f.controls, []); assert.deepEqual(f.rpcCalls, []);
+  } finally { await f.done(); await f.close(); }
 });
 
 test('Claude active branch work finishes before a checkpoint is enqueued, without interrupting it', async () => {
