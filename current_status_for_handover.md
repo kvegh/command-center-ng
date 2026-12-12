@@ -2,6 +2,8 @@
 
 ## 2026-12-12 — Retained question visibility correction
 
+Implementation: `6d637b1afaeb12d9db65fb0f224ec2589023ac6f`.
+
 Prepared 2026-12-12 18:31:48 CET. Source **1.54.5** reveals the selected worker's
 questions inside the existing desktop sidebar when selecting that chat or when
 a new request identity arrives. Ordinary snapshots leave the sidebar reading
