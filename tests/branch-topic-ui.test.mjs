@@ -138,3 +138,109 @@ test('main opens topic selection before per-reply forking and leaves composer Br
   assert.match(main, /blocked: !!\(dialog \|\| branchTopic/);
   assert.match(main, /if \(!update\.pending[^\n]*\|\| branchTopic/);
 });
+
+function exampleTopics(before, reply, after = []) {
+  const chat = { id: 'example-source', name: 'Example deployment', cwd: '/example/project', provider: 'claude', messages: [
+    ...before, message('chosen-reply', 'assistant', reply, true), ...after,
+  ] };
+  return { chat, result: branchTopicContext(chat, 'chosen-reply') };
+}
+const genericSuggestion = /^(?:okay|ok|yes|no|ready|thanks|summary|overview|details|caveats|what then changes|my memory note|proposal(?:\s*\(simplest\))?)[\s:!?.]*$/i;
+
+test('generic section labels and an acknowledgment do not crowd out the substantive deployment request', () => {
+  const { result } = exampleTopics([
+    message('request', 'user', 'Okay. Include deployment templates on the primary controller. Keep the target controller configurable.'),
+  ], '**Caveats:**\nPreserve the existing controller.\n\n**What then changes:**\nReuse the current deployment chain.\n\n**My memory note**\nRecord the agreed configuration.');
+  assert.ok(result.topics.length > 0);
+  assert.ok(result.topics.some(topic => /deployment templates/i.test(topic)), 'the request after Okay remains available');
+  assert.ok(result.topics.every(topic => !genericSuggestion.test(topic)), 'section labels are not useful branch topics');
+});
+
+test('generic bold labels retain the substantive content on the same line', () => {
+  const { result } = exampleTopics([], '**Proposal (simplest):** Reuse the deployment workflow.\n**Caveats:** Preserve controller authentication.');
+  assert.ok(result.topics.some(topic => /deployment workflow/i.test(topic)));
+  assert.ok(result.topics.some(topic => /controller authentication/i.test(topic)));
+  assert.ok(result.topics.every(topic => !genericSuggestion.test(topic)));
+});
+
+test('a recent substantive issue remains available behind an acknowledgment-only follow-up', () => {
+  const { result } = exampleTopics([
+    message('issue', 'user', 'Investigate the controller deployment timeout.'),
+    message('explanation', 'assistant', 'The existing workflow needs inspection.'),
+    message('acknowledgment', 'user', 'Okay.'),
+  ], '## Summary\nReady.');
+  assert.ok(result.topics.some(topic => /deployment timeout/i.test(topic)));
+  assert.ok(result.topics.every(topic => !genericSuggestion.test(topic)));
+});
+
+test('local topic suggestions ignore internal notices, subagent text and later parent messages', () => {
+  for (const flag of ['internalReport', 'internalReportControl', 'internalCoordinatorEvent', 'internalTaskPing']) {
+    const { result } = exampleTopics([
+      message('request', 'user', 'Investigate the deployment timeout.'),
+      { ...message('internal-notice', 'user', 'Internal routing investigation'), [flag]: true },
+      { ...message('subagent-note', 'assistant', 'Subagent transport investigation'), subagent: { id: 'example-child' } },
+    ], '## Summary\nOkay.', [
+      message('future-request', 'user', 'Future unrelated repository migration'),
+      message('future-reply', 'assistant', '## Future migration', true),
+    ]);
+    assert.ok(result.topics.some(topic => /deployment timeout/i.test(topic)), flag);
+    assert.doesNotMatch(JSON.stringify(result.topics), /internal routing|subagent transport|future|migration/i, flag);
+    assert.doesNotMatch(result.reply, /future|migration/i, 'the captured reply still ends at its selected cutoff');
+  }
+});
+
+test('backtick and tilde fenced commands cannot become topic suggestions from reply or prior requests', () => {
+  const { result } = exampleTopics([
+    message('request', 'user', '```sh\n# Hidden user command\n```\nInvestigate the deployment timeout.'),
+  ], '~~~sh\n## Hidden tilde command\n~~~\n```sh\n## Hidden backtick command\n```\n## Summary\nOkay.');
+  assert.ok(result.topics.some(topic => /deployment timeout/i.test(topic)));
+  assert.doesNotMatch(JSON.stringify(result.topics), /hidden|command|~~~|```/i);
+});
+
+test('meaningful headings remain first and punctuation or case variants do not consume extra slots', () => {
+  const { result } = exampleTopics([
+    message('request', 'user', 'Investigate controller targeting.'),
+  ], '## Deployment timeout:\nInspect stalled jobs.\n### deployment TIMEOUT\nPreserve the existing job.\n## Controller targeting\nKeep the target configurable.');
+  assert.match(result.topics[0], /^deployment timeout:?$/i);
+  assert.ok(result.topics.some(topic => /controller targeting/i.test(topic)));
+  assert.equal(result.topics.filter(topic => /^deployment timeout:?$/i.test(topic)).length, 1, 'one topic should not occupy several choices');
+});
+
+test('a distinguishing subject beyond seven words survives when the topic fits the existing character limit', () => {
+  const request = 'Review the slow controller job for a deployment timeout';
+  assert.ok(request.length <= 60);
+  const { result } = exampleTopics([message('request', 'user', request)], '## Summary\nOkay.');
+  assert.ok(result.topics.some(topic => /deployment timeout/i.test(topic)), 'do not truncate away the requested issue solely at word seven');
+});
+
+test('long local candidates end at a complete word and preserve the original source objects', () => {
+  const request = 'Controller deployment timeout diagnosis with extraordinarilylongtrailingidentifier';
+  const { chat, result } = exampleTopics([message('request', 'user', request)], '## Summary\nOkay.');
+  const before = structuredClone(chat);
+  assert.ok(result.topics.length > 0);
+  for (const topic of result.topics) {
+    assert.ok(topic.length <= 60);
+    assert.equal(validBranchTopic(topic), true);
+    assert.ok(request.startsWith(topic));
+    assert.match(request.slice(topic.length), /^\s|^$/, 'the remainder starts at a word boundary');
+  }
+  branchTopicContext(chat, 'chosen-reply');
+  assert.deepEqual(chat, before);
+});
+
+test('unhelpful conversations offer no filler and old subjects outside the bounded recent context stay excluded', () => {
+  const recent = Array.from({ length: 32 }, (_, index) => message('recent-' + index, 'activity', 'Activity metadata'));
+  const { result } = exampleTopics([
+    message('ancient-request', 'user', 'Ancient unrelated repository migration'), ...recent,
+    message('acknowledgment', 'user', 'Okay.'),
+  ], '## Caveats:\nOkay.\n## What then changes:\nReady.\n## My memory note\nOkay.');
+  assert.deepEqual(result.topics, [], 'omit filler instead of filling the four suggestion slots');
+});
+
+test('substantive Unicode topic text remains usable without inventing a missing subject', () => {
+  const request = 'Časový limit nasazení řadiče';
+  const { result } = exampleTopics([message('request', 'user', request)], '## Summary\nOkay.');
+  assert.ok(result.topics.includes(request));
+  assert.ok(result.topics.every(validBranchTopic));
+  assert.doesNotMatch(JSON.stringify(result.topics), /timeout/i, 'local extraction does not translate or infer an absent topic');
+});

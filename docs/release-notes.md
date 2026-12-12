@@ -3,6 +3,18 @@
 The [README](../README.md) is for installation and first use. These notes keep
 version history separate from current [usage](usage.md).
 
+## 1.54.4 — Improve branch topics and Claude handback
+
+Branch here skips generic headings and acknowledgments such as “Caveats” and
+“Okay.” Suggestions retain the request after an acknowledgment and use nearby
+earlier conversation when useful. Names stay editable and are shortened at word
+boundaries. If no useful candidate is found, enter a topic directly.
+
+Claude handback delivers the parent summary after its current turn ends, so
+native delivery can be verified before closing the branch. Receipt checking uses
+the existing bounded handback window instead of stopping after ten seconds. A
+queued echo alone still cannot close a branch or trigger duplicate delivery.
+
 ## 1.54.3 — Recover after returning to the browser
 
 Returning to CCNG after switching apps rebuilds the browser connection and checks

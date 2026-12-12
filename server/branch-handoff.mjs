@@ -296,7 +296,10 @@ export class BranchHandoffs {
         try {
           if (parent.provider === 'claude') {
             record.claudeDeliveryId ||= randomUUID();
-            await w.claude.send(parent, text, { clientMessageId: record.claudeDeliveryId, internal: true, instructions: Object.values(context).map(part => part.value).join('\n\n'),
+            // Default/next input can become a mid-turn attachment rather than
+            // a persisted user message. Native later priority gives the summary
+            // its own turn after current parent work, preserving exact receipt.
+            await w.claude.send(parent, text, { clientMessageId: record.claudeDeliveryId, internal: true, priority: 'later', instructions: Object.values(context).map(part => part.value).join('\n\n'),
               stillOpen: () => w.agents.get(parent.id) === parent && !attention(parent) && this.deliveringParents.get(parent.id) === branch.id });
           } else {
             const params = { threadId: parent.id, input: [{ type: 'text', text, text_elements: [] }], clientUserMessageId: record.clientId };
@@ -314,7 +317,12 @@ export class BranchHandoffs {
           }
           if (!await this.received(parent.id, record)) throw fail(`Parent delivery is uncertain; no automatic resend. ${error.message}`);
         }
-        await this.until(branch, () => this.received(parent.id, record), 'Exact parent receipt is still unconfirmed.', Math.min(this.timeout, 10_000));
+        // An active Claude parent may queue input behind its current work. Use
+        // the existing bounded handback window instead of failing after ten
+        // seconds; only its exact persisted receipt can permit branch closure.
+        const receiptTimeout = parent.provider === 'claude' ? this.timeout : Math.min(this.timeout, 10_000);
+        if (parent.provider === 'claude') this.state(branch, record, 'sending', 'Waiting for Claude to receive the summary. Earlier parent work may still be running; this branch stays open until receipt is verified.');
+        await this.until(branch, () => this.received(parent.id, record), 'Exact parent receipt is still unconfirmed.', receiptTimeout);
         record.delivered = true;
       }
     }

@@ -116,8 +116,10 @@ questions and approvals remain visible. See [chat display and typing](docs/usage
 - Write multiline messages on mobile with Enter for newlines and the Send button
   for sending; desktop keeps Enter to send and Shift+Enter for newlines.
 - Branch a Codex or Claude conversation, then hand tasks and a summary back to its parent.
-  **Branch here** first lets you choose a short topic, names the child `Branch <topic>`,
+  **Branch here** suggests substantive topics from the selected reply and nearby conversation,
+  lets you edit the topic, names the child `Branch <topic>`,
   and requests only a greeting before it waits for your direction.
+  Claude handback waits for the parent turn boundary and verifies native receipt before closing.
 - See linked Beads tasks with input needs and blockers first, conditional On hold states and optional native browser task notifications.
   Open ordinary tasks to read their recorded context and blocker notes directly;
   actual questions retain their separate Needed/Why answer prompts.

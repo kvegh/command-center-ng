@@ -394,7 +394,15 @@ Actual mode confirmation and native controls remain authoritative.
 
 **Branch here**, beside a completed Codex or Claude reply, first opens a topic
 popup. Choose a suggested short topic or edit it. Suggestions come from the
-selected reply and nearby conversation text, without a separate model request.
+selected reply and nearby earlier conversation text, without a separate model
+request. Specific reply headings take priority; generic section labels and short
+acknowledgments are skipped. The request after “Okay.” is still considered.
+Lookback is bounded to the 12 messages preceding the selected reply. Internal
+notices, subagent messages, activity and fenced code are excluded from suggestions;
+later messages are never used. Topics retain whole words within 60 characters.
+These are local text suggestions, not semantic summaries: a topic absent from the
+available context cannot be inferred. Edit the topic when needed; an empty result
+asks for a name rather than filling the list with generic labels.
 The popup shows source context and the proposed `Branch <topic>` tab title.
 Cancel leaves the source unchanged and creates no child.
 
@@ -448,6 +456,15 @@ or answer a pending request. Resolve any request in its originating chat.
 Every branch task is linked to the parent without changing its state, owner,
 dependencies or existing branch association. The parent receives the summary
 and a reference to the full native branch history and original task records.
+For a Claude parent, the summary waits until the current turn finishes and then
+starts a separate turn. This uses the SDK's supported `priority: 'later'` input
+mode ([SDK input priorities](https://code.claude.com/docs/en/agent-sdk/typescript#sdkusermessage)):
+mid-turn injection can persist as an attachment which the SDK's ordinary
+user-message history does not expose as a verifiable receipt. Receipt checking
+uses the existing configured handback window (30 minutes by default), rather
+than an independent ten-second limit. Parent work and pending requests remain
+protected; only the exact persisted message identity and full text confirm
+receipt. No optimistic echo, queue acknowledgment or text-only match suffices.
 Only after native receipt and fresh safety/task checks does CCNG remove the
 branch tab. Codex archives its native branch. Claude has no native archive API:
 CCNG ends input to its verified idle managed process, confirms process completion
