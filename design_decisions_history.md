@@ -22,7 +22,8 @@ existing 1.x production installation; that specific request does not become a
 general deployment, application/native-restart or migration permission. Protected
 configuration, native requests, pauses/stops and existing access controls remain.
 
-Implementation reference: pending the policy-documentation commit.
+Policy implementation: `676420c747b414d0c1afac8b936b05229da113c9` (documentation only).
+Compatible1.x browser implementation: `6f6a50edace70bbf1bc5caca27c554a2eeed3e60` (1.54.3).
 
 ## 2026-12-12 — Recover browser transport after a suspended page returns
 

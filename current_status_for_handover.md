@@ -2,6 +2,10 @@
 
 ## 2026-12-12 — Both CCNG release lines receive features and fixes
 
+Implementation references: policy `676420c747b414d0c1afac8b936b05229da113c9`;1.x browser fix
+`6f6a50edace70bbf1bc5caca27c554a2eeed3e60` (1.54.3). Both source lines are ready for publication;
+installed acceptance remains pending the authorized guarded update.
+
 Recorded 2026-12-12 09:47:27 CET. The user replaced the general1.x source freeze with
 maintained feature/fix development on both `main`2.x and `prod-1.x`1.x. Individual
 source-backport exceptions are no longer required. This is a CCNG-only rule;
