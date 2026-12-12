@@ -4336,3 +4336,22 @@ passed with the existing bundle-size advisory. Browser-check syntax and diff
 whitespace checks passed. Independent combined-diff review found no blocking
 issue. No deployed browser or actual affected-phone check was performed; the
 exact reported trigger and device acceptance remain unverified.
+
+
+## 2026-12-12 14:48:42 CET — Authorize production 1.54.4 maintenance
+
+The user explicitly approved updating the existing production installation to
+1.54.4. This is separate from the earlier source publication and does not select
+a 2.x migration. The approved payload is prod-1.x
+`97aef20aa6d9269ad8d38912c65093681e0521b8`, including implementation
+`b925dcfdc22d30c8759466e35111be92b2cf07e0` for branch-topic suggestions and
+Claude parent receipt scheduling. Keep the existing Claude-only two-minute
+quiet period, exact native receipt/no-resend checks, protected configuration,
+saved workspace and separate Codex daemon. Only the CCNG application service
+may restart; no provider restart, host reboot or credential change is included.
+
+The reported double nginx browser popup, followed by the separate application
+login, remains an unresolved proxy issue. The application session fix and this
+maintenance approval do not establish its resolution or authorize removal of
+either authentication layer. Final deployment evidence is recorded separately
+in the current handover document; approval alone is not successful deployment.
