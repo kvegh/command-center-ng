@@ -4093,3 +4093,29 @@ was observed to hide the form. No new store, API, dependency, model call or nati
 permission flow is introduced. This is a routine defect correction within the
 approved saved-question design, maintained on both release lines. Implementation: `4bb83a899a19234a0774c035a3cc8aea0f887fb0` (1.54.6). The user-approved
 temporary nginx diagnostics are separate; they do not authorize CCNG deployment.
+
+
+## 2026-12-12 21:32:33 CET — Keep task-check activity separate from ordinary work
+
+The user asked to fix both the internal-check activity flood and disappearing
+question cards. The card correction already exists in the preceding published
+source. For activity, the hidden trigger did not prevent its completed tools from
+joining an expanded ordinary action list. Keep those actions in a separate
+collapsed group, retaining original details and normal output/control records.
+
+Use existing typed task-ping input and native-turn provenance. Require the first
+loaded record to identify the check and no other user input in that turn; unknown
+or mixed steers remain ordinary. Only successful completed activity without
+question/subagent metadata is compacted. Do not select actions by message or
+command text, suppress meaningful replies/failures/running work, discard native
+history, change the check cadence or add another store/dispatcher. Separate group
+rendering keys prevent an expanded ordinary list from remaining expanded after
+verified background classification. This is a routine presentation correction in
+the existing activity component, maintained on both release lines. Implementation: `9c79c84d92ad5dd3efe06f8aa1159c457e1af08d` (1.54.7). Existing projected
+history does not attest full-turn completeness or exact per-input tool causation.
+Accept this bounded presentation limit because details, meaningful output and
+controls stay available; adding a new provenance store is unnecessary for the
+reported display defect. Do not claim every grouped command is merely a check.
+Production deployment
+remains separately authorized; the user's source-fix request is recorded distinctly
+from the unanswered installation proposal.
