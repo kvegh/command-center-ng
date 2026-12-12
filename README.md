@@ -9,7 +9,7 @@ does not provide multi-tenant isolation. Agent tabs organize projects and
 conversations, not different human users. Additional reverse-proxy logins do not
 create isolated CCNG accounts or workspaces.
 
-Fresh **2.1.7** installations use `~/ccng-wd/{codex,claude,mistral,gemini}`
+Fresh **2.1.8** installations use `~/ccng-wd/{codex,claude,mistral,gemini}`
 for provider state and `~/ccng-wd/projects` for shared project directories. CCNG
 creates missing project folders safely within that root. The Linux account and
 native permission controls still govern access; these folders do not isolate
@@ -84,7 +84,9 @@ the same optional source through protected deployment inputs. See
 
 Ordinary draft edits reuse the existing rendered message list and unchanged
 Markdown/timestamp rendering. Live message,
-status and request updates still render normally. Verified Claude task notices
+status and request updates still render normally. Completed background-check
+activity has its own collapsed group, separate from ordinary actions. Findings,
+failures, running work and question controls stay visible. Verified Claude task notices
 appear as collapsed activity with readable headings and original details; genuine
 user XML remains user text. Forwarded Claude subagent messages carry a native-source
 label so their progress is distinguishable from the parent agent. Show or hide
@@ -455,6 +457,24 @@ application/native restart or migration authority; each uses its separately
 authorized scope. `v2.0.0` identifies one release commit, independently of branch
 names. The obsolete `2.0.0-beta` branch is retired.
 
+
+### Deployed background-check activity
+
+Use an authorized existing test chat containing recorded background-check-only
+turns. Sign in through the established protected browser login and reload to
+observe the initial collapsed state. Do not create a native approval or start a
+model turn for this check. Run the contents of
+[verify-deployed-background-activity.js](tests/verify-deployed-background-activity.js)
+in that deployed browser's console.
+
+Expected: JSON `PASS`; the background group starts closed, its original action
+details can be expanded, and prior disclosure state, focus and page scroll are
+restored. Existing conversation and question/input/control nodes stay intact.
+No message, approval answer, dismissal or backend request is sent. A missing
+background group fails explicitly; select an existing suitable test history.
+This verifies the deployed disclosure DOM, not future scheduling or native answer
+processing. Actual deployed/browser results must be recorded separately from
+unit fixtures and builds.
 
 ### Deployed saved-question cards
 

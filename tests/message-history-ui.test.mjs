@@ -120,3 +120,21 @@ test('stable selection callbacks retain current modal guards and the selected ch
   assert.deepEqual(events, [['selected', 'worker-b'], ['focus', { preventScroll: true }], ['selection', 14, 14]]);
   assert.equal(input.value, 'Retained draft');
 });
+
+
+test('activity origin changes use a new disclosure key while repeated background updates retain it', () => {
+  let activity;
+  const find = node => {
+    if (ts.isJsxSelfClosingElement(node) && node.tagName.getText(ast) === 'ActivityGroup') activity = node;
+    ts.forEachChild(node, find);
+  }; find(ast);
+  assert.ok(activity, 'the real history renderer must contain the activity component');
+  const expression = name => activity.attributes.properties.find(property => property.name?.getText(ast) === name)?.initializer?.expression;
+  const key = group => evaluate(expression('key'), { group });
+  const ordinary = { id: 'existing-first-action', items: [{ id: 'existing-first-action' }] };
+  const background = { ...ordinary, backgroundCheck: true };
+  assert.notEqual(key(ordinary), key(background), 'an expanded ordinary disclosure cannot become an expanded background disclosure');
+  assert.equal(key(background), key({ ...background, items: [...background.items, { id: 'next-check-action' }] }), 'normal background updates keep their own stable disclosure identity');
+  assert.equal(evaluate(expression('backgroundCheck'), { group: background }), true);
+  assert.equal(evaluate(expression('backgroundCheck'), { group: ordinary }), undefined);
+});
