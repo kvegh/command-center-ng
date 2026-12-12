@@ -9,7 +9,7 @@ does not provide multi-tenant isolation. Agent tabs organize projects and
 conversations, not different human users. Additional reverse-proxy logins do not
 create isolated CCNG accounts or workspaces.
 
-Fresh **2.1.3** installations use `~/ccng-wd/{codex,claude,mistral,gemini}`
+Fresh **2.1.4** installations use `~/ccng-wd/{codex,claude,mistral,gemini}`
 for provider state and `~/ccng-wd/projects` for shared project directories. CCNG
 creates missing project folders safely within that root. The Linux account and
 native permission controls still govern access; these folders do not isolate
@@ -164,7 +164,7 @@ questions and approvals remain visible. See [chat display and typing](docs/usage
 - Save the open-agent list when creating, opening, branching or closing tabs;
   restore the same conversations after restart and reconnect when Codex starts later.
 - Reload an unloaded Codex conversation when sending input, preserving its saved history and native permissions.
-- Recover browser updates with a fresh workspace read before restoring Send, distinguish browser reconnection from native disconnection, and stream large histories with output backpressure. See [browser connection recovery](docs/usage.md#browser-connection-recovery).
+- Recover browser updates after returning from another app with a fresh workspace read before restoring Send, distinguish browser reconnection from native disconnection, and stream large histories with output backpressure. See [browser connection recovery](docs/usage.md#browser-connection-recovery).
 - Refresh the website automatically after a backend update/restart, saving text drafts first and waiting for unsent images or open forms.
 - Read Markdown, copy messages/code, and paste or attach images to a draft.
 - Keep desktop settings at the bottom of a full-height overview, with scrollable tasks and questions; task-list edges hand vertical scrolling to the sidebar.

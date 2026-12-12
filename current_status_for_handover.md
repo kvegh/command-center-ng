@@ -1,5 +1,26 @@
 # Current status for handover
 
+## 2026-12-12 — Browser foreground recovery source correction
+
+Prepared 2026-12-12 08:49 CET. Main **2.1.4** replaces a browser stream on return
+from a hidden page, persisted pageshow or a visible online event, then requires
+fresh authenticated state before restoring Send. State reads expire after 15
+seconds; obsolete reads are cancelled and cannot replace newer native questions.
+Recovery preserves drafts, native gates and unknown send outcomes. It never
+replays input or starts native work. The separate 2.1.3 installer fix is retained.
+
+Focused recovery, authentication, drafts, saved workspace, chat status and stream
+backpressure verification passed **94/94** checks; TypeScript/Vite build passed.
+The 13 new lifecycle regressions fail on pre-fix code while all 17 existing
+ordering cases still pass there. These are source/isolated-fixture results;
+actual Android Firefox app-switch behavior is not yet verified.
+
+The maintained 1.x source remains **1.54.2**. Its frozen-branch rule requires a
+new narrow backport decision; prior feature exceptions do not transfer. No
+installation, application restart, native restart or deployment occurred for
+this correction. Keep the separately verified production 1.54.2 state below
+distinct from this source candidate.
+
 ## 2026-12-12 — Unattended installer fix published
 
 Verified 2026-12-12 06:50:48 CET. The user explicitly approved publication of

@@ -3,6 +3,13 @@
 The [README](../README.md) is for installation and first use. These notes keep
 version history separate from current [usage](usage.md).
 
+## 2.1.4 — Recover after returning to the browser
+
+Returning to CCNG after switching apps rebuilds the browser connection and checks
+fresh workspace state before restoring Send. Unfinished connection checks expire
+so later recovery can proceed. Typed text and attached images remain in place;
+messages and approvals are never resent automatically.
+
 ## 2.1.3 — Keep Ansible installation unattended
 
 Ansible installation no longer waits for optional installer confirmations when
