@@ -2,6 +2,8 @@
 
 ## 2026-12-12 — Separate silent-check activity from ordinary actions
 
+Implementation: `449289ad4b5b95d13e73479cfa5f99a25d420630`.
+
 Prepared 2026-12-12 21:32:33 CET. Source **2.1.8** adds a conservative
 presentation correction for accumulated internal task-check tool activity.
 The internal trigger was already hidden, but its completed tools merged into an
@@ -23,8 +25,8 @@ modules with the existing bundle-size advisory. The616-action regression passes,
 and the real App key separates old ordinary/background disclosure state. Shared
 components/fixtures and authoritative versions match; no scheduler/backend/native
 input behavior changed. The deployed-browser verifier is version controlled and
-documented, but an actual deployed/browser run remains unperformed. Source is
-ready for publication. Last verified production remains1.54.4; source changes
+documented, but an actual deployed/browser run remains unperformed. Source checks are
+complete. Last verified production remains1.54.4; source changes
 do not themselves authorize its update or an application/native restart.
 
 ## 2026-12-12 — Keep captured questions at their original reply
