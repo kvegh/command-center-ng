@@ -1,10 +1,35 @@
 # Current status for handover
 
+## 2026-12-12 — Production1.54.3 installed and verified
+
+Recorded 2026-12-12 09:52:56 CET after the updater's terminal result. The user explicitly
+requested both-codebase CCNG feature development, the browser foreground recovery
+implementation, then production deployment with1.x. Both source lines are
+published: main2.1.4 and prod-1.x1.54.3. The earlier general1.x source freeze and
+per-feature source exceptions are superseded for CCNG only.
+
+Production installed exact1.54.3 payload
+`4455e144094359b7ac834e2328e2fc2bb37a060b`, containing implementation
+`6f6a50edace70bbf1bc5caca27c554a2eeed3e60`. The guarded updater completed
+09:49:11.940729–09:51:43.415118 CET after125.584 seconds of Claude-only quiet.
+Only CCNG restarted; native Codex daemon/profile/version, protected configuration
+and saved workspace were preserved. No provider restart, migration or reboot.
+Separate verification completed09:52:31.492162–09:52:59.124680 CET (27.633s):
+134 installed files match the exact selected tree, complete lockfile JSON matches
+(formatting normalization only), actual TLS/HTTPS/authentication gates and both
+served assets pass. The installed adapter verifies the same existing tracker
+across4 project directories. All19 installed-component suites pass373/373
+(8.975s), including lifecycle recovery, authentication, drafts and stream checks.
+Native providers are mocked in component fixtures; no model calls or live native
+inputs are manufactured. Physical Android Firefox app-switch acceptance remains
+unverified. Earlier1.54.2 installed state and source-only delivery below
+are historical, not the current installed version.
+
 ## 2026-12-12 — Both codebases maintained; browser recovery prepared
 
 Implementation references: policy `676420c747b414d0c1afac8b936b05229da113c9`;1.x browser fix
-`6f6a50edace70bbf1bc5caca27c554a2eeed3e60` (1.54.3). Both source lines are ready for publication;
-installed acceptance remains pending the authorized guarded update.
+`6f6a50edace70bbf1bc5caca27c554a2eeed3e60` (1.54.3). Both source lines were published and read back before deployment.
+The1.54.3 installed outcome is recorded above; physical-device acceptance is separate.
 
 Recorded 2026-12-12 09:46:11 CET. The user now requires CCNG features on both 1.x and2.x,
 superseding frozen1.x and individual source-backport exceptions. Preserve the
