@@ -4370,6 +4370,5 @@ that desktop container when needed. Preserve focus, page/chat position, section
 sizes, drafts and manual/native authority. Repeated snapshots do not follow the
 question continuously. Mobile retains its normal page layout. This is a routine
 visibility correction within the existing design, not new question storage or a
-native approval replay. The actual implementation commit reference is recorded
-in the following documentation commit. Publication and live deployment remain
+native approval replay. Implementation: `988ccdbf97cc5048122fd14c7596ed10810ba080`. Publication and live deployment remain
 separate; production1.54.4 is unchanged by source work.
