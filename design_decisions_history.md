@@ -1,5 +1,12 @@
 # Design decisions history
 
+## 2026-12-13 — Keep deferred TODOs brief
+
+The user requested high-level summaries only. Condense the nine newly transferred
+items while preserving their goals, essential holds, ownership and finish checks;
+application version and deferred execution remain unchanged.
+
+
 ## 2026-12-13 — Preserve deferred DNS and proxy lifecycle CaC
 
 Recorded 2026-12-13 14:38 CET; exact original user-message times are unavailable.
