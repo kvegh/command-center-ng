@@ -230,6 +230,11 @@ sets it (the app's protected-proxy mode). An optional
 registers native daemon startup after reboot, retaining that account's profile
 and tool PATH; registration leaves a running daemon intact.
 
+AAP deployment content uses the project label `ccng`, superseding
+`command-center-ng`. Its definitions and protected deployment inputs belong in
+the private `command-center-ng-secrets` companion. Applying labels changes AAP
+metadata; it does not launch the installer or restart an application.
+
 ## Protect access before first start
 
 **Protect browser-first password setup before exposing it.** That opt-in has no

@@ -1,5 +1,23 @@
 # Design decisions history
 
+## 2026-12-13 — Use ccng for AAP deployment grouping
+
+Recorded 2026-12-13 10:39:52 CET; the exact user-message time is unavailable.
+The user selected `ccng` as CCNG's AAP project label and confirmed that the
+selected project labels supersede their earlier names. The private companion's
+label definition and deployment job-template attachment therefore replace
+`command-center-ng` with `ccng`, using the existing shared CaC importer.
+This gives the deployment the same explicit project grouping convention as the
+other selected use cases without changing resource names or installation behavior.
+
+The companion owns the CaC correction and advances to 0.10.1. Application code,
+application version, deployment source selection, protected inputs and launch
+prompts stay unchanged. The retired standalone inventory remains absent; the
+calling use case owns the supplied inventory. Label metadata does not launch
+installation, restart an application or introduce another provisioner/importer.
+Label CaC implementation in the private companion: `79169e00096890b4150ce9c1b619164be87284f3`.
+
+
 ## 2026-12-13 — Reconcile the published refined peer review
 
 Recorded after 02:49:52 CET. Under the existing reciprocal-review authorization,
