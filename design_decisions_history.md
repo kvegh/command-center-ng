@@ -23,9 +23,11 @@ A database/history dump or second active tracker is unnecessary; concise deferre
 descriptions preserve intent, remaining work and resume boundaries. The transfer
 does not implement a feature, resolve an unanswered choice, select a target or
 credential source, approve an installation/deployment, or reopen postponed work.
-Application version remains 2.1.9. Documentation commit reference is pending until
-the prepared change is committed; no source publication or task closure is claimed
-by this entry.
+Application version remains 2.1.9. Documentation implementation
+`583ded830c3de3d4ea6638ac9676640262932380` was published to `main` and independently
+verified by fresh SSH remote read-back, recorded 2026-12-13 14:29:50 CET. This is
+documentation source delivery, not implementation or acceptance of the deferred
+features, deployment, or closure of their original task records.
 
 ## 2026-12-13 — Use ccng for AAP deployment grouping
 
