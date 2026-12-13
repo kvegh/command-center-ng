@@ -18,9 +18,12 @@ any later operational work. The documentation transfer selects no replacement
 architecture or new component and does not resume a held lane.
 
 This supplements the earlier repository-portability decision without copying
-the task database or making it the only source of project scope. Implementation
-and verified publication references are recorded after the documentation is
-committed and remotely checked; no live infrastructure result is claimed.
+the task database or making it the only source of project scope. Documentation
+implementation `8533e279db260a53ae9d518f8c971d72463cd4a0` was published through
+a normal fast-forward SSH push to `main`. A fresh independent remote branch
+lookup returned that exact implementation for `refs/heads/main`, collected by
+2026-12-13 14:39:31 CET. This is documentation source publication; no live
+infrastructure result or acceptance of the deferred work is claimed.
 
 
 ## 2026-12-13 — Preserve deferred work in the project repository
