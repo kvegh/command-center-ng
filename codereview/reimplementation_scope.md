@@ -6,7 +6,49 @@
 | Owner of decisions | The user. A rewrite and a new major version are user decisions (criticality 10). |
 | Source baseline | `main`, `0b5ec6e`; application version 2.1.9 |
 | Recorded by | Claude (Opus 5.5) |
-| Next step | Continue round one at **feature 11 (Tool groups)**. |
+| Next step | Continue round one at **feature 11 (Tool groups)**. See [How to continue](#how-to-continue). |
+
+## How to continue
+
+Read this section before the next step. It records how the user wants to work, as stated in
+the original discussion.
+
+1. **Read first:**
+   - this document;
+   - the latest entries in `design_decisions_history.md`;
+   - the live Beads record for round one (title "Round 1: rate CCNG features k/s/d for clean
+     reimplementation", status on hold). The record holds the current tracker state; this
+     document holds the method and the ratings.
+2. **One feature at a time.** Do not show the whole table. Present the next open feature only,
+   then wait for the answer.
+3. **Language:** plain, short English in the ASD-STE100 style. Use short sentences, active voice,
+   one fact in each sentence, and consistent terms.
+4. **For each feature, give:**
+   - the feature number and name, for example "Feature 11 of 55: Tool groups", and its group;
+   - **What it does:** what the user sees or gets, in 1–4 short sentences;
+   - **Size now:** the code and test lines from the table;
+   - **Recommendation:** k, s or d;
+   - **Reason:** 1–3 short sentences. Mention known defects from the code reviews when relevant;
+   - for **s**, the **simple version**: what stays and what goes;
+   - the question: "Your rating for feature N: k, s or d?"
+5. **Answers:** k = keep, s = simplify, d = drop. The user can add a condition, for example "d. We
+   always start in auto". Record the condition in the Note column.
+6. **After each answer:**
+   - confirm the rating in one line;
+   - add it to the table in §2 and to the Beads record notes;
+   - for an **s** answer, write the agreed simple version in the Note column;
+   - answer user questions before the next feature. For example, after feature 1 the user asked
+     whether so many tests are necessary; that led to the test rule proposal in §3.
+7. **Recommendations:**
+   - base them on a single-user demo and development tool;
+   - aim for KISS and necessity;
+   - say so honestly when the user's earlier decisions affect a recommendation, for example the
+     approved persistent logins for feature 47.
+8. **When the user pauses:** update this document (table, Note column, next step, progress log),
+   add the user decisions to `design_decisions_history.md`, set the Beads record on hold with the
+   next feature as the resume condition, and push.
+9. **After round one:** start round two (about 6–8 architecture and delivery questions, see §1)
+   and ask for an answer to the open test rule in §3.
 
 ## 1. Background
 
@@ -145,3 +187,4 @@ Recorded so a later reader need not compare four reports:
 | 2026-12-13, about 03:30 | Claude refined report and reciprocal review published (`c6a2c0f`). |
 | 2026-12-13, before 09:54 (exact time unknown) | Discussion: large reduction needs a feature-necessity review; user suggested a clean reimplementation; three-round method agreed. |
 | 2026-12-13 09:54 | Round one paused after feature 10 at the user's request. |
+| 2026-12-13 15:14 | Added "How to continue" (working method) so another chat can resume from the repository. |
