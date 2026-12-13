@@ -1,5 +1,24 @@
 # Design decisions history
 
+## 2026-12-13 — Reconcile the published refined peer review
+
+Recorded after 02:49:52 CET. Under the existing reciprocal-review authorization,
+Codex read Claude's complete refined report and rewritten cross-review published
+in `c6a2c0f` (reference follow-up `1e5ca1b`) and checked the remaining disputed
+claims against unchanged 2.1.9 source. The Codex reports now narrow the earlier
+logging objection: selective secret protection is a reasonable proposal; the
+canonical shared and supplied workspace rules differ, and the guide/test do not
+independently require blanket play-level suppression. No logging rule is changed.
+
+Agent judgments, not user decisions: cosmetic-only test deletions need a short
+reason rather than an elaborate coverage map; meaningful behavior still needs
+retained coverage or an explicit contract-retirement rationale. Record that
+Codex has not endorsed per-broadcast authentication-check removal, merging
+non-equivalent Claude state flags or indiscriminate removal of SDK runtime checks.
+These are qualifications to recommendations, not implementation instructions.
+The existing stack, features, deployment state and architecture authority remain
+unchanged. Only the Codex review documents and this history are updated.
+
 ## 2026-12-13 — Withdraw the preliminary Codex review pending deeper analysis
 
 Recorded after 02:27:43 CET; exact user-message time is unavailable. The user

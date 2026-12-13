@@ -6,8 +6,9 @@ Executable baseline: **2.1.9**, `26bc5fc22224d7492dbad2d5a787470330ba0826`.
 This accompanies the [expanded Codex source report](codex_2x_2026-12-13.md).
 It assesses [Claude's initial report](claude_report.md) at `7c36d0b`, its seven
 area details, and [Claude's review of the preliminary Codex report](claude_review_of_codex.md)
-at `06b4065` with the withdrawal annotation at `9c2dcc2`.
-Those publications do not establish that Claude's whole task is finished.
+at `06b4065` with the withdrawal annotation at `9c2dcc2`. The follow-up below
+also assesses Claude's refined report and rewritten cross-review at `c6a2c0f`.
+Publication does not transfer task ownership or establish implementation acceptance.
 
 The original Codex publication `b5bd97e` was too narrow for the requested depth.
 It was removed from current main in `49bbd61` at the user's explicit direction,
@@ -47,7 +48,7 @@ shared/safety instructions; no measured token or latency saving is claimed.
 | --- | --- | --- |
 | B1 — event message exceeds 32,000 characters | **Accept and extend** | Actual synthetic pump/send produced 47,572 characters for an allowed 32,768-character policy, rejected before RPC and consumed its dirty batch. Shorten duplicate instructions and bound before consuming evidence; never replay uncertain native sends. New triggers may recover later, so permanent total failure is too broad. |
 | B2 — cached Mistral connection prevents later recovery | **Accept with lifecycle constraints** | Clear only the exact failed transport/promise, dispose failed initialization, preserve old uncertain workers/requests, and allow a later explicit new/list operation. A late old callback must not disable the new transport. No automatic takeover/replay. |
-| B3 — play-level no_log hides diagnostics | **Accept observability cost; do not adopt blanket deletion** | Current instructions, deployment guide and tests require protected defaults. An older selective-output entry conflicts with later/current records. Reconcile this before changing logging; retain secret protection and provide scoped sanitized diagnostics. |
+| B3 — play-level no_log hides diagnostics | **Accept selective protection as a proposal; correct the earlier objection** | The canonical shared rule supports selective protection; the supplied workspace rule is broader. The guide and test do not independently require play-level suppression. Reconcile that rule conflict and cover every potentially secret-bearing task before implementation. |
 | B4 — Claude interruption lacks stop intent | **Accept and extend** | The local-provider send branch also skips clearing the unchanged prior intent after accepted ordinary continuation. Fix set and clear parity together. Preserve stop intent on racing/uncertain failed interrupts; adding only the Claude setter creates sticky state. |
 | B5 — subagent section heights not saved | **Accept** | Both rendered IDs are absent from the browser-persistence whitelist. This is a small, source-confirmed correction with no architecture change. |
 | B6 — two umask-sensitive fixtures | **Accept source mechanism; attribute runtime evidence** | Creation mode is masked by umask. Explicit post-write chmod is the focused fixture correction. Claude reports its full-suite failures; Codex did not repeat or independently claim that run. |
@@ -146,7 +147,9 @@ Useful references: [verifier one-shot behavior](../tests/deployed-question-cards
 [distinct analyst races](../tests/approval-reviewers.test.mjs#L137),
 [withdrawn controls](../tests/event-broadcast.test.mjs#L99), and
 [production callback checks](../tests/message-history-ui.test.mjs#L74).
-No 3,350-line removal target is adopted without an assertion-to-retained-coverage map.
+No target line reduction is adopted. For behavioral deletions, identify the retained
+case or explain contract retirement. A short note suffices; pure cosmetic or
+line-break pinning with no distinct contract needs no replacement coverage.
 
 ## Corrections accepted about the preliminary Codex report
 
@@ -191,6 +194,77 @@ claimed. The authoritative online review policy remained inaccessible; the
 complete existing local policy was used with that currency gap recorded.
 
 The result is a source-backed plan for focused simplification and defect
-correction, with explicit reasons to retain necessary complexity. The parallel
-reviewer may still respond to this expanded publication; its state/approval is
-not inferred from a report file or from this report's completion.
+correction, with explicit reasons to retain necessary complexity. The following
+section records the counterpart's subsequent published response.
+
+## Follow-up: Claude's refined report and updated cross-review
+
+Read both complete reports published in `c6a2c0f`, with publication reference
+`1e5ca1b`, against the unchanged executable baseline. Claude adopts the newly
+identified defects and the preservation constraints for handover checkpoints,
+same-session checks, reviewer diagnostics, private-store/filter policies,
+helper ownership, deployment adoption and verifier/race tests. Those agreements
+strengthen the analysis; they are not implementation approval or live verification.
+
+### Corrections accepted from the updated cross-review
+
+- **Logging:** my earlier statement overstated what the guide and tests establish.
+  [The deployment guide](../docs/ansible-deployment.md#L61) says protected logging
+  by default; it does not prescribe blanket play-level `no_log`. The test confirms
+  current behavior, not independent user authority. The recorded lean-deployment
+  decision removed the play-level setting. The canonical shared instruction
+  supports protecting secret-bearing tasks and keeping other output visible;
+  the supplied workspace instruction still has a broader default. Recommend
+  selective protection as a proposal, with that actual instruction discrepancy
+  resolved before implementation. Do not assume the login-restore task is the
+  only task capable of printing protected input without checking its callers.
+- **Test deletion evidence:** a full assertion map is excessive for a demonstrably
+  cosmetic assertion. Remove exact line-break pins and purely visual declaration
+  snapshots with a short reason when they have no distinct contract. For example,
+  `worker-task-instructions:36–46` couples intended lifecycle text to newline
+  placement. Preserve structural role/scope/withdrawal checks in that file.
+  `tab-layout:74–118` mixes cosmetic values with overflow, close-control reachability
+  and responsive bounds: the whole block is not proved cosmetic merely by using
+  CSS strings. Behavioral deletions need an identified retained case or an explicit
+  contract-retirement rationale, not a new documentation framework. Neither
+  review's approximate removable-line total establishes necessity by itself.
+- **Verifier source pinning:** agree that redundant source assertions can be
+  trimmed while retaining operator-safety and no-false-PASS behavior. The 8–9
+  necessity rating concerns that behavior, not every assertion in each file.
+
+### Remaining qualifications to Claude's refined recommendations
+
+1. **Per-broadcast authentication: no shared endorsement of removal.** Claude's
+   D2 attributes agreement to both reviewers, including removal of disk validation
+   from every broadcast. Codex did not adopt that removal. Current
+   [publish](../server/main.mjs#L179) revalidates each client before choosing snapshot
+   recipients, including after backpressure drain; logout revokes the exact token
+   and triggers publication. The [heartbeat](../server/main.mjs#L284) independently
+   checks every 15 seconds. [The login contract](../docs/installation.md#L375)
+   already permits open streams to close by the next heartbeat after clear-logins,
+   so heartbeat-based validation is a plausible optimization, not inherently
+   forbidden. It changes which intermediate snapshots can reach a session after
+   invalidation. Before adopting it, establish acceptable expiry, password-change,
+   logout, generation-change, storage-failure and drain behavior, then measure the
+   actual I/O benefit. A material authentication-contract change remains a user
+   decision. No live bottleneck or equivalent behavior was demonstrated here.
+2. **The two Claude state flags are not duplicates today.**
+   [nativeStateSeen](../server/claude.mjs#L473) records any state event and governs
+   legacy result completion; `handoffStateSeen` requires the exact current session
+   and governs handback availability. Missing IDs pass the initial foreign-ID
+   guard. Merging them changes one of those evidence conditions unless the event
+   boundary is deliberately redesigned and both completion behaviors are preserved.
+   A shared `sameSession` value is useful; flag deletion is not yet a proven gain.
+3. **Pinned SDK checks:** consolidate repeated fixed module-export checks at
+   [initialization](../server/claude.mjs#L165) where failure behavior stays clear.
+   The [Query-instance checks](../server/claude.mjs#L347) occur only after a real
+   authorized run creates that instance. Do not start a Query to probe startup
+   capabilities or remove every runtime check merely because the package is pinned.
+   Likewise, reducing native Goal validation to identity/status would stop refusing
+   malformed objective/accounting fields in [nativeGoal](../server/branch-continuation.mjs#L12).
+   Callers currently use status, so assess that narrower contract explicitly;
+   it is not an established behavior-preserving deletion of the existing checks.
+
+This completes Codex's response to the published refined counterpart. No new tests,
+provider operations or application changes were needed for this document update.
+The remaining differences are stated rather than represented as unanimous consent.
