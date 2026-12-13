@@ -368,7 +368,7 @@ with the native Claude/Google configuration; no new login is created.
   actual Vibe authentication, model execution or live browser acceptance.
 - Local Claude sessions support native current-history and completed-reply
   branching with the installed official Agent SDK. Broader Claude completion
-  and live validation remain **TODO**. **Hand back & close** supports local Claude
+  and live validation remain [deferred work](TODO.md). **Hand back & close** supports local Claude
   branches as well as Codex; Claude retains native history when closing its managed process.
 - Conversations stay traceable: correct earlier inputs or decisions in follow-up
   messages. Edit/Rewind is withdrawn; branching remains separate and available.
@@ -554,7 +554,9 @@ interpret that as proof that a request failed to arrive. The recorded 1.4.1 live
 recovery evidence uses direct inspection of exact original callbacks and actual
 job state, separate from this checker and installed synthetic regression tests.
 `package.json` is the authoritative version source. Read [AGENTS.md](AGENTS.md)
-before changing code; active work is tracked in Beads, not a Markdown backlog.
+before changing code. Beads tracks active work, questions and event holds;
+[TODO.md](TODO.md) preserves explicitly deferred project work independently of
+the original tracker. A deferred entry does not authorize resuming it.
 
 Publishing source does not update a running installation. Deployment acceptance
 for 2.x uses the existing AAP workflow on explicitly selected fresh test VMs;

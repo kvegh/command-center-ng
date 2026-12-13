@@ -1,5 +1,32 @@
 # Design decisions history
 
+## 2026-12-13 — Preserve deferred work in the project repository
+
+Recorded 2026-12-13 14:26:38 CET; exact user-message times are unavailable. The
+user required necessary and important project information rated above 5/10 to
+remain available from repositories, then explicitly directed review of unfinished
+Beads records and transfer of deferred TODO work into the owning project before
+closing those records. This is continuous project information, not a handover
+requirement. Scores are agent assessments, not approved implementation priorities.
+
+`TODO.md` preserves eight deferred sources: remaining Claude acceptance,
+installed native/browser acceptance, fresh RHEL/Dolt/Beads acceptance, RPM
+packaging, a technical-decision evaluator, mobile notifications, development
+decision/action-path charts, and conditional full YAML runtime configuration.
+Overlapping acceptance work is cross-referenced without dropping its distinct
+prerequisites. The README links to it. This is the user's narrow exception to
+the existing Beads-only backlog guidance; live tasks, unanswered questions and
+specific event holds retain their existing tracker controls and ownership.
+
+Keeping the tracker as the only source was rejected for repository portability.
+A database/history dump or second active tracker is unnecessary; concise deferred
+descriptions preserve intent, remaining work and resume boundaries. The transfer
+does not implement a feature, resolve an unanswered choice, select a target or
+credential source, approve an installation/deployment, or reopen postponed work.
+Application version remains 2.1.9. Documentation commit reference is pending until
+the prepared change is committed; no source publication or task closure is claimed
+by this entry.
+
 ## 2026-12-13 — Use ccng for AAP deployment grouping
 
 Recorded 2026-12-13 10:39:52 CET; the exact user-message time is unavailable.
