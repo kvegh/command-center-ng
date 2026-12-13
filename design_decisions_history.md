@@ -4605,3 +4605,26 @@ owner decision because no written requirement supports it and only a test from
 `d7e0fd3` enforces it. Analysis only; version stays 2.1.9.
 
 Refined publication commit: `c6a2c0f`.
+
+## 2026-12-13 09:54 CET — Start a feature-necessity scope for a possible clean reimplementation
+
+Recorded 2026-12-13 09:54 CET; exact user-message times are unavailable. After
+the parallel code reviews estimated only about 7 % removable code under a
+"no feature loss" rule, the user compared this with the earlier Ansible rewrite
+(about 90 % reduction) and suggested reimplementing CCNG cleanly from the product
+description. Agreed method: the user rates every feature and guarantee k (keep),
+s (simplify) or d (drop), one feature at a time, with a Claude recommendation;
+then about 6-8 architecture/delivery questions; then follow-ups. A rewrite and a
+new major version remain user decisions; nothing is approved for implementation.
+
+User decisions so far (round one, features 1-10): keep Codex chats, Claude chats,
+Mistral chats, model and effort selection, open/start chats, send/steer/interrupt
+with drafts, restored tabs, Markdown/copy/time and images. Drop the Claude
+Auto/Manual mode feature: every Claude chat always starts in Auto, with no mode
+switch. The Mistral rating differs from the Claude recommendation (drop).
+
+Pending: a Claude-proposed test rule (one test per specified behaviour; no
+source-text, CSS-value or prompt-wording tests) awaits the user's answer. Code
+review decisions D1-D9 stay open and may become unnecessary. The user paused the
+discussion at feature 11; analysis, ratings and progress are in
+`codereview/reimplementation_scope.md`.

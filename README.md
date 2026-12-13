@@ -406,6 +406,7 @@ with the native Claude/Google configuration; no new login is created.
 | [Claude 2.x code review](codereview/claude_report.md) | Parallel KISS review: bugs found, criticality-7 decisions, prioritised lean-up and test necessity |
 | [Claude reciprocal review](codereview/claude_review_of_codex.md) | Source-checked review of the expanded Codex report and its review of the Claude report |
 | [Claude refined review](codereview/claude_report_refined.md) | Final Claude conclusions after reciprocal review: defects, user decisions, lean-up list and test necessity |
+| [Reimplementation scope](codereview/reimplementation_scope.md) | Paused discussion of a clean reimplementation: feature ratings, open proposals and progress |
 
 ## Development and contribution
 
