@@ -4474,3 +4474,27 @@ selected shared tracker pass; 45 isolated installed-component suites pass
 transport was corrected without repeating installation or changing verifier
 logic. Browser/native workflow acceptance remains unverified. No source or
 configuration implementation was introduced by this operational outcome.
+
+## 2026-12-13 — Review only the 2.x implementation for simplicity
+
+Decision recorded after the 02:20 CET source-review checkpoint; exact user-message
+times are unavailable. The user requested independent parallel Codex and Claude
+analysis of actual 2.x implementation for necessity, simplicity, bloat and
+improvement potential, preserving features. They selected this public repository's
+`codereview/` directory and confirmed that the Claude reviewer was already running.
+The review is limited to `main` 2.x; it does not change maintained 1.x source or
+authorize deployment or application implementation.
+
+For this task, architectural decisions with criticality 7–10 remain the user's.
+Lower-impact implementation alternatives may be assessed without another
+architecture-selection step. Scores are reviewer judgments and proposals remain
+separate from implementation. This task-specific direction does not modify the
+shared environment rules or select a new architecture.
+
+Complete each independent initial report before publication, then read and
+critically review the other report and preserve a separate `_refined.md` analysis.
+Keep the original report unchanged. This publication hold supersedes routine
+immediate publication only while an initial report is incomplete. Report-only
+documentation keeps application version 2.1.9. The initial Codex analysis reviews
+`26bc5fc22224d7492dbad2d5a787470330ba0826`; its publication commit is to be recorded
+after committing, without inventing an implementation commit.
