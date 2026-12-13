@@ -5,6 +5,8 @@
 The user requested high-level summaries only. Condense the nine newly transferred
 items while preserving their goals, essential holds, ownership and finish checks;
 application version and deferred execution remain unchanged.
+Documentation `b1e693fed36266a0a52fba073847785be43a13d3` was independently
+verified on remote main by 2026-12-13 14:42:08 CET.
 
 
 ## 2026-12-13 — Preserve deferred DNS and proxy lifecycle CaC
