@@ -1,5 +1,15 @@
 # Design decisions history
 
+## 2026-12-13 — Retire five historical investigations
+
+The user explicitly retired the original message-confirmation, Windows source-path,
+task-export, saved-input approval and AIOps SELinux investigations
+(`bead-wd-hu1v.1`, `bead-wd-ixa6`, `bead-wd-3lhf`, `bead-wd-zlf7`,
+`bead-wd-uufa`); exact message time is unknown (CET). This ends those investigations
+only: it establishes no fix/test success or message receipt, creates no successor
+work and answers no independent native approval. No new backlog or runtime action.
+
+
 ## 2026-12-13 — Keep deferred TODOs brief
 
 The user requested high-level summaries only. Condense the nine newly transferred
