@@ -1,5 +1,22 @@
 # Design decisions history
 
+## 2026-12-13 — Withdraw the preliminary Codex review pending deeper analysis
+
+Recorded after 02:27:43 CET; exact user-message time is unavailable. The user
+challenged the depth of the initial Codex review and explicitly requested its
+removal from published Git, local expansion and republication only after a
+thorough review. Remove the preliminary Codex report and its README link from
+the current branch with an ordinary deletion commit. Preserve the earlier Git
+history, the parallel Claude reports and all executable source.
+
+The earlier Codex publication `b5bd97e59b5855c13e17e015300d8c2b196de520` remains
+historical evidence, not the current completed review. This direction supersedes
+the earlier requirement to keep that report published unchanged. A local copy
+is retained outside Git while source coverage, missed defects and reciprocal
+findings are examined. Do not publish an expanded or refined draft prematurely.
+The work remains analysis-only, 2.x-only and feature-preserving; application
+version remains 2.1.9. Record the withdrawal commit after it exists.
+
 ## 2026-12-12 — Improve branch topics and preserve verifiable Claude handback
 
 Recorded 2026-12-12 11:40:33 CET; exact user-message times are unavailable. The user supplied a
