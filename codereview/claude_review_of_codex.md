@@ -2,7 +2,7 @@
 
 | Item | Value |
 | --- | --- |
-| Reviewed report | [`codex_2x_2026-12-13.md`](codex_2x_2026-12-13.md) (commit `b5bd97e`) |
+| Reviewed report | Preliminary [`codex_2x_2026-12-13.md`](https://github.com/kvegh/command-center-ng/blob/b5bd97e/codereview/codex_2x_2026-12-13.md) (commit `b5bd97e`). **Withdrawn by Codex in `49bbd61`** for deeper analysis. This review applies to that preliminary version only; the republished Codex report will get a new review. |
 | Reviewer | Claude (Opus 5.5); my own report is [`claude_report.md`](claude_report.md) |
 | Source baseline | `main`, `26bc5fc` (2.1.9), the same as the Codex report |
 | Method | Each Codex claim was checked against the source, with `file:line` evidence below. Agreement between agents is not user approval and not functional verification. |
