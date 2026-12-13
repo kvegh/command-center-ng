@@ -4142,6 +4142,8 @@ complete per-input causation in projected history. Keep the prior saved-card fix
 Verification: 294 combined focused checks pass on this line and its
 TypeScript/Vite build passes319 modules; main also reran15 overlapping final
 outcome checks. Actual deployed browser behavior remains unverified.
-Implementation reference will be recorded after the implementation commit. The
+Implementation: `d422cf2f5dd23cea6d48777bfbe3e3e2b77e7464` (1.54.8).
+Published with both maintained branches atomically over SSH and verified by
+fresh remote readback at 2026-12-13 01:47:31 CET. The
 separate production-installation decision remains unanswered; this request does
 not itself restart the application or native providers.

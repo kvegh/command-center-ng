@@ -18,7 +18,8 @@ combined activity/history/card/native-control/scheduling/verifier checks pass;
 TypeScript/Vite build passes319 modules with the existing bundle-size advisory.
 Main also reran15 affected quiet-status checks after its final conservative
 status guard; those overlap the combined count. Verification completed by
-2026-12-13 01:46:50 CET. Publication is pending below. Actual deployed/browser results remain unverified;
+2026-12-13 01:46:50 CET. Implementation `d422cf2f5dd23cea6d48777bfbe3e3e2b77e7464`
+is published on the owning branch, verified by fresh SSH remote readback. Actual deployed/browser results remain unverified;
 last verified production is1.54.4. The existing installation decision remains
 unanswered and must use the final tested1.x pin, not the superseded grouped view.
 
