@@ -4521,3 +4521,8 @@ Outcome: `codereview/claude_report.md` against `26bc5fc` (2.1.9) lists bugs
 found on the way, six criticality-7 decisions for the user and a prioritised
 lean-up list. Analysis only: no executable code changed, nothing is approved
 for implementation, and the version stays 2.1.9.
+
+Publication: report commit `7c36d0b`. The Claude cross-review of the Codex
+report (`codereview/claude_review_of_codex.md`) follows in the next documentation
+commit. The refined report waits for the Codex review of the Claude report, so
+that it can respond to both.
