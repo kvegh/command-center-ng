@@ -18,6 +18,7 @@ non-equivalent Claude state flags or indiscriminate removal of SDK runtime check
 These are qualifications to recommendations, not implementation instructions.
 The existing stack, features, deployment state and architecture authority remain
 unchanged. Only the Codex review documents and this history are updated.
+Report corrections: `b121bf4e407ddaebbf43beec567d240399d3f3ca`.
 
 ## 2026-12-13 — Withdraw the preliminary Codex review pending deeper analysis
 
