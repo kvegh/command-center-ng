@@ -401,6 +401,8 @@ with the native Claude/Google configuration; no new login is created.
 | [Agent requirements](docs/agent-harness-requirements.md) | Requirements for future native-runtime integrations |
 | [Design decisions](design_decisions_history.md) | Rationale and implementation commit references |
 | [2.x cleanup analysis](REFACTOR.md) | Quality findings, cleanup boundaries and the proposed development sequence |
+| [Expanded Codex 2.x code review](codereview/codex_2x_2026-12-13.md) | Full production-source analysis, evidence, feature-preserving proposals and verification limits |
+| [Codex reciprocal assessment](codereview/codex_2x_2026-12-13_refined.md) | Source-checked refinements, disagreements and test-necessity conclusions |
 | [Claude 2.x code review](codereview/claude_report.md) | Parallel KISS review: bugs found, criticality-7 decisions, prioritised lean-up and test necessity |
 
 ## Development and contribution

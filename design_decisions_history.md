@@ -15,7 +15,35 @@ the earlier requirement to keep that report published unchanged. A local copy
 is retained outside Git while source coverage, missed defects and reciprocal
 findings are examined. Do not publish an expanded or refined draft prematurely.
 The work remains analysis-only, 2.x-only and feature-preserving; application
-version remains 2.1.9. Record the withdrawal commit after it exists.
+version remains 2.1.9. Withdrawal was published in documentation commit
+`49bbd61b9d7c4fbbe1dbb004bd91725aae4ba8fe`.
+
+## 2026-12-13 — Complete expanded Codex source and reciprocal analysis
+
+Recorded after 02:40:06 CET. Under the user's explicit direction to be thorough,
+the Codex review was extended locally across complete production frontend,
+workspace/lifecycle, provider, coordinator/prompt, HTTP/auth/persistence/runtime,
+installer and deployment source, with selected behavioral test inspection.
+The completed reports replace the withdrawn preliminary report and keep the
+reciprocal assessment in a separate `_refined.md` file. No application, test,
+dependency, agent-rule or deployment implementation changed; version stays 2.1.9.
+
+The analysis keeps the existing stack and distinguishes mechanical duplication
+from checks protecting different phases, ownership, uncertain delivery and
+supported preservation behavior. Recommendations remain proposals. Broad
+module/protocol/installer changes rated 7–10 remain the user's decisions; no
+architecture or feature-removal choice is selected by this documentation.
+Existing logging and deployment custom-state contradictions are recorded rather
+than silently resolved by changing code or rules.
+
+Agent choices (Codex, not user decisions): consolidate expanded evidence and
+coverage in one report, retain stable finding identifiers, and separately record
+accepted, qualified and rejected peer recommendations. The source baseline is
+`26bc5fc22224d7492dbad2d5a787470330ba0826`; the reciprocal review uses Claude's
+published initial report `7c36d0b` and cross-review `06b4065`/`9c2dcc2`.
+The publication commit is to be recorded after it exists. These reports do not
+claim browser/provider/AAP functional acceptance or the other reviewer's final
+approval of the expanded text.
 
 ## 2026-12-12 — Improve branch topics and preserve verifiable Claude handback
 
