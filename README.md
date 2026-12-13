@@ -404,6 +404,8 @@ with the native Claude/Google configuration; no new login is created.
 | [Expanded Codex 2.x code review](codereview/codex_2x_2026-12-13.md) | Full production-source analysis, evidence, feature-preserving proposals and verification limits |
 | [Codex reciprocal assessment](codereview/codex_2x_2026-12-13_refined.md) | Source-checked refinements, disagreements and test-necessity conclusions |
 | [Claude 2.x code review](codereview/claude_report.md) | Parallel KISS review: bugs found, criticality-7 decisions, prioritised lean-up and test necessity |
+| [Claude reciprocal review](codereview/claude_review_of_codex.md) | Source-checked review of the expanded Codex report and its review of the Claude report |
+| [Claude refined review](codereview/claude_report_refined.md) | Final Claude conclusions after reciprocal review: defects, user decisions, lean-up list and test necessity |
 
 ## Development and contribution
 
