@@ -1,4 +1,4 @@
-import { isDisplayedMessage } from './message-visibility.mjs';
+import { displayedMessages } from './message-visibility.mjs';
 
 // A measured silent-control gap needed 43 fast native pages. Let one explicit
 // click cross it while keeping a finite read bound and unchanged normal paging.
@@ -22,7 +22,10 @@ export async function loadEarlierHistory(workspace, id, cursor, showSubagentMess
     // A concurrent live reply is newer than the existing anchor, not an older-page result.
     const anchor = agent.messages.findIndex(message => before.has(identity(message)));
     const older = anchor < 0 ? agent.messages : agent.messages.slice(0, anchor);
-    const added = older.filter(message => !before.has(identity(message)) && isDisplayedMessage(message, showSubagentMessages));
+    // Visibility needs the full loaded turn: a row beyond this older-page slice
+    // can contain human input, a failure or useful output that keeps it ordinary.
+    const displayed = new Set(displayedMessages(agent.messages, showSubagentMessages));
+    const added = older.filter(message => !before.has(identity(message)) && displayed.has(message));
     const addedConversationMessages = added.filter(message => message.type !== 'activity' || message.nativeQuestionTranscript?.result !== undefined).length;
     const hasMore = !!agent.olderCursor;
     if (hasMore && seenCursors.has(agent.olderCursor)) throw failure('Earlier history did not advance. Refresh the chat before trying again.', 409);

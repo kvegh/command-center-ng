@@ -77,9 +77,9 @@ configuration, independently of each chat's project directory. See
 
 Ordinary draft edits reuse the existing rendered message list and unchanged
 Markdown/timestamp rendering. Live message,
-status and request updates still render normally. Completed background-check
-activity has its own collapsed group, separate from ordinary actions. Findings,
-failures, running work and question controls stay visible. Verified Claude task notices
+status and request updates still render normally. Successful status-only checks
+leave no chat activity row or replacement group. Work updates, errors and question
+controls stay visible, and the original native history is retained. Verified Claude task notices
 appear as collapsed activity with readable headings and original details; genuine
 user XML remains user text. Forwarded Claude subagent messages carry a native-source
 label so their progress is distinguishable from the parent agent. Show or hide
@@ -452,23 +452,23 @@ and throws on failure. Repeat after changing chats or viewport zoom to test
 those states. Node/unit tests do not establish this deployed browser result.
 
 
-### Deployed background-check activity
+### Deployed quiet status checks
 
-Use an authorized existing test chat containing recorded background-check-only
-turns. Sign in through the established protected browser login and reload to
-observe the initial collapsed state. Do not create a native approval or start a
-model turn for this check. Run the contents of
-[verify-deployed-background-activity.js](tests/verify-deployed-background-activity.js)
-in that deployed browser's console.
+Use an authorized existing Codex test chat containing a completed, marked status-
+only check and ordinary visible conversation. Keep the established protected
+browser login. Put that existing native check turn ID into the placeholder in the
+final call of [verify-deployed-background-activity.js](tests/verify-deployed-background-activity.js),
+then run the file in the deployed browser console. Do not start a model turn or
+manufacture an approval/question for this check; keep actual test IDs out of Git.
 
-Expected: JSON `PASS`; the background group starts closed, its original action
-details can be expanded, and prior disclosure state, focus and page scroll are
-restored. Existing conversation and question/input/control nodes stay intact.
-No message, approval answer, dismissal or backend request is sent. A missing
-background group fails explicitly; select an existing suitable test history.
-This verifies the deployed disclosure DOM, not future scheduling or native answer
-processing. Actual deployed/browser results must be recorded separately from
-unit fixtures and builds.
+Expected: JSON `PASS`. The exact completed status-check activities remain in raw
+API history but have no chat entries or background bucket. Ordinary conversation
+and existing question/input controls remain intact. The verifier uses bounded
+same-origin status reads only; it sends no message, approval answer or dismissal.
+A missing/changed check, wrong selected worker or unverified completion fails
+explicitly. This checks the selected deployed API/DOM state, not future scheduling,
+command effects or native answer processing. Actual browser results remain
+separate from the isolated verifier fixtures and builds.
 
 ### Deployed saved-question cards
 

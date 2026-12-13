@@ -122,19 +122,17 @@ test('stable selection callbacks retain current modal guards and the selected ch
 });
 
 
-test('activity origin changes use a new disclosure key while repeated background updates retain it', () => {
+test('ordinary activity keeps one stable disclosure key without the superseded background bucket', () => {
   let activity;
   const find = node => {
     if (ts.isJsxSelfClosingElement(node) && node.tagName.getText(ast) === 'ActivityGroup') activity = node;
     ts.forEachChild(node, find);
   }; find(ast);
-  assert.ok(activity, 'the real history renderer must contain the activity component');
+  assert.ok(activity);
   const expression = name => activity.attributes.properties.find(property => property.name?.getText(ast) === name)?.initializer?.expression;
-  const key = group => evaluate(expression('key'), { group });
-  const ordinary = { id: 'existing-first-action', items: [{ id: 'existing-first-action' }] };
-  const background = { ...ordinary, backgroundCheck: true };
-  assert.notEqual(key(ordinary), key(background), 'an expanded ordinary disclosure cannot become an expanded background disclosure');
-  assert.equal(key(background), key({ ...background, items: [...background.items, { id: 'next-check-action' }] }), 'normal background updates keep their own stable disclosure identity');
-  assert.equal(evaluate(expression('backgroundCheck'), { group: background }), true);
-  assert.equal(evaluate(expression('backgroundCheck'), { group: ordinary }), undefined);
+  const first = { id: 'ordinary-first-action', items: [{ id: 'ordinary-first-action' }] };
+  assert.equal(evaluate(expression('key'), { group: first }), first.id);
+  assert.equal(evaluate(expression('key'), { group: { ...first, items: [...first.items, { id: 'later-visible-action' }] } }), first.id);
+  assert.equal(expression('backgroundCheck'), undefined, 'there is no replacement background disclosure');
+  assert.equal(evaluate(expression('messages'), { group: first }), first.items);
 });

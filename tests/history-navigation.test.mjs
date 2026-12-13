@@ -126,3 +126,46 @@ test('exhaustion without dialogue reports the actual end and keeps fetched activ
   assert.deepEqual(result, { pagesRead: 1, addedMessages: 1, addedConversationMessages: 0, hasMore: false, limitReached: false });
   assert.ok(f.worker.messages.some(row => row.id === 'activity'));
 });
+
+const checkRows = (turnId = 'quiet-check') => [
+  message('input-' + turnId, { turnId, internalTaskPing: true, nativeType: 'userMessage', nativeTurnStatus: 'completed', state: 'completed' }),
+  message('tool-' + turnId, { turnId, type: 'activity', nativeType: 'commandExecution', nativeToolOutcome: 'succeeded', nativeTurnStatus: 'completed', state: 'completed' })
+];
+
+test('successful quiet-check activities are excluded from visible counts while paging still reaches real dialogue', async () => {
+  const rows = checkRows();
+  const f = fixture({
+    'page-1': { messages: rows, nextCursor: 'page-2' },
+    'page-2': { messages: [message('earlier-dialogue')], nextCursor: 'page-3' }
+  });
+  const result = await loadEarlierHistory(f.workspace, 'worker', 'page-1');
+  assert.deepEqual(result, { pagesRead: 2, addedMessages: 1, addedConversationMessages: 1, hasMore: true, limitReached: false });
+  assert.equal(f.worker.messages.find(row => row.id === rows[1].id), rows[1], 'quiet display preserves native record identity');
+  assert.deepEqual(f.calls.map(row => row[1]), ['page-1', 'page-2']);
+});
+
+test('visibility uses meaningful turn context beyond the older-page anchor before deciding counts', async () => {
+  for (const hiddenChild of [false, true]) {
+    const rows = checkRows();
+    const f = fixture({
+      'page-1': { messages: rows, nextCursor: 'page-2' },
+      'page-2': { messages: [message('earlier-dialogue')] }
+    });
+    const currentFinding = message('existing', { turnId: 'quiet-check', type: 'assistant', nativeTurnStatus: 'completed', ...(hiddenChild ? { subagent: { id: 'child' } } : {}) });
+    f.worker.messages = [currentFinding];
+    const result = await loadEarlierHistory(f.workspace, 'worker', 'page-1', false);
+    assert.equal(result.pagesRead, 2);
+    assert.equal(result.addedMessages, 2, 'the completed check command stays ordinary because the same turn has useful output');
+    assert.equal(result.addedConversationMessages, 1, 'existing or hidden current output cannot masquerade as fetched earlier dialogue');
+    assert.equal(f.worker.messages.at(-1), currentFinding);
+  }
+});
+
+test('a quiet-only end of history returns zero displayed additions without deleting fetched native activity', async () => {
+  const rows = checkRows();
+  const f = fixture({ 'page-1': { messages: rows } });
+  const result = await loadEarlierHistory(f.workspace, 'worker', 'page-1');
+  assert.deepEqual(result, { pagesRead: 1, addedMessages: 0, addedConversationMessages: 0, hasMore: false, limitReached: false });
+  assert.ok(f.worker.messages.includes(rows[0])); assert.ok(f.worker.messages.includes(rows[1]));
+  assert.equal(f.worker.questions.length, 1, 'history visibility never answers a native request');
+});

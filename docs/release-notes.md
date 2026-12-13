@@ -3,6 +3,13 @@
 The [README](../README.md) is for installation and first use. These notes keep
 version history separate from current [usage](usage.md).
 
+## 1.54.8 — Keep routine status checks out of the chat
+
+Successful status-only checks no longer leave activity rows or a background group.
+Native completion must be confirmed. Work updates, errors, running or uncertain
+actions and question controls remain visible. Original native history and the
+ten-minute check schedule are preserved.
+
 ## 1.54.7 — Separate background-check activity
 
 Completed activity from verified background-check-only turns appears in its own

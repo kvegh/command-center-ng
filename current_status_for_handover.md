@@ -1,5 +1,27 @@
 # Current status for handover
 
+## 2026-12-13 — Successful status checks leave no chat activity
+
+Prepared 2026-12-13 01:41:23 CET. Working source **1.54.8** follows the user's
+refinement: routine status checks should be absent, rather than collected in a
+collapsed background group. Keep raw records and the ten-minute check cadence.
+Use one shared list-level projection for chat grouping and history counts. Hide
+only successful marked check-only loaded turns with exact native completion and
+no progress/findings, human steering, errors, uncertain/running activity,
+questions or subagents. Any such evidence keeps the whole ordinary turn context.
+Native turn status and sanitized tool outcome are projected onto existing
+records from exact history/lifecycle and explicit exit-code/success/result-error
+evidence. Completed items alone do not prove tool success. No store,
+input/permission action or provider change is added.
+The existing disappearing-card correction is retained. Source verification: 294
+combined activity/history/card/native-control/scheduling/verifier checks pass;
+TypeScript/Vite build passes319 modules with the existing bundle-size advisory.
+Main also reran15 affected quiet-status checks after its final conservative
+status guard; those overlap the combined count. Verification completed by
+2026-12-13 01:46:50 CET. Publication is pending below. Actual deployed/browser results remain unverified;
+last verified production is1.54.4. The existing installation decision remains
+unanswered and must use the final tested1.x pin, not the superseded grouped view.
+
 ## 2026-12-12 — Separate silent-check activity from ordinary actions
 
 Implementation: `9c79c84d92ad5dd3efe06f8aa1159c457e1af08d`.
