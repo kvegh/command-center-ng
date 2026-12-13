@@ -4583,3 +4583,5 @@ Coordinator thread compatibility and the early Ansible adoption guards; keep
 the recommendation to remove the play-level `no_log`, which is listed as an
 owner decision because no written requirement supports it and only a test from
 `d7e0fd3` enforces it. Analysis only; version stays 2.1.9.
+
+Refined publication commit: `c6a2c0f`.
