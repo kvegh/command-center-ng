@@ -65,6 +65,50 @@ acceptance. Record the observed scope and failures. Reuse shared workflow checks
 above where applicable. No new VM, credential selection, installation, production
 reset or infrastructure change is authorized by this deferred item.
 
+## DNS and nginx lifecycle configuration as code — necessity 8/10
+
+Source: `bead-wd-72f.31.12`.
+
+Preserve repeatable create, update and decommission definitions for versioned
+CCNG hostnames and the existing MCP frontend's DNS/nginx configuration. CCNG's
+backend installation, HTTPS/authentication settings and listener/firewall controls
+already have implementations; they do not establish complete DNS/proxy CaC or
+cleanup coverage. The installer does not configure nginx. See
+[the existing proxy boundary](docs/ansible-deployment.md#access-and-first-login).
+
+Keep the two lanes distinct. The CCNG DNS/proxy/application-infrastructure lane
+retains its explicit integration/test hold. The existing MCP frontend lane was
+unfinished independently and was not automatically postponed by that CCNG-only
+decision. The later feature freeze and actual owner direction still govern
+resumption; recording this item starts neither lane. Neither is a prerequisite
+to unrelated base-host recovery or AAP installation. Historical earlier/later
+instance test priorities do not select a current deployment target or add a new
+gate to previously agreed acceptance.
+
+When actually resumed:
+
+- Inspect the current protected desired settings and existing routes first.
+  Establish the exact approved hostname/binding, upstream, TLS/authentication,
+  resource owner and cleanup boundary for each lane. Keep actual deployment
+  values in the appropriate existing private companion under its required Vault
+  encryption rules; public source contains reusable logic and generic examples.
+  Do not move application-specific settings into AAP-only AutoDeploy CaC or
+  invent an unselected companion layout, credential source or storage format.
+- Reuse existing DNS/proxy components for repeatable creation and updates, with
+  decommissioning limited to proven owned records/routes. Preserve production
+  routing, authentication and unrelated/shared resources. The existing MCP
+  frontend is separate from private Linux/Zabbix stdio MCP servers; do not expose
+  or convert those private servers as part of this backlog item. A new service,
+  store, credential type, job template or architecture needs its own owner choice.
+- Acceptance must cover explicit protected desired configuration and maintained
+  deployment/cleanup ownership for both lanes, with actual selected bindings
+  matching that configuration. Verify create/update/repeat/decommission behavior
+  and preservation of unrelated routes within an authorized test scope. Record
+  prepared source, publication, deployed state and actual live DNS/proxy/auth
+  results separately. Existing application tests or a healthy backend do not
+  establish this infrastructure acceptance. No live change or test is authorized
+  by transferring the deferred task.
+
 ## RPM packaging — necessity 4/10
 
 Source: `bead-wd-7zj`.

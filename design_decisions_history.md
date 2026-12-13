@@ -1,5 +1,28 @@
 # Design decisions history
 
+## 2026-12-13 — Preserve deferred DNS and proxy lifecycle CaC
+
+Recorded 2026-12-13 14:38 CET; exact original user-message times are unavailable.
+The user's deferred-work transfer also covers `bead-wd-72f.31.12`, which was
+missing from the earlier eight-item TODO transfer. Add the self-contained
+DNS/nginx create/update/decommission scope with agent-estimated necessity 8/10.
+The README already links to the owning TODO; no application or version changes.
+
+Preserve the CCNG infrastructure/test hold separately from the unfinished
+existing MCP frontend lane and the later feature freeze. Existing backend
+installation, authentication and listener controls do not establish full
+DNS/proxy CaC acceptance. Keep actual targets/settings protected in their
+existing owners, retain unselected layout/credential choices, preserve private
+stdio MCP servers and production routing, and require actual authority before
+any later operational work. The documentation transfer selects no replacement
+architecture or new component and does not resume a held lane.
+
+This supplements the earlier repository-portability decision without copying
+the task database or making it the only source of project scope. Implementation
+and verified publication references are recorded after the documentation is
+committed and remotely checked; no live infrastructure result is claimed.
+
+
 ## 2026-12-13 — Preserve deferred work in the project repository
 
 Recorded 2026-12-13 14:26:38 CET; exact user-message times are unavailable. The
