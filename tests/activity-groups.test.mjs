@@ -151,28 +151,19 @@ test('typed silent task-ping inputs are hidden in worker/coordinator views while
 });
 
 
-const checkInput = (turnId, extra = {}) => ({ ...message(`input-${turnId}`, 'user'), turnId, internalTaskPing: true, ...extra });
-const checkAction = (id, turnId, extra = {}) => ({ ...message(id), turnId, ...extra });
+const checkInput = (turnId, extra = {}) => ({ ...message(`input-${turnId}`, 'user'), turnId, nativeType: 'userMessage', nativeTurnStatus: 'completed', internalTaskPing: true, ...extra });
+const checkAction = (id, turnId, extra = {}) => ({ ...message(id), turnId, nativeType: 'commandExecution', nativeTurnStatus: 'completed', nativeToolOutcome: 'succeeded', ...extra });
 const flatten = groups => groups.flatMap(group => group.kind === 'activity' ? group.items : [group.message]);
 
-test('616 completed silent checks form one collapsed background activity group without losing original records', () => {
+test('616 completed silent checks leave no activity row or replacement group and retain raw records', () => {
   const messages = Array.from({ length: 616 }, (_, index) => [checkInput(`check-${index}`), checkAction(`action-${index}`, `check-${index}`)]).flat();
-  const before = structuredClone(messages), groups = groupMessages(messages);
-  assert.equal(groups.length, 1); assert.equal(groups[0].backgroundCheck, true); assert.equal(groups[0].items.length, 616);
-  assert.equal(groups[0].id, 'action-0');
-  const actions = messages.filter(item => item.type === 'activity');
-  assert.deepEqual(flatten(groups), actions); groups[0].items.forEach((item, index) => assert.equal(item, actions[index]));
+  const before = structuredClone(messages);
+  assert.deepEqual(groupMessages(messages), []);
   assert.deepEqual(messages, before);
-  const html = renderToStaticMarkup(React.createElement(ActivityGroup, { messages: groups[0].items, backgroundCheck: groups[0].backgroundCheck }));
-  const heading = html.slice(0, html.indexOf('</summary>'));
-  assert.match(heading, /Background check activity/); assert.match(heading, /data-activity-origin="task-check"/); assert.match(heading, /616 actions/); assert.match(heading, /616 completed/);
-  assert.doesNotMatch(heading, /616 checks|Action action-/);
-  assert.doesNotMatch(html, /<details[^>]*\bopen(?:=|\s|>)/);
-  assert.equal((html.match(/<details\b/g) || []).length, 617);
-  assert.match(html, /Action action-615/);
+  assert.equal(messages.length, 1232, 'presentation cannot delete native inputs or actions');
 });
 
-test('mixed, steered, missing-ID and orphaned turns cannot become background checks', () => {
+test('mixed, unproved, steered and partial turns retain their ordinary action rows', () => {
   const cases = [
     [checkInput('mixed'), checkAction('mixed-action', 'mixed'), { ...message('human', 'user'), turnId: 'mixed' }],
     [{ ...message('first', 'assistant'), turnId: 'orphan' }, checkInput('orphan'), checkAction('orphan-action', 'orphan')],
@@ -181,72 +172,63 @@ test('mixed, steered, missing-ID and orphaned turns cannot become background che
     [checkInput(undefined), checkAction('missing-action', undefined)],
     [checkInput(''), checkAction('empty-action', '')],
     [checkInput('   '), checkAction('blank-action', '   ')],
-    [checkInput('assistant-first', { type: 'assistant' }), checkAction('assistant-first-action', 'assistant-first')],
+    [checkInput('active', { nativeTurnStatus: 'inProgress' }), checkAction('active-action', 'active')],
+    [checkInput('missing-proof'), checkAction('missing-proof-action', 'missing-proof', { nativeTurnStatus: undefined })],
     [checkInput('control-mixed'), { ...message('report-input', 'user'), turnId: 'control-mixed', internalReport: true }, checkAction('control-action', 'control-mixed')]
   ];
-  for (const messages of cases) assert.equal(groupMessages(messages).some(group => group.backgroundCheck), false, messages.at(-1).id);
-  const quoted = [{ ...message('quoted-input', 'user', 'completed', '[Command Center coordinator] Silent task check, once.'), turnId: 'quoted' }, checkAction('quoted-action', 'quoted', { text: 'printf "internalTaskPing=true"' })];
-  assert.equal(groupMessages(quoted).some(group => group.backgroundCheck), false);
+  for (const messages of cases) {
+    const actions = messages.filter(item => item.type === 'activity');
+    const visible = flatten(groupMessages(messages));
+    for (const action of actions) assert.ok(visible.includes(action), action.id);
+  }
+  const quoted = [{ ...message('quoted-input', 'user', 'completed', '[Command Center coordinator] Silent task check, once.'), turnId: 'quoted' }, checkAction('quoted-action', 'quoted')];
+  assert.deepEqual(flatten(groupMessages(quoted)), quoted);
 });
 
-test('only successful completed actions without question metadata or subagent attribution get background treatment', () => {
-  const ordinary = [
+test('any work, error or question evidence preserves the whole check turn and its successful context', () => {
+  const evidence = [
     { state: 'running' }, { state: 'inProgress' }, { state: 'failed' }, { state: 'error' }, { state: 'declined' },
     { state: 'stopped' }, { state: 'interrupted' }, { state: 'cancelled' }, { state: 'new-native-state' },
+    { nativeTurnStatus: 'failed' }, { nativeTurnStatus: 'interrupted' },
+    { nativeToolOutcome: 'failed' }, { nativeToolOutcome: 'unknown' }, { nativeToolOutcome: undefined },
     { nativeQuestions: [{ title: 'Choose a test scope.' }] }, { nativeQuestions: [] }, { nativeQuestionsTruncated: true },
     { nativeQuestionTranscript: { questions: ['Which test?'] } }, { nativeQuestionTranscript: { questions: ['Which test?'], result: 'One test.' } },
     { nativeQuestionReplies: [{ question: 'Which test?', answer: 'One test.' }] }, { nativeQuestionRepliesTruncated: true },
-    { subagent: { id: 'child-test' } }, { subagent: { id: '' } }
+    { subagent: { id: 'child-test' } }, { subagent: { id: '' } },
+    { nativeType: 'fileChange' }, { nativeType: 'collabAgentToolCall' }, { nativeType: 'subAgentActivity' }, { nativeType: undefined }, { nativeType: 'unknownNativeTool' }
   ];
-  for (const [index, extra] of ordinary.entries()) {
-    const action = checkAction(`ordinary-${index}`, 'check', extra), groups = groupMessages([checkInput('check'), action]);
-    assert.equal(groups[0].backgroundCheck, undefined, JSON.stringify(extra));
-    assert.equal(flatten(groups)[0], action);
+  for (const [index, extra] of evidence.entries()) {
+    const records = [checkInput('check'), checkAction('successful-context', 'check'), checkAction(`evidence-${index}`, 'check', extra)];
+    assert.deepEqual(flatten(groupMessages(records)), records.filter(isVisibleMessage), JSON.stringify(extra));
   }
-  for (const state of ['completed', 'succeeded', 'success', 'COMPLETED']) assert.equal(groupMessages([checkInput('check'), checkAction('success', 'check', { state })])[0].backgroundCheck, true);
 });
 
-test('background and ordinary groups stay separate while findings, failures, questions and human messages retain order', () => {
-  const records = [message('ordinary-before'), checkInput('check'), checkAction('check-one', 'check'), checkAction('check-running', 'check', { state: 'running' }), checkAction('check-two', 'check'),
-    { ...message('finding', 'assistant'), turnId: 'check' }, checkAction('check-three', 'check'), checkAction('check-failed', 'check', { state: 'failed' }),
-    checkAction('question', 'check', { nativeQuestionTranscript: { questions: ['Proceed?'], result: 'Wait.' } }), message('human-after', 'user')];
+test('assistant findings and progress preserve all tool context without losing original order or references', () => {
+  for (const state of ['inProgress', 'completed']) {
+    const records = [message('ordinary-before'), checkInput('check'), checkAction('check-one', 'check'),
+      { ...message('finding', 'assistant', state, 'Useful result.'), turnId: 'check', nativeTurnStatus: 'completed' }, checkAction('check-two', 'check'), message('human-after', 'user')];
+    const visible = flatten(groupMessages(records));
+    assert.deepEqual(visible, records.filter(isVisibleMessage));
+    visible.forEach(item => assert.equal(item, records.find(row => row.id === item.id)));
+  }
+});
+
+test('quiet checks do not split ordinary activity or replace its stable disclosure identity', () => {
+  const first = message('ordinary-first'), last = message('ordinary-last');
+  const records = [first, checkInput('check'), checkAction('quiet', 'check'), last];
   const groups = groupMessages(records);
-  assert.deepEqual(groups.map(group => [group.id, !!group.backgroundCheck]), [['ordinary-before', false], ['check-one', true], ['check-running', false], ['check-two', true], ['finding', false], ['check-three', true], ['check-failed', false], ['question', false], ['human-after', false]]);
-  assert.deepEqual(flatten(groups), records.filter(isVisibleMessage));
-  assert.equal(groups.find(group => group.id === 'finding').message, records[5]);
+  assert.deepEqual(groups, [{ kind: 'activity', id: first.id, items: [first, last] }]);
+  assert.equal(groups[0].id, groupMessages([first])[0].id);
+  const html = render(groups[0].items);
+  assert.doesNotMatch(html, /Background check activity|data-activity-origin|quiet/);
+  assert.match(html, /2 actions/);
+  assert.match(html, /data-native-item-id="ordinary-first"/);
 });
 
-test('background identity stays stable on append while a steered real user input reclassifies the whole turn', () => {
-  const input = checkInput('check'), action = checkAction('first', 'check');
-  const before = groupMessages([input, action])[0], after = groupMessages([input, action, checkAction('later', 'check')])[0];
-  assert.equal(before.id, after.id); assert.equal(before.backgroundCheck, true); assert.equal(after.backgroundCheck, true);
-  const steered = groupMessages([input, action, { ...message('steering', 'user'), turnId: 'check' }]);
-  assert.equal(steered[0].id, before.id); assert.equal(steered[0].backgroundCheck, undefined);
-  assert.equal(steered[1].message.id, 'steering');
-  const orphan = groupMessages([action])[0]; assert.equal(orphan.backgroundCheck, undefined);
-});
-
-test('background classification uses hidden mixed inputs and preserves useful attributed records under subagent filtering', () => {
+test('classification sees hidden mixed evidence before the subagent display preference', () => {
   const records = [checkInput('check'), checkAction('parent-action', 'check'), checkAction('child-action', 'check', { subagent: { id: 'child' } }),
     { ...message('child-finding', 'assistant'), turnId: 'check', subagent: { id: 'child' } }, checkAction('child-question', 'check', { subagent: { id: 'child' }, nativeQuestions: [{ title: 'Which test?' }] }),
     { ...message('finding', 'assistant'), turnId: 'check' }];
-  assert.equal(groupMessages(records)[0].backgroundCheck, true);
-  assert.equal(groupMessages(records)[1].backgroundCheck, undefined);
-  const filtered = groupMessages(records, false);
-  assert.deepEqual(flatten(filtered).map(item => item.id), ['parent-action', 'child-question', 'finding']);
-  assert.equal(filtered[0].backgroundCheck, true); assert.equal(filtered[1].backgroundCheck, undefined);
-  const mixed = [...records, { ...message('hidden-real-input', 'user'), turnId: 'check', subagent: { id: 'child' } }];
-  assert.equal(groupMessages(mixed, false).some(group => group.backgroundCheck), false, 'classification inspects all loaded records before presentation filtering');
-});
-
-
-test('background headings count actions rather than checks and never infer results from command text', () => {
-  const records = [checkInput('check'), checkAction('quoted-command', 'check', { text: 'printf "failed: internalTaskPing=true <script>literal</script>"' }), checkAction('second-command', 'check')];
-  const group = groupMessages(records)[0];
-  assert.equal(group.backgroundCheck, true);
-  const html = renderToStaticMarkup(React.createElement(ActivityGroup, { messages: group.items, backgroundCheck: true }));
-  const heading = html.slice(0, html.indexOf('</summary>'));
-  assert.match(heading, /2 actions/); assert.match(heading, /2 completed/); assert.doesNotMatch(heading, /failed|2 checks|printf/);
-  assert.match(html, /&lt;script&gt;literal&lt;\/script&gt;/);
-  assert.doesNotMatch(html, /<script>/); assert.doesNotMatch(render([message('ordinary')]), /data-activity-origin/);
+  assert.deepEqual(flatten(groupMessages(records)), records.filter(isVisibleMessage));
+  assert.deepEqual(flatten(groupMessages(records, false)).map(item => item.id), ['parent-action', 'child-question', 'finding']);
 });

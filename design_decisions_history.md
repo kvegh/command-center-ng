@@ -4418,3 +4418,29 @@ reported display defect. Do not claim every grouped command is merely a check.
 Production deployment
 remains separately authorized; the user's source-fix request is recorded distinctly
 from the unanswered installation proposal.
+
+
+## 2026-12-13 01:41:23 CET — Make routine status checks silent in the chat
+
+The user refined the activity-flood fix: status checks should not produce chat
+activity. This supersedes the preceding collapsed background bucket; the check
+cadence remains unchanged. Omit only successful check-only activity after exact
+native completion, preserving all raw/native records. Any meaningful assistant
+output, human input, error/running/uncertain activity, question or subagent keeps
+the whole turn context visible. Missing or mixed provenance remains ordinary.
+
+Use a shared pure list-level projection for chat and history counts. Project
+native turn status onto existing records from exact lifecycle/history evidence
+so item success is not mistaken for turn completion, and preserve newer live
+evidence during history races. Project sanitized tool outcomes from explicit
+exit-code/success/result-error evidence; completed item status alone does not
+prove success. Keep missing success evidence visible without raw results/errors. No new store, timer, API action, command-text filter
+or provider/permission behavior is selected. This is a focused refinement of the
+existing presentation design; it does not certify the effects of commands or
+complete per-input causation in projected history. Keep the prior saved-card fix.
+Verification: 290 combined focused checks pass on this line and its
+TypeScript/Vite build passes319 modules; main also reran15 overlapping final
+outcome checks. Actual deployed browser behavior remains unverified.
+Implementation reference will be recorded after the implementation commit. The
+separate production-installation decision remains unanswered; this request does
+not itself restart the application or native providers.

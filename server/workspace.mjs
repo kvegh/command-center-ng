@@ -67,6 +67,25 @@ function itemText(item) {
   return null;
 }
 
+
+// A completed native item can still report tool failure. Keep only the outcome,
+// never tool results/errors, and never reuse success from an older item payload.
+function nativeToolOutcome(item) {
+  if (item.type === 'commandExecution') {
+    if (typeof item.exitCode === 'number' && item.exitCode !== 0) return 'failed';
+    return item.status === 'completed' && item.exitCode === 0 ? 'succeeded' : 'unknown';
+  }
+  if (item.type === 'dynamicToolCall') {
+    if (item.success === false) return 'failed';
+    return item.status === 'completed' && item.success === true ? 'succeeded' : 'unknown';
+  }
+  if (item.type === 'mcpToolCall') {
+    if (item.error != null || item.result?.isError === true) return 'failed';
+    return item.status === 'completed' && item.error === null && item.result != null ? 'succeeded' : 'unknown';
+  }
+  return undefined;
+}
+
 function fileChangeContext(changes) {
   if (!Array.isArray(changes)) return null;
   const bounded = []; let budget = 32 * 1024 - 1024, truncated = changes.length > 32;
@@ -138,6 +157,13 @@ export class Workspace extends EventEmitter {
     rpc.on('connected', () => { this.error = null; this.changed(); });
   }
   changed() { this.emit('change'); }
+  projectNativeTurnStatus(agent, turnId, status) {
+    if (typeof turnId !== 'string' || !turnId) return;
+    const nativeTurnStatus = typeof status === 'string' ? status : 'unknown';
+    // Replace records so an in-flight history read cannot overwrite this newer
+    // exact-turn lifecycle evidence through its existing item-identity guard.
+    agent.messages = agent.messages.map(message => message.turnId === turnId ? { ...message, nativeTurnStatus } : message);
+  }
   nativeActivity(agent, turnId) {
     if (!agent || localProvider(agent)) return;
     // Receipt of a worker event is evidence of an update, not model progress.
@@ -702,7 +728,7 @@ export class Workspace extends EventEmitter {
     })();
     this.observedReads.set(id, job); try { await job; } finally { this.observedReads.delete(id); }
   }
-  addItem(agent, item, turnId, branchable = false, { live = false, completed = false, previous: prior } = {}) {
+  addItem(agent, item, turnId, branchable = false, { live = false, completed = false, previous: prior, nativeTurnStatus: turnStatus } = {}) {
     const plan = reportedPlan(item); if (plan) agent.tasks = plan;
     if (item.type === 'agentMessage' && item.phase === 'commentary' && !item.text.includes('```')) agent.summary = item.text.split(/\n\s*\n/)[0];
     if (item.type === 'collabAgentToolCall') {
@@ -732,7 +758,11 @@ export class Workspace extends EventEmitter {
       ? { nativeQuestions: previousRecord.nativeQuestions, ...(previousRecord.nativeQuestionsTruncated ? { nativeQuestionsTruncated: true } : {}) } : nativeMessageQuestions(item);
     const text = itemText(item);
     if (!text && !images.length && !questionFields.nativeQuestions?.length) return;
-    const record = { id: item.id, turnId, branchable, nativeType: item.type, type: item.type === 'userMessage' ? 'user' : item.type === 'agentMessage' ? 'assistant' : 'activity', text: text || '', ...questionFields, ...(item.type === 'fileChange' ? { fileChangeContext: fileChangeContext(item.changes) } : {}), ...(images.length ? { images } : {}), state: item.status || 'completed', ...itemTime(item, previousRecord, live), ...reportMessageFlags(item, previousRecord) };
+    const previousTurnStatus = previousRecord?.turnId === turnId ? previousRecord.nativeTurnStatus : undefined;
+    const observedTurnStatus = agent.turnId === turnId ? 'inProgress' : agent.finishedTurn?.id === turnId ? agent.finishedTurn.status : undefined;
+    const nativeTurnStatus = turnStatus === undefined ? previousTurnStatus ?? observedTurnStatus : typeof turnStatus === 'string' ? turnStatus : 'unknown';
+    const toolOutcome = nativeToolOutcome(item);
+    const record = { id: item.id, turnId, branchable, nativeType: item.type, ...(toolOutcome !== undefined ? { nativeToolOutcome: toolOutcome } : {}), ...(nativeTurnStatus !== undefined ? { nativeTurnStatus } : {}), type: item.type === 'userMessage' ? 'user' : item.type === 'agentMessage' ? 'assistant' : 'activity', text: text || '', ...questionFields, ...(item.type === 'fileChange' ? { fileChangeContext: fileChangeContext(item.changes) } : {}), ...(images.length ? { images } : {}), state: item.status || 'completed', ...itemTime(item, previousRecord, live), ...reportMessageFlags(item, previousRecord) };
     if (previous >= 0) agent.messages[previous] = record; else agent.messages.push(record);
     if ((record.fileChangeContext || previousRecord?.fileChangeContext) && record.fileChangeContext?.contentSha256 !== previousRecord?.fileChangeContext?.contentSha256) {
       const owner = this.requestOwner(agent.id);
@@ -789,6 +819,11 @@ export class Workspace extends EventEmitter {
     if (restoreTurn) agent.turnId = latestTurn.status === 'inProgress' ? latestTurn.id : null;
     for (const turn of [...page.data].reverse()) {
       agent.tasks = []; agent.summary = null;
+      // A lifecycle event can arrive while a history page is in flight, even
+      // before its items were observed. Prefer that exact current/finished turn.
+      const status = !sameTurn && agent.turnId === turn.id ? 'inProgress'
+        : !sameTurn && agent.finishedTurn?.id === turn.id ? agent.finishedTurn.status : turn.status;
+      const nativeTurnStatus = typeof status === 'string' ? status : 'unknown';
       const lastReply = turn.status === 'completed' ? turn.items?.findLast(item => item.type === 'agentMessage') : null;
       if (lastReply && (!cursor || replace) && sameTurn) agent.lastCompletedTurnId = turn.id;
       for (const item of turn.items || []) {
@@ -796,7 +831,7 @@ export class Workspace extends EventEmitter {
         // Live updates received during this read are newer evidence than its
         // snapshot. Delta/completion handlers replace records to preserve this test.
         if (latest && beforeItems.get(key) !== latest) agent.messages.push(latest);
-        else this.addItem(agent, item, turn.id, item.id === lastReply?.id, { previous: latest || (item.type !== 'fileChange' ? live.find(message => message.id === item.id && message.type !== 'activity') : undefined) });
+        else this.addItem(agent, item, turn.id, item.id === lastReply?.id, { nativeTurnStatus, previous: latest || (item.type !== 'fileChange' ? live.find(message => message.id === item.id && message.type !== 'activity') : undefined) });
       }
     }
     const history = agent.messages;
@@ -1845,8 +1880,9 @@ export class Workspace extends EventEmitter {
     if (method === 'thread/closed') agent.thread.status = { type: 'notLoaded' };
     if (method === 'thread/name/updated') agent.name = p.threadName || p.name || agent.name;
     if (method === 'thread/settings/updated') this.syncModel(agent, p.threadSettings?.model, p.threadSettings?.effort);
-    if (method === 'turn/started') { rememberNativeTurn(agent, p.turn.id); agent.turnId = p.turn.id; agent.thread.status = { type: 'active', activeFlags: [] }; agent.tasks = []; agent.summary = null; if (!agent.returnSummary?.delivered) agent.returnSummary = null; }
+    if (method === 'turn/started') { this.projectNativeTurnStatus(agent, p.turn.id, 'inProgress'); rememberNativeTurn(agent, p.turn.id); agent.turnId = p.turn.id; agent.thread.status = { type: 'active', activeFlags: [] }; agent.tasks = []; agent.summary = null; if (!agent.returnSummary?.delivered) agent.returnSummary = null; }
     if (method === 'turn/completed') {
+      this.projectNativeTurnStatus(agent, p.turn.id, p.turn.status);
       const head = agent[nativeTurnHead];
       const currentTurn = agent.turnId ? agent.turnId === p.turn.id : !head || head.id === p.turn.id
         || (!head.superseded.includes(p.turn.id) && ['failed', 'interrupted'].includes(p.turn.status));

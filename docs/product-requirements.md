@@ -300,18 +300,24 @@ native-request, safe-checkpoint and handoff guards; a due check can wait for
 eligibility. Known active Codex turns use supported steering without interruption.
 Hide internal triggers in both histories, preserve useful agent output and keep
 existing task-report settings independent.
-Separate successful completed activity from verified check-only turns into a
-collapsed background group so it cannot merge into an expanded ordinary action
-list. Identify it from existing typed native input/turn provenance, never words
-or command names. Require the first loaded turn record to be a marked task-ping
-input and reject any turn containing other loaded user input. Without that
-opening marked input, activity stays ordinary. Running/failed/stopped/unknown
-activity, native question payloads and subagent activity keep normal presentation.
-This describes loaded context rather than full-turn completeness or per-command
-causation; a background group can include follow-up work. Preserve every original record,
-its order, exact controls, meaningful replies and accessible details. Changing a
-group's origin uses a different rendering key so an old expanded ordinary group
-cannot carry its open state into a background group.
+Omit successful status-only check activity from chat without a replacement group
+or count. This supersedes the earlier collapsed background bucket. Use existing
+typed native input, exact projected turn status and native tool outcome; never match message/command
+text. Require an opening marked check input, successful native completion and only
+successful known tool activity, with no other user input, assistant/progress
+output, question/subagent metadata or unsuccessful/uncertain activity anywhere in
+the loaded turn. Otherwise keep the full ordinary turn context. Missing evidence
+stays visible. Keep raw/native records, exact native controls and all useful
+findings/errors intact. Share the same list-level projection with earlier-history
+counts, using all loaded messages before display filtering and preserving current
+page/cursor bounds. Existing record metadata may carry native turn status from
+exact live/history evidence. Require explicit command exit-code, dynamic-tool
+success or MCP result/error success evidence; a completed item alone is not
+success. Project only the sanitized outcome, never raw result/error payloads. Add
+no store, scheduler, permission or input action.
+This describes loaded context, not a read-only-command certification or complete
+per-input causal attribution. Live/native-history races must not replace newer
+completion or failure evidence with an older history snapshot.
 
 ## History and tasks
 
