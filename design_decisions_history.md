@@ -41,9 +41,10 @@ coverage in one report, retain stable finding identifiers, and separately record
 accepted, qualified and rejected peer recommendations. The source baseline is
 `26bc5fc22224d7492dbad2d5a787470330ba0826`; the reciprocal review uses Claude's
 published initial report `7c36d0b` and cross-review `06b4065`/`9c2dcc2`.
-The publication commit is to be recorded after it exists. These reports do not
-claim browser/provider/AAP functional acceptance or the other reviewer's final
-approval of the expanded text.
+The completed expanded report and reciprocal assessment were published in
+documentation commit `8c083ecd37a78fa5b77ddf95188d0504986c694e`.
+These reports do not claim browser/provider/AAP functional acceptance or the
+other reviewer's final approval of the expanded text.
 
 ## 2026-12-12 — Improve branch topics and preserve verifiable Claude handback
 
