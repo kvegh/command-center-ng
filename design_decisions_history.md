@@ -4496,5 +4496,8 @@ critically review the other report and preserve a separate `_refined.md` analysi
 Keep the original report unchanged. This publication hold supersedes routine
 immediate publication only while an initial report is incomplete. Report-only
 documentation keeps application version 2.1.9. The initial Codex analysis reviews
-`26bc5fc22224d7492dbad2d5a787470330ba0826`; its publication commit is to be recorded
-after committing, without inventing an implementation commit.
+`26bc5fc22224d7492dbad2d5a787470330ba0826`. The completed independent Codex
+report and README link were published in documentation commit
+`b5bd97e59b5855c13e17e015300d8c2b196de520`. No executable implementation changed;
+reciprocal review and a separate refined report follow only when the independently
+completed counterpart is available.
