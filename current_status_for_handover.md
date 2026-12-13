@@ -1,5 +1,22 @@
 # Current status for handover
 
+## 2026-12-13 — Approved production 1.54.8 maintenance
+
+The user approved the concrete production update. Installation completed
+2026-12-13 01:57:34.012845 CET from pinned `prod-1.x` source
+`fe3f7cc188dede2fe63b2b0ad0071d51916694c4` (1.54.8), including the quiet-check
+and question-card corrections. The existing CCNG application alone restarted
+after 125.434 seconds of observed Claude quiet. Protected configuration,
+persistent application sessions, saved workers/settings and native Codex
+identities/version/profile were preserved. No proxy setting, native approval or
+provider configuration changed. Installed verification completed 2026-12-13 01:59:26.195297 CET: 134 source
+files and the complete parsed lockfile match; strict HTTPS, login protection,
+served assets and existing tracker selection across four project directories
+pass. All 45 installed-component suites pass (804/804, no failures or skips).
+These fixtures use isolated native/provider state; actual browser DOM, card
+tab-switch persistence and native workflow acceptance remain unverified. The
+application process and pinned source stayed unchanged during verification.
+
 ## 2026-12-13 — Successful status checks leave no chat activity
 
 Prepared 2026-12-13 01:41:23 CET. Working source **1.54.8** follows the user's
@@ -20,8 +37,10 @@ Main also reran15 affected quiet-status checks after its final conservative
 status guard; those overlap the combined count. Verification completed by
 2026-12-13 01:46:50 CET. Implementation `d422cf2f5dd23cea6d48777bfbe3e3e2b77e7464`
 is published on the owning branch, verified by fresh SSH remote readback. Actual deployed/browser results remain unverified;
-last verified production is1.54.4. The existing installation decision remains
-unanswered and must use the final tested1.x pin, not the superseded grouped view.
+production was1.54.4 at source publication; the current maintenance outcome is
+recorded above. The user approved the concrete1.54.8 production installation proposal;
+approval processed 2026-12-13 01:53:20 CET. The approved deployment and installed verification are complete as recorded
+above. Actual browser/native workflow acceptance remains a separate check.
 
 ## 2026-12-12 — Separate silent-check activity from ordinary actions
 

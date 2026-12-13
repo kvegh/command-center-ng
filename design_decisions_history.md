@@ -4147,3 +4147,31 @@ Published with both maintained branches atomically over SSH and verified by
 fresh remote readback at 2026-12-13 01:47:31 CET. The
 separate production-installation decision remains unanswered; this request does
 not itself restart the application or native providers.
+
+
+## 2026-12-13 01:53:20 CET — Approve the quiet-check and card production update
+
+The user answered “Approved” to the concrete1.54.8 production installation
+proposal. Select published `prod-1.x` source
+`fe3f7cc188dede2fe63b2b0ad0071d51916694c4`, observe 120 seconds of Claude-only
+quiet, use the normal pinned1.x installer, and restart only the existing CCNG
+application. Preserve native providers, pending controls, authentication, sessions
+and protected configuration. This approval closes the existing installation
+decision; it does not authorize a 2.x migration, provider restart or proxy change.
+The selected alternative is the tested 1.x maintenance payload rather than the
+superseded grouped-activity view or a 2.x production migration. Deployment and
+actual browser acceptance remain unverified until separately evidenced.
+No new source implementation is introduced by this operational decision;
+implementation references remain the preceding1.54.8/2.1.9 entries.
+
+Installation outcome: the approved 1.54.8 pin completed 2026-12-13
+01:57:34.012845 CET after 125.434 seconds of observed Claude quiet. Only the
+CCNG application restarted. Protected files, persistent login sessions, saved
+workers/settings and native Codex identities/version/profile were preserved.
+Installed verification completed 2026-12-13 01:59:26.195297 CET: exact source,
+134 files and parsed lockfile, strict TLS/authentication, served assets and
+selected shared tracker pass; 45 isolated installed-component suites pass
+804/804. A verifier command quoting error occurred before helper execution;
+transport was corrected without repeating installation or changing verifier
+logic. Browser/native workflow acceptance remains unverified. No source or
+configuration implementation was introduced by this operational outcome.
