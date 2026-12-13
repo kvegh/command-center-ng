@@ -4501,3 +4501,23 @@ report and README link were published in documentation commit
 `b5bd97e59b5855c13e17e015300d8c2b196de520`. No executable implementation changed;
 reciprocal review and a separate refined report follow only when the independently
 completed counterpart is available.
+
+## 2026-12-13 02:30 CET — Publish the Claude 2.x simplicity review
+
+Recorded 2026-12-13 about 02:30 CET. This entry belongs to the parallel review
+decided in the preceding entry and adds the Claude reviewer's side.
+
+Additional user decision (2026-12-12, exact time unavailable): tests are
+reviewed for sanity, clarity, readability, KISS and above all necessity; tests
+with necessity below 5 are proposed for elimination.
+
+Agent choices (Claude reviewer, not user decisions): `main` is reviewed as the
+2.x line; seven read-only analysis subagents split the work by area; detailed
+evidence is kept in `codereview/claude_details/` beside
+`codereview/claude_report.md`; the earlier `REFACTOR.md` analysis was compared
+only after the independent review.
+
+Outcome: `codereview/claude_report.md` against `26bc5fc` (2.1.9) lists bugs
+found on the way, six criticality-7 decisions for the user and a prioritised
+lean-up list. Analysis only: no executable code changed, nothing is approved
+for implementation, and the version stays 2.1.9.
