@@ -19,8 +19,8 @@ instruction cache. Keep desktop reading-position guards when showing previews.
 
 These are routine changes within the approved application design. No new store,
 service, dependency, transport or permission change is selected. Publication is
-separate from live deployment and browser/model acceptance. Implementation
-reference will be recorded after the implementation commit.
+separate from live deployment and browser/model acceptance. Implementation: `bfca20559f2f7efa515e24aed1102074e759510b`.
+Matching maintained-line implementation: `2456ac08a188b8afa10688458af983ddfe17552b`.
 
 The user subsequently requested production deployment of the new1.x release.
 Use the existing installation and service after the established120-second Claude
