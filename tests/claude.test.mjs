@@ -1108,3 +1108,50 @@ test('unchanged external Claude history is not reread and observation does not e
     f.info.fileSize = 200; f.info.lastModified = 2000; await f.runtime.refresh(agent); assert.equal(reads(), 2);
   } finally { await f.close(); }
 });
+
+
+test('Claude workspace reads startup instructions once per process, not for follow-up messages', async () => {
+  const f = await fixture(), rpc = new EventEmitter(); rpc.ready = false;
+  const workspace = new Workspace(rpc, { beads: null, claude: f.runtime });
+  let reads = 0;
+  workspace.instructionContext = async () => ({ shared: { value: `Shared rules revision ${++reads}` } });
+  try {
+    const agent = await f.runtime.open(workerId); workspace.agents.set(agent.id, agent);
+    await workspace.send(agent.id, 'First message');
+    assert.equal(reads, 1); assert.equal(f.queries[0].params.options.systemPrompt.append, 'Shared rules revision 1');
+    await workspace.send(agent.id, 'Follow-up');
+    assert.equal(reads, 1); assert.equal(f.queries.length, 1);
+    f.queries[0].close(); await until(() => !f.runtime.runs.has(agent.id));
+    await workspace.send(agent.id, 'Resume after process exit');
+    assert.equal(reads, 2); assert.equal(f.queries[1].params.options.systemPrompt.append, 'Shared rules revision 2');
+  } finally { await f.close(); }
+});
+
+
+test('deferred startup instructions cannot bypass a newly active external Claude session', async () => {
+  const f = await fixture();
+  try {
+    const agent = await f.runtime.open(workerId); let release;
+    const pending = f.runtime.send(agent, 'Preserve external ownership', { instructions: () => new Promise(resolve => { release = resolve; }) });
+    await until(() => release);
+    f.runtime.readActive = async () => [agent.nativeSessionId];
+    release('Current shared rules');
+    await assert.rejects(pending, /another local process/);
+    assert.equal(f.queries.length, 0); assert.equal(agent.messages.length, 0);
+  } finally { await f.close(); }
+});
+
+test('deferred Claude startup retains final native request guards', async () => {
+  const f = await fixture(), rpc = new EventEmitter(); rpc.ready = false;
+  const workspace = new Workspace(rpc, { beads: null, claude: f.runtime });
+  try {
+    const agent = await f.runtime.open(workerId); workspace.agents.set(agent.id, agent);
+    let release; workspace.instructionContext = () => new Promise(resolve => { release = resolve; });
+    const pending = workspace.send(agent.id, 'Do not bypass a pending question');
+    await until(() => release); agent.questions.push({ id: 'existing-question' });
+    release({ shared: { value: 'Shared rules' } });
+    await assert.rejects(pending, /pending request/);
+    assert.equal(f.queries.length, 0); assert.equal(agent.messages.length, 0);
+    assert.equal(agent.questions[0].id, 'existing-question'); agent.questions = [];
+  } finally { await f.close(); }
+});

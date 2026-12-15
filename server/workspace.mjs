@@ -1435,7 +1435,7 @@ export class Workspace extends EventEmitter {
     this.changed();
     return thread.status?.type === 'active' && !!agent.turnId;
   }
-  async send(id, text, { report = false, reportSetting = false, coordinatorEvent = false, taskPing = false, manualReport = false, branchInitialization = false, concernReview = null, coordinatorSummary = null, preserveAsyncQuestions = false, messageQuestion, questionCardAnswer, images: suppliedImages } = {}) {
+  async send(id, text, { report = false, reportSetting = false, coordinatorEvent = false, taskPing = false, manualReport = false, branchInitialization = false, concernReview = null, coordinatorSummary = null, preserveAsyncQuestions = false, messageQuestion, questionCardAnswer, images: suppliedImages, clientMessageId } = {}) {
     const agent = this.agent(id);
     const beforeQuestionCardInput = () => {
       if (!questionCardAnswer) return;
@@ -1446,6 +1446,7 @@ export class Workspace extends EventEmitter {
       }
       questionCardAnswer.attempted = true;
     };
+    if (clientMessageId !== undefined && agent.provider !== 'claude') throw Object.assign(new Error('Client message identities are supported only for Claude input.'), { status: 400 });
     const internalControl = report || reportSetting || coordinatorEvent || taskPing || concernReview || coordinatorSummary || preserveAsyncQuestions;
     const assertBranchDirection = () => {
       if (!branchInitialization && internalControl && !(report && manualReport) && branchWaitingForUser(agent)) {
@@ -1489,7 +1490,9 @@ export class Workspace extends EventEmitter {
     if (agent.questions.length) throw Object.assign(new Error('Answer the pending question before sending another message.'), { status: 409 });
     if (statusOf(agent.thread) === 'attention') throw Object.assign(new Error('Load the pending request before sending another message.'), { status: 409 });
     await this.activate(id);
-    const context = await this.instructionContext(agent);
+    // A managed Claude process consumes instructions at startup only. Avoid
+    // rereading shared files for follow-ups whose existing query cannot use them.
+    const context = agent.provider === 'claude' ? null : await this.instructionContext(agent);
     assertConcernDelivery(); assertSummaryDelivery(); assertBranchDirection();
     if (this.agents.get(id) !== agent) throw Object.assign(new Error('The worker was closed before message delivery.'), { status: 409 });
     if (!this.readyFor(agent)) throw Object.assign(new Error('Reconnect the native runtime before sending this message.'), { status: 503 });
@@ -1497,7 +1500,16 @@ export class Workspace extends EventEmitter {
     if (taskPing && agent.thread.status?.type === 'active' && !agent.turnId) throw Object.assign(new Error('Wait for the active native turn identity before a silent task check.'), { status: 409 });
     if (agent.questions.length || statusOf(agent.thread) === 'attention') throw Object.assign(new Error('Answer the pending request before sending another message.'), { status: 409 });
     if (localProvider(agent)) {
-      const delivery = await this.localRuntime(agent).send(agent, text.trim(), { images, report, reportSetting, instructions: Object.values(context).map(part => part.value).join('\n\n'), stillOpen: () => { assertSummaryDelivery(); assertBranchDirection(); return this.agents.get(id) === agent; }, ...(report || reportSetting ? { priority: 'next' } : {}) });
+      const instructions = context ? Object.values(context).map(part => part.value).join('\n\n')
+        : async () => Object.values(await this.instructionContext(agent)).map(part => part.value).join('\n\n');
+      const stillOpen = () => {
+        assertSummaryDelivery(); assertBranchDirection();
+        if (this.agents.get(id) !== agent) throw inputNotSent('The worker was closed before message delivery.');
+        if (!agent.canSend) throw inputNotSent('The native agent no longer allows direct input to this session.');
+        if (agent.questions.length || statusOf(agent.thread) === 'attention') throw inputNotSent('Answer the pending request before sending another message.');
+        return true;
+      };
+      const delivery = await this.localRuntime(agent).send(agent, text.trim(), { images, report, reportSetting, clientMessageId, instructions, stillOpen, ...(report || reportSetting ? { priority: 'next' } : {}) });
       acceptBranchDirection(); return delivery;
     }
     if (agent.freshBranch && !report && !reportSetting && !taskPing && !concernReview && !coordinatorSummary && !messageQuestion) {

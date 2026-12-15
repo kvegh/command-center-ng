@@ -3,6 +3,15 @@
 The [README](../README.md) is for installation and first use. These notes keep
 version history separate from current [usage](usage.md).
 
+## 1.54.9 — Faster Claude sends and tool history
+
+Claude messages show a Sending preview immediately. Native message identities
+replace that preview without duplicate entries. Follow-ups reuse the running
+process without rereading startup-only instructions.
+
+Closed tool groups and actions build their contents only when opened. Full
+output and disclosure choices remain available across live updates.
+
 ## 1.54.8 — Keep routine status checks out of the chat
 
 Successful status-only checks no longer leave activity rows or a background group.

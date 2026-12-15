@@ -1,5 +1,28 @@
 # Current status for handover
 
+## 2026-12-15 — Claude responsiveness source work
+
+The user reports a delay on every Claude submission and requests significant
+optimization on both maintained release lines. Working 1.x source 1.54.9 adds an
+immediate browser Sending preview, exact native UUID reconciliation, lazy tool
+output rendering and startup-only instruction loading for managed Claude runs.
+Preserve external ownership checks after instruction loading, final native
+request guards, drafts, native history and reading positions. This is a focused
+repair, not permission for the separately paused reimplementation.
+
+Source verification passes: 249 relevant tests on each maintained release line,
+plus both TypeScript/Vite builds (existing bundle-size advisory). A synthetic
+600-action React server-render benchmark reduced closed-group HTML from
+9,774,264 to338 bytes and median component rendering from161.679 to0.855ms;
+this is not a browser or model-latency measurement. Publication is next.
+
+The user explicitly requested production deployment of the new1.x release.
+That deployment is authorized, pending source publication and120 seconds of
+verified affected-Claude inactivity. Production remains1.54.8 at this record;
+no replacement/restart or real model turn has occurred. Native Codex work must
+remain uninterrupted. Actual browser responsiveness and end-to-end delay remain
+unverified. Follow the README verification steps after installation.
+
 ## 2026-12-13 — Approved production 1.54.8 maintenance
 
 The user approved the concrete production update. Installation completed
