@@ -1,5 +1,32 @@
 # Design decisions history
 
+## 2026-12-15 — Reduce Claude send and hidden-history work
+
+Recorded 2026-12-15 16:25 CET; exact user-message times are unavailable. The user
+reported delay on every Claude message, requested significant optimization and
+explicitly required both 1.x and 2.x. Keep the existing SDK/backend, browser
+receipt state and native history. Show a temporary Sending preview using a
+browser-generated native input UUID, then replace it only by exact identity.
+Unknown delivery remains explicit; no automatic retry or transcript rewrite is
+added. Use browser getRandomValues so plain-HTTP installations remain supported.
+
+Implementation choices: build action lists and output bodies only when their
+disclosures are open; retain disclosure choices by native ID. Resolve shared
+instructions only when starting a Claude process, then recheck external session
+ownership and final input guards. Existing managed processes already retain
+startup instructions. This removes unused repeated file reads without a stale
+instruction cache. Keep desktop reading-position guards when showing previews.
+
+These are routine changes within the approved application design. No new store,
+service, dependency, transport or permission change is selected. Publication is
+separate from live deployment and browser/model acceptance. Implementation
+reference will be recorded after the implementation commit.
+
+The user subsequently requested production deployment of the new1.x release.
+Use the existing installation and service after the established120-second Claude
+quiet gate. Preserve configuration, persistent logins and native Codex work.
+The2.x counterpart remains source delivery only.
+
 ## 2026-12-13 — Retire five historical investigations
 
 The user explicitly retired the original message-confirmation, Windows source-path,

@@ -35,6 +35,7 @@ const { CopyButton } = await component('copy-button');
 const { ChatDraft, clearSubmittedDraft } = await component('chat-draft');
 const sendWithReceipt = await plainFunction('worker-status', 'sendWithReceipt');
 const removeImageDrafts = await plainFunction('image-drafts', 'removeImageDrafts');
+const createInputId = () => 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 const copy = message => evaluate(`return (${copyExpression});`, { React, CopyButton, message }, true);
 
 test('ordinary user text and image captions regain exact Copy this controls without history mutation', () => {
@@ -60,16 +61,16 @@ test('follow-up corrections append through the normal message route and preserve
   let drafts = { worker: correction, other: 'Keep the other conversation draft' }, images = { worker: [], other: [{ id: 'keep-image' }] };
   let busy = '', receipts = {};
   const send = evaluate(`return (${sendExpression});`, {
-    active: { id: 'worker', provider }, readyToSend: true, draftText: correction, draftImages: [], sendWithReceipt, clearSubmittedDraft, removeImageDrafts,
-    api: async (path, data) => { requests.push({ path, data }); return { ok: true, messageId: 'native-followup' }; },
+    active: { id: 'worker', provider }, readyToSend: true, draftText: correction, draftImages: [], createInputId, sendWithReceipt, clearSubmittedDraft, removeImageDrafts,
+    api: async (path, data) => { requests.push({ path, data }); return { ok: true, messageId: data.clientMessageId || 'native-followup' }; },
     setError: value => { assert.equal(value, ''); },
     setBusy: value => { busy = value; }, setDrafts: update => { drafts = update(drafts); },
     updateImages: update => { images = update(images); }, setReceipts: update => { receipts = update(receipts); }
   });
   await send();
-  assert.deepEqual(requests, [{ path: 'agents/worker/message', data: { text: correction, images: [] } }]);
+  assert.deepEqual(requests, [{ path: 'agents/worker/message', data: { text: correction, images: [], ...(provider === 'claude' ? { clientMessageId: createInputId() } : {}) } }]);
   assert.deepEqual(history, before); assert.equal(drafts.worker, ''); assert.equal(drafts.other, 'Keep the other conversation draft');
-  assert.deepEqual(images.other, [{ id: 'keep-image' }]); assert.equal(receipts.worker.state, provider === 'claude' ? 'queued' : 'received'); assert.equal(receipts.worker.messageId, 'native-followup'); assert.equal(busy, '');
+  assert.deepEqual(images.other, [{ id: 'keep-image' }]); assert.equal(receipts.worker.state, provider === 'claude' ? 'queued' : 'received'); assert.equal(receipts.worker.messageId, provider === 'claude' ? createInputId() : 'native-followup'); assert.equal(busy, '');
   }
 });
 

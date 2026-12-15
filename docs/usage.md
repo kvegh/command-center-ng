@@ -170,8 +170,18 @@ received confirms runtime acceptance, not model understanding. Connection health
 and time since the last real agent update are separate: browser heartbeats do
 not prove agent progress, and quiet work is not automatically declared stuck.
 
+Claude submissions immediately show a temporary **Sending** entry in the browser.
+The exact native message ID replaces this preview, including when a native update
+arrives before the HTTP response. **Queued for Claude** and **Input not confirmed**
+remain separate from native receipt and model processing. The preview uses the
+existing per-chat browser receipt state; it is not saved transcript data. Drafts
+remain until HTTP acceptance, and newer text and other chats remain intact.
+
 Consecutive command/tool activity appears in a closed **N actions** group.
 Expand the group for individual actions, then expand an action for details.
+Closed groups do not build their entries; closed actions do not build output
+bodies. Opening them shows the full retained text. Disclosure choices survive
+ordinary live updates and group closure.
 Successful status-only checks have no chat activity row, count or replacement
 group. This applies only to a marked check with confirmed native turn completion,
 completed known tool actions and no other user input, work/progress reply,

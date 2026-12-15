@@ -319,6 +319,7 @@ export class ClaudeSessions extends EventEmitter {
     if (messages || before !== after) this.changed(agent);
   }
   async startRun(agent, instructions, stillOpen) {
+      const startupInstructions = typeof instructions === 'function' ? await instructions() : instructions;
       if ((await this.active(true)).has(agent.nativeSessionId)) { agent.canSend = false; agent.externalSession = true; agent.thread.status = { type: 'active' }; agent.managementNotice = 'Claude is still running in another local process. Wait for it to finish before resuming this session here.'; this.changed(agent); throw fail(agent.managementNotice); }
       if (this.stopped) throw fail('Command Center is shutting down; no Claude process was started.', 503);
       if (!stillOpen()) throw fail('The worker was closed before starting its Claude process.');
@@ -340,7 +341,7 @@ export class ClaudeSessions extends EventEmitter {
           // defaults do not override a later acknowledged Manual choice.
           ...(permissionMode ? { permissionMode } : {}),
           ...(agent.newSession ? { sessionId: agent.nativeSessionId, title: agent.name } : { resume: agent.nativeSessionId }),
-          systemPrompt: { type: 'preset', preset: 'claude_code', append: instructions }, includePartialMessages: true, abortController,
+          systemPrompt: { type: 'preset', preset: 'claude_code', append: startupInstructions }, includePartialMessages: true, abortController,
           canUseTool: (name, input, options) => this.permission(agent, name, input, options),
           onElicitation: (request, options) => this.elicitation(agent, request, options)
         } });
@@ -355,6 +356,8 @@ export class ClaudeSessions extends EventEmitter {
     try {
       this.ready(); images = validateImages(images); let job = this.runs.get(agent.id);
       if (clientMessageId !== undefined && (typeof clientMessageId !== 'string' || !uuid.test(clientMessageId))) throw fail('Choose a valid Claude message identity.', 400);
+      const messageId = clientMessageId ?? randomUUID();
+      if (agent.messages.some(message => message.nativeMessageId === messageId)) throw fail('This Claude message identity was already submitted; verify native history before retrying.');
       if (job?.closing) throw fail('This Claude process is closing after handback; no message was sent.');
       if (requireIdle && this.handoffBlocker(agent, job, { allowUnstarted: true, allowCompletedFailure: internal && requireIdle })) throw fail('Claude is no longer idle; the handback request was not sent.');
       if (agent.freshBranch && !report && !reportSetting && !internal && typeof this.sdk.renameSession === 'function') {
@@ -371,7 +374,6 @@ export class ClaudeSessions extends EventEmitter {
       }
       if (job.closing) throw fail('This Claude process is closing after handback; no message was sent.');
       if (requireIdle && this.handoffBlocker(agent, job, { allowUnstarted: true, allowCompletedFailure: internal && requireIdle })) throw fail('Claude is no longer idle; the handback request was not sent.');
-      const messageId = clientMessageId ?? randomUUID();
       if (job.pendingInputs.has(messageId) || job.turnInputIds.has(messageId) || agent.handoffCompletions?.some(item => item.messageIds.includes(messageId))) throw fail('This Claude message identity was already submitted; verify native history before retrying.');
       agent.runError = null;
       if (!agent.turnId) { job.turnId = messageId; agent.turnId = messageId; agent.thread.status = { type: 'active' }; }

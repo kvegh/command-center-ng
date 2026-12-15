@@ -14,6 +14,22 @@ const { groupMessages, ActivityGroup, isVisibleMessage } = await import('data:te
 const message = (id, type = 'activity', state = 'completed', text = `Action ${id}`) => ({ id, type, state, text });
 const render = messages => renderToStaticMarkup(React.createElement(ActivityGroup, { messages }));
 
+// Execute the production disclosure handlers with retained hook state. The real
+// React renderer verifies the resulting markup; no browser timing is inferred.
+function disclosure(messages) {
+  const ast = ts.createSourceFile('activity-groups.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const functions = ast.statements.filter(node => ts.isFunctionDeclaration(node) && ['activityStatus', 'ActivityGroup'].includes(node.name?.text));
+  const code = ts.transpileModule(functions.map(node => node.getText(ast).replace('export ', '')).join('\n'), { compilerOptions: { jsx: ts.JsxEmit.React } }).outputText;
+  const state = []; let slot = 0;
+  const useState = initial => { const index = slot++; if (!(index in state)) state[index] = typeof initial === 'function' ? initial() : initial; return [state[index], update => { state[index] = typeof update === 'function' ? update(state[index]) : update; }]; };
+  const Component = new Function('React', 'useState', code + '\nreturn ActivityGroup;')(React, useState);
+  return { render(next = messages) { slot = 0; const element = Component({ messages: next }); return { element, html: renderToStaticMarkup(element) }; } };
+}
+function toggle(element, open, target) {
+  const node = { open }; element.props.onToggle({ currentTarget: node, target: target || node });
+}
+
+
 test('a verified notification has a readable collapsed heading and retains escaped original details', () => {
   const text = '<task-notification><summary>Agent "Example" finished</summary><result><script>literal</script></result></task-notification>';
   const notice = { ...message('native-notice', 'activity', 'completed', text), activityTitle: 'Claude task completed — Agent "Example" finished' };
@@ -22,8 +38,10 @@ test('a verified notification has a readable collapsed heading and retains escap
   assert.match(heading, /Claude task completed/);
   assert.doesNotMatch(heading, /task-notification|<script>|You/);
   assert.doesNotMatch(html, /<details[^>]*\bopen(?:=|\s|>)/);
-  assert.ok(html.includes('&lt;task-notification&gt;'));
-  assert.ok(html.includes('&lt;script&gt;literal&lt;/script&gt;'));
+  assert.doesNotMatch(html, /<pre>|&lt;task-notification&gt;/);
+  const view = disclosure([notice]); let expanded = view.render(); toggle(expanded.element, true);
+  expanded = view.render(); toggle(expanded.element.props.children[1].props.children[0], true);
+  assert.ok(view.render().html.includes('&lt;script&gt;literal&lt;/script&gt;'));
   assert.equal(notice.text, text);
   assert.equal(groupMessages([notice])[0].kind, 'activity');
 });
@@ -92,15 +110,33 @@ test('a completed native question exchange stays visible between collapsed actio
   assert.deepEqual(messages, before);
 });
 
-test('groups and individual command details start closed without losing or executing command text', () => {
-  const html = render([message('one', 'activity', 'completed', 'printf first\nprintf "<script>literal</script>"'), message('two')]);
-  assert.equal((html.match(/<details\b/g) || []).length, 3);
-  assert.doesNotMatch(html, /<details[^>]*\bopen(?:=|\s|>)/);
-  assert.match(html, /2 actions/);
-  assert.match(html, /2 completed/);
-  assert.match(html, /printf first\nprintf/);
-  assert.match(html, /&lt;script&gt;literal&lt;\/script&gt;/);
-  assert.doesNotMatch(html, /<script>/);
+test('closed groups omit hidden output, and disclosure preserves exact text and open choices across snapshots', () => {
+  const messages = [message('one', 'activity', 'completed', 'printf first\nprintf "<script>literal</script>"'), message('two')];
+  const view = disclosure(messages);
+  let current = view.render();
+  assert.equal((current.html.match(/<details\b/g) || []).length, 1);
+  assert.doesNotMatch(current.html, /<pre>|printf first|<script>/);
+  assert.match(current.html, /2 actions/); assert.match(current.html, /2 completed/);
+  toggle(current.element, true); current = view.render();
+  assert.equal((current.html.match(/<details\b/g) || []).length, 3);
+  assert.match(current.html, /printf first/); assert.doesNotMatch(current.html, /<pre>/);
+  toggle(current.element.props.children[1].props.children[0], true);
+  current = view.render(structuredClone(messages));
+  assert.match(current.html, /printf first\nprintf/);
+  assert.match(current.html, /&lt;script&gt;literal&lt;\/script&gt;/); assert.doesNotMatch(current.html, /<script>/);
+  toggle(current.element, false); assert.doesNotMatch(view.render().html, /<pre>|activity-entries/);
+  toggle(view.render().element, true); current = view.render([...messages, message('three')]);
+  assert.match(current.html, /<pre>/); assert.match(current.html, /3 actions/);
+  assert.ok(current.html.indexOf('data-native-item-id="one"') < current.html.indexOf('data-native-item-id="two"'));
+  toggle(current.element, false, {}); assert.match(view.render().html, /activity-entries/, 'nested toggle events cannot close the group');
+});
+
+test('600 closed actions keep markup bounded without dropping any native output', () => {
+  const messages = Array.from({ length: 600 }, (_, index) => message(String(index), 'activity', 'completed', 'Inspect project files\n' + 'x'.repeat(16000)));
+  const before = structuredClone(messages), html = render(messages);
+  assert.ok(Buffer.byteLength(html) < 1000, 'collapsed markup must not grow with hidden command output');
+  assert.doesNotMatch(html, /<pre>|activity-entries/);
+  assert.deepEqual(groupMessages(messages)[0].items, before);
 });
 
 test('collapsed summaries expose running and failed counts without exposing the command list', () => {
@@ -222,7 +258,7 @@ test('quiet checks do not split ordinary activity or replace its stable disclosu
   const html = render(groups[0].items);
   assert.doesNotMatch(html, /Background check activity|data-activity-origin|quiet/);
   assert.match(html, /2 actions/);
-  assert.match(html, /data-native-item-id="ordinary-first"/);
+  assert.doesNotMatch(html, /data-native-item-id/, 'closed groups defer their entry nodes');
 });
 
 test('classification sees hidden mixed evidence before the subagent display preference', () => {

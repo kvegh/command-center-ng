@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { displayedMessages } from '../server/message-visibility.mjs';
 export { isVisibleMessage } from '../server/message-visibility.mjs';
 
@@ -32,18 +32,32 @@ function activityStatus(messages: ActivityMessage[]) {
 }
 
 export function ActivityGroup({ messages }: { messages: ActivityMessage[] }) {
+  const [open, setOpen] = useState(false);
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   if (!messages.length) return null;
   const status = activityStatus(messages);
-  return <details className={`activity-group ${status.tone}`}>
+  // Keep disclosure choices when native snapshots replace message objects. Hidden
+  // outputs can be megabytes; build them only when the reader opens them.
+  return <details className={`activity-group ${status.tone}`} open={open} onToggle={event => {
+    if (event.target === event.currentTarget) setOpen(event.currentTarget.open);
+  }}>
     <summary>
       <svg className="activity-chevron" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" aria-hidden="true"><path d="m4 2 4 4-4 4" /></svg>
       <span className="activity-dot" aria-hidden="true" />
       <span>{messages.length === 1 && messages[0].activityTitle ? messages[0].activityTitle : `${messages.length} ${messages.length === 1 ? 'action' : 'actions'}`}</span>
       <small>{status.label}</small>
     </summary>
-    <div className="activity-entries">{messages.map(message => <details key={message.id} className="activity-message" data-native-item-id={message.id} data-native-turn-id={message.turnId}>
-      <summary><span className="activity-dot" aria-hidden="true" /><span>{message.activityTitle || message.text.split('\n')[0] || 'Action'}</span><small>{message.state}</small></summary>
-      <pre><code>{message.text}</code></pre>
-    </details>)}</div>
+    {open && <div className="activity-entries">{messages.map(message => <details key={message.id} className="activity-message" data-native-item-id={message.id} data-native-turn-id={message.turnId} open={expanded.has(message.id)} onToggle={event => {
+      if (event.target !== event.currentTarget) return;
+      const entryOpen = event.currentTarget.open;
+      setExpanded(previous => {
+        const next = new Set(previous);
+        if (entryOpen) next.add(message.id); else next.delete(message.id);
+        return next;
+      });
+    }}>
+      <summary><span className="activity-dot" aria-hidden="true" /><span>{message.activityTitle || message.text.split('\n', 1)[0] || 'Action'}</span><small>{message.state}</small></summary>
+      {expanded.has(message.id) && <pre><code>{message.text}</code></pre>}
+    </details>)}</div>}
   </details>;
 }

@@ -38,7 +38,7 @@ async function fixture(t) {
     getSessionInfo: async id => infos.get(id),
     getSessionMessages: async () => [],
     query(params) {
-      const id = params.options.resume, query = new Events();
+      const id = params.options.resume, query = new Events(); query.params = params;
       query.setPermissionMode = async mode => { controls.push({ id, mode }); if (failure.error) throw failure.error; };
       queries.set(id, query); return query;
     }
@@ -202,4 +202,26 @@ test('native permission refusal stays visible through HTTP without retrying or c
   assert.match(read.change.error, /unavailable/);
   assert.deepEqual(f.controls, [{ id: selected.nativeSessionId, mode: 'auto' }]);
   assert.equal(f.queries.size, 2);
+});
+
+
+test('Claude composer identity survives authenticated HTTP submission and exact native echo without duplicates', async t => {
+  const f = await fixture(t), agent = f.agents[0], clientMessageId = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+  const path = `/api/agents/${agent.id}/message`;
+  const response = await f.authenticated(path, { text: 'Same text', clientMessageId });
+  assert.equal(response.statusCode, 200); assert.equal(response.json().messageId, clientMessageId);
+  const query = f.queries.get(agent.nativeSessionId);
+  await query.params.prompt.next(); // Setup input from the fixture.
+  const native = (await query.params.prompt.next()).value;
+  assert.equal(native.uuid, clientMessageId); assert.equal(native.message.content, 'Same text');
+  assert.equal(agent.messages.filter(row => row.nativeMessageId === clientMessageId).length, 1);
+  assert.equal(agent.messages.find(row => row.nativeMessageId === clientMessageId).inputState, 'queued');
+  query.push({ ...native, type: 'user' }); await new Promise(resolve => setImmediate(resolve));
+  assert.equal(agent.messages.filter(row => row.nativeMessageId === clientMessageId).length, 1);
+  assert.equal(agent.messages.find(row => row.nativeMessageId === clientMessageId).inputState, 'received');
+  const duplicate = await f.authenticated(path, { text: 'Same text', clientMessageId });
+  assert.equal(duplicate.statusCode, 409); assert.equal(duplicate.json().code, 'native_input_not_sent');
+  const invalid = await f.authenticated(path, { text: 'Invalid identity', clientMessageId: 'not-a-uuid' });
+  assert.equal(invalid.statusCode, 400);
+  assert.equal(agent.messages.filter(row => row.nativeMessageId === clientMessageId).length, 1);
 });

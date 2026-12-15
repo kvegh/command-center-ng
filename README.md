@@ -9,7 +9,7 @@ does not provide multi-tenant isolation. Agent tabs organize projects and
 conversations, not different human users. Additional reverse-proxy logins do not
 create isolated CCNG accounts or workspaces.
 
-Fresh **2.1.9** installations use `~/ccng-wd/{codex,claude,mistral,gemini}`
+Fresh **2.1.10** installations use `~/ccng-wd/{codex,claude,mistral,gemini}`
 for provider state and `~/ccng-wd/projects` for shared project directories. CCNG
 creates missing project folders safely within that root. The Linux account and
 native permission controls still govern access; these folders do not isolate
@@ -865,3 +865,21 @@ layout, keyboard interaction and fade appearance still require a browser against
 the deployed UI; [expected behavior](docs/usage.md#coordinator-approval-review)
 describes the states. Do not create or answer a genuine approval just to test
 an indicator.
+
+### Verify chat responsiveness
+
+Run `node --test tests/activity-groups.test.mjs tests/pending-input.test.mjs tests/message-follow-up-ui.test.mjs tests/claude.test.mjs tests/claude-permission-http.test.mjs tests/desktop-chat-scroll.test.mjs` with existing development dependencies.
+The checks cover immediate Claude sending feedback before HTTP acknowledgement,
+exact native message identity, retained drafts, startup instructions and lazy
+output disclosure. They use isolated data and provider fixtures.
+
+After an authorized deployment, run
+[`tests/verify-deployed-lazy-activity.js`](tests/verify-deployed-lazy-activity.js)
+in the browser console of an idle test chat with an existing closed tool group.
+It uses the current protected login, opens and closes one tool disclosure,
+compares displayed output with authenticated native history, and reports JSON
+PASS or throws on failure. It sends no agent input or permission answer.
+Preserve the test chat and normal TLS protections. A separate disposable Claude
+send checks immediate Sending feedback, replacement by one native message and
+first reply delay. Record browser/model timings separately; source render
+benchmarks do not establish end-to-end response latency.

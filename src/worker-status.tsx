@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import type { TabAttention } from './tab-attention';
 
-export type InputReceipt = { state: 'sending' | 'queued' | 'received' | 'unconfirmed'; at: number; messageId?: string };
+export type InputReceipt = { state: 'sending' | 'queued' | 'received' | 'unconfirmed'; at: number; messageId?: string; input?: { messageId: string; text: string; imageCount: number } };
 export type StreamHealth = { state: 'connecting' | 'connected' | 'reconnecting'; lastSignalAt: number | null };
 export type NativeToolActivity = { name: string; description?: string; requestedAt?: string; requestedAtSource?: 'native' | 'received'; lastProgressAt?: string; elapsedSeconds?: number };
 export type WorkerActivity = {
