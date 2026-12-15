@@ -16,12 +16,27 @@ plus both TypeScript/Vite builds (existing bundle-size advisory). A synthetic
 9,774,264 to338 bytes and median component rendering from161.679 to0.855ms;
 this is not a browser or model-latency measurement. Both source implementations are published, verified by fresh SSH remote readback.
 
-The user explicitly requested production deployment of the new1.x release.
-That deployment is authorized, pending120 seconds of
-verified affected-Claude inactivity. Production remains1.54.8 at this record;
-no replacement/restart or real model turn has occurred. Native Codex work must
-remain uninterrupted. Actual browser responsiveness and end-to-end delay remain
-unverified. Follow the README verification steps after installation.
+Production 1.54.9 is installed from pinned prod-1.x payload
+`1b9ab5c17d1fa90ba5f50e635d066018d3c68858`. The application alone restarted
+2026-12-15 16:35:58 CET after 124.416 seconds of observed Claude quiet.
+Fourteen protected files, persistent logins, saved workers/settings and native
+Codex daemon/version/profile were preserved. No provider, proxy, native permission
+or AAP configuration change occurred. The 2.x counterpart remains source only.
+
+Postdeployment checks pass: 135 installed source files and complete parsed
+lockfile match; strict HTTPS/version/authentication gates, two served assets and
+existing tracker selection across four project directories pass. All 19 isolated
+installed-component suites pass (267 tests, no failures or skips). Their provider
+transports use fixtures. A verifier fixture name was corrected before the
+successful run; deployment was not repeated. The service and loaded source stayed
+unchanged throughout the successful verification.
+
+The user confirms the application runs and submitted-message history is much
+snappier. Exact agent receipt timing and assistant-answer latency were not
+measured separately. No physical browser automation or live model test was run.
+The README retains the deployed browser disclosure check and send acceptance
+procedure. Immediate local feedback is distinct from native receipt; active
+Claude work can still queue input, and startup/provider time remains.
 
 ## 2026-12-13 — Approved production 1.54.8 maintenance
 
