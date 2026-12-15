@@ -14,10 +14,10 @@ Source verification passes: 249 relevant tests on each maintained release line,
 plus both TypeScript/Vite builds (existing bundle-size advisory). A synthetic
 600-action React server-render benchmark reduced closed-group HTML from
 9,774,264 to338 bytes and median component rendering from161.679 to0.855ms;
-this is not a browser or model-latency measurement. Publication is next.
+this is not a browser or model-latency measurement. Both source implementations are published, verified by fresh SSH remote readback.
 
 The user explicitly requested production deployment of the new1.x release.
-That deployment is authorized, pending source publication and120 seconds of
+That deployment is authorized, pending120 seconds of
 verified affected-Claude inactivity. Production remains1.54.8 at this record;
 no replacement/restart or real model turn has occurred. Native Codex work must
 remain uninterrupted. Actual browser responsiveness and end-to-end delay remain
