@@ -1,5 +1,20 @@
 # Current status for handover
 
+## 2026-12-16 10:27 CET — New handover directories and Claude follow-ups
+
+Verified publication of 2.2.0 on `main` at
+`58a95a3a2e0ddde9bb2cb378a977ae2a8013cf85`. **Create handover** creates missing
+receiving directories before tracker validation. Adjacent tool activity in
+a running Claude turn stays above follow-ups. Native records remain intact.
+The usage guide explains path limits and how to interpret the display.
+
+Focused path, authenticated handover, Claude, tracker and UI tests and the
+TypeScript/Vite build passed. A synthetic Claude stream through the workspace
+snapshot and UI grouping kept three actions above a single acknowledged
+follow-up. The existing bundle size advisory remains. No installation or
+restart was performed. Deployed browser and live provider checks require
+a separately authorized deployment and test scope. See the README for checks.
+
 ## 2026-12-15 — Claude responsiveness source work
 
 The user reports a delay on every Claude submission and requests significant
