@@ -1,7 +1,7 @@
 // CCNG owns managed directory creation; deployment invokes this application entry point.
 // See docs/installation.md#managed-workspace for the layout and filesystem limits.
 import { constants } from 'node:fs';
-import { mkdir, open } from 'node:fs/promises';
+import { mkdir, open, stat } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -29,7 +29,7 @@ export function workspaceEnvironment(root, env = process.env, { beadsDir } = {})
     BEADS_DIR: env.BEADS_DIR || (beadsDir && absolutePath(beadsDir, 'The Beads tracker directory')) || join(paths.root, '.beads') };
 }
 
-async function childDirectory(parent, name, { create = false, owned = false } = {}) {
+async function childDirectory(parent, name, { create = false, owned = false, beforeCreate } = {}) {
   // Linux directory handles keep each lookup anchored even if a pathname is
   // replaced by a symlink during validation. No recursive mkdir follows links.
   const path = `/proc/self/fd/${parent.fd}/${name}`;
@@ -37,6 +37,7 @@ async function childDirectory(parent, name, { create = false, owned = false } = 
   try { handle = await open(path, directoryFlags); }
   catch (error) {
     if (!create || error.code !== 'ENOENT') throw error;
+    beforeCreate?.();
     try { await mkdir(path, { mode: 0o700 }); changed = true; }
     catch (failure) { if (failure.code !== 'EEXIST') throw failure; }
     handle = await open(path, directoryFlags);
@@ -50,11 +51,11 @@ async function childDirectory(parent, name, { create = false, owned = false } = 
   } catch (error) { await handle.close(); throw error; }
 }
 
-async function existingDirectory(path) {
+async function walkDirectory(path, options) {
   let handle = await open(sep, directoryFlags);
   try {
     for (const name of path.split(sep).filter(Boolean)) {
-      const next = await childDirectory(handle, name);
+      const next = await childDirectory(handle, name, options);
       await handle.close(); handle = next.handle;
     }
     return handle;
@@ -78,7 +79,7 @@ export async function initializeWorkspace(root) {
   const paths = layoutPaths(root);
   let parent, directory, changed = false;
   try {
-    parent = await existingDirectory(dirname(paths.root));
+    parent = await walkDirectory(dirname(paths.root));
     const selected = await childDirectory(parent, basename(paths.root), { create: true, owned: true });
     directory = selected.handle; changed = selected.changed;
     for (const name of ['projects', 'codex', 'claude', 'mistral', 'gemini']) {
@@ -90,7 +91,27 @@ export async function initializeWorkspace(root) {
   finally { await directory?.close(); await parent?.close(); }
 }
 
-export async function ensureProjectDirectory(root, value, { create = true } = {}) {
+// Unmanaged projects can already be aliases. A new path must use the same
+// no-follow directory walk as managed creation, without a managed root.
+export async function ensureHandoverDirectory(cwd, beforeCreate) {
+  absolutePath(cwd, 'The project directory');
+  try {
+    const existing = await stat(cwd).catch(error => {
+      if (error.code !== 'ENOENT') throw error;
+      return null;
+    });
+    if (existing?.isDirectory()) return;
+    if (existing) throw invalid('The project path points to a file. Choose a directory.');
+    const directory = await walkDirectory(cwd, { create: true, beforeCreate });
+    await directory.close();
+  } catch (error) {
+    if (error.status) throw error;
+    if (['ELOOP', 'ENOTDIR'].includes(error.code)) throw invalid('Choose a new project path without files or symbolic links.');
+    throw invalid('CCNG cannot access or create the project directory. Check the path and permissions.');
+  }
+}
+
+export async function ensureProjectDirectory(root, value, { create = true, beforeCreate } = {}) {
   const paths = layoutPaths(root);
   const target = absolutePath(value, 'The project directory');
   const suffix = relative(paths.projects, target);
@@ -99,10 +120,10 @@ export async function ensureProjectDirectory(root, value, { create = true } = {}
   }
   let directory;
   try {
-    directory = await existingDirectory(paths.projects);
+    directory = await walkDirectory(paths.projects);
     if ((await directory.stat()).uid !== process.getuid()) throw invalid('The projects directory must belong to the account running CCNG.');
     for (const name of suffix.split(sep).filter(Boolean)) {
-      const next = await childDirectory(directory, name, { create, owned: true });
+      const next = await childDirectory(directory, name, { create, owned: true, beforeCreate });
       await directory.close(); directory = next.handle;
     }
     return target;

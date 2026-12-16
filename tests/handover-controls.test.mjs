@@ -69,6 +69,8 @@ test('agent choice remains editable and creation needs no artifact path', async 
   const f = createForm();
   assert.equal(f.select.props.required, true); assert.equal(f.select.props.value, 'codex'); assert.equal(f.button.props.disabled, false);
   assert.match(f.html, /Which agent should continue\?/);
+  assert.match(f.html, /CCNG creates missing directories when you select Create handover/);
+  assert.equal(f.field.props['aria-describedby'], 'synthetic-create-cwd-note');
   assert.match(f.html, /The source chat stays available/);
   assert.match(f.html, /Prepare the handover first, then start a fresh receiving chat that imports it automatically/);
   assert.doesNotMatch(f.html, /Handover path|type="file"/);

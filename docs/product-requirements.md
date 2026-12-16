@@ -174,12 +174,19 @@ the reveal; mobile continues to use normal document scrolling.
 
 ## Dashboard and project context
 
-Starting a new agent requires an existing absolute directory on the backend
-host. Ignore accidental surrounding whitespace while preserving spaces inside
+Outside a managed workspace, **Start new** requires an existing absolute
+project directory on the backend host. Ignore accidental surrounding whitespace while preserving spaces inside
 directory names. Validate the path before native agent creation and display
 clear errors for missing paths, files, embedded control characters and access
-failures. Do not create directories, expand shell expressions or change access
-permissions on the user's behalf.
+failures. Do not expand shell expressions or change existing permissions.
+
+**Create handover** accepts a new absolute receiving path. Create missing
+directories privately on submission, before tracker selection. Preserve the
+source chat, existing files, naming checks and task transfer rules.
+
+Keep adjacent Claude actions with the running turn above messages sent during
+that work. Show each follow-up immediately and once. Keep native history intact
+and preserve the supplied order when the turn association is unknown.
 
 The dashboard provides easy switching between projects and agents. Each project
 keeps a short version of its goal readily visible together with:
@@ -1174,7 +1181,7 @@ native discovery/startup; Linux HOME remains unchanged. User-named, nested
 project directories are shared across providers under `~/ccng-wd/projects`.
 Create missing project folders through CCNG's no-follow filesystem checks;
 refuse traversal, symlinks, files, foreign ownership and outside/provider paths.
-Handover validates existing destinations before preparation. This is not OS
+Handover uses the same managed creation checks before preparation. This is not OS
 isolation. Gemini's reserved home does not enable another provider adapter.
 
 Reuse native Beads routing across directories; no parallel database or history

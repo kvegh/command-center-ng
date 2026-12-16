@@ -4,7 +4,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { realpath, stat } from 'node:fs/promises';
 import { isAbsolute } from 'node:path';
 import { VERSION } from './version.mjs';
-import { ensureProjectDirectory } from './workspace-layout.mjs';
+import { ensureHandoverDirectory, ensureProjectDirectory } from './workspace-layout.mjs';
 import { WORKER_BASE_INSTRUCTIONS, WORKER_REPORT_INSTRUCTIONS, reportTimingContext } from './worker-instructions.mjs';
 import { isHumanRequest, manualRequestAnswer, nativeMessageQuestions } from './native-requests.mjs';
 import { asyncQuestionView, currentAsyncQuestion, asyncQuestionReply, retainAsyncQuestionState, observeAsyncQuestionInput, retireAsyncQuestions, retireAsyncQuestionMessage, setAsyncQuestionDelivery, settleAsyncQuestionCard, assertAsyncQuestionsAllowControl, hasOpenAsyncQuestions } from './async-question-replies.mjs';
@@ -1190,11 +1190,18 @@ export class Workspace extends EventEmitter {
       if (this.handoverJobs.has(id)) throw Object.assign(new Error('A handover is already being prepared for this source chat. Check its current progress before starting another.'), { status: 409 });
     };
     checkSource(); checkDuplicate();
-    // Reject invalid managed destinations before asking the source to prepare.
-    // Handover retains its existing-directory requirement and creates no paths.
-    if (this.workspaceRoot) cwd = await ensureProjectDirectory(this.workspaceRoot, cwd, { create: false });
-    const directory = await stat(cwd).catch(() => null);
-    if (!directory?.isDirectory()) throw Object.assign(new Error('The project directory does not exist or is unavailable.'), { status: 400 });
+    const sourceDirectory = await stat(sourceCwd).catch(() => null);
+    if (!sourceDirectory?.isDirectory()) throw Object.assign(new Error('The source project directory is unavailable.'), { status: 409 });
+    // Beads needs an existing destination for tracker selection. Even at full
+    // capacity, keep existing directories available for version discovery.
+    const beforeCreate = () => {
+      checkSource(); checkDuplicate();
+      if (cwd === sourceCwd) throw Object.assign(new Error('The source project directory is unavailable.'), { status: 409 });
+      if (this.workerSlots() >= limits.maxWorkers) throw Object.assign(new Error('Close an agent tab before creating the receiving chat.'), { status: 409 });
+    };
+    if (this.workspaceRoot) cwd = await ensureProjectDirectory(this.workspaceRoot, cwd, { beforeCreate });
+    else await ensureHandoverDirectory(cwd, beforeCreate);
+    checkSource(); checkDuplicate();
     await this.handoverTaskProject(agent, cwd); checkSource(); checkDuplicate();
     const sourceName = agent.name;
     const plan = planHandoverName(sourceName, await this.handoverCatalog(cwd));

@@ -117,8 +117,8 @@ binaries and provider/project data in separate trees.
 New chat accepts an absolute project path under `projects`, including nested
 names, spaces and Unicode. CCNG creates missing components; providers can share
 the same project. Traversal, symlink components, files, foreign-owned managed
-directories and paths outside `projects` are refused. Handover validates an
-existing destination without creating it. Linux directory handles and no-follow
+directories and paths outside `projects` are refused. Handover creates missing project
+directories under the same rules. Linux directory handles and no-follow
 lookups avoid following a substituted symlink during creation; this requires
 Linux `/proc/self/fd`. These checks are creation/selection rules, not a filesystem
 sandbox. Native and operating-system permissions remain authoritative.

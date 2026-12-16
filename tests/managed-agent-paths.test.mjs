@@ -123,7 +123,7 @@ test('managed startup selects profiles before provider discovery and authenticat
   assert.equal(f.sent.length, 2);
 });
 
-test('managed handover validates existing destination before preparation and never creates missing paths', async t => {
+test('managed handover creates nested project paths and rejects escapes before preparation', async t => {
   const f = await fixture(t), cwd = join(f.root, 'projects', 'source'); await mkdir(cwd);
   const source = { id: 'source', cwd, provider: 'codex', canSend: true, questions: [], thread: { status: { type: 'idle' } } };
   f.workspace.agents.set(source.id, source); f.workspace.readyFor = () => true;
@@ -132,12 +132,19 @@ test('managed handover validates existing destination before preparation and nev
   const outside = join(f.directory, 'outside'); await mkdir(outside);
   const escape = join(f.root, 'projects', 'escape'); await symlink(outside, escape);
   const missing = join(f.root, 'projects', 'missing', 'nested');
-  for (const destination of [outside, join(f.root, 'codex'), escape, missing]) {
+  for (const destination of [outside, join(f.root, 'codex'), escape, join(escape, 'child'), missing + '/../other']) {
     await assert.rejects(f.workspace.createHandover(source.id, { provider: 'codex', cwd: destination }), { status: 400 });
   }
   assert.equal(preparations, 0); assert.deepEqual(f.calls, []); assert.deepEqual(f.sent, []);
   assert.equal(f.workspace.handoverJobs.size, 0);
+  await assert.rejects(stat(join(outside, 'child')), { code: 'ENOENT' });
+  f.workspace.workerSlots = () => Infinity;
+  await assert.rejects(f.workspace.createHandover(source.id, { cwd: missing }), { status: 409 });
   await assert.rejects(stat(join(f.root, 'projects', 'missing')), { code: 'ENOENT' });
+  f.workspace.workerSlots = () => 1;
+  await assert.rejects(f.workspace.createHandover(source.id, { cwd: missing }), /Reached valid destination preparation boundary/);
+  assert.ok((await stat(missing)).isDirectory());
+  assert.equal((await stat(missing)).mode & 0o777, 0o700);
   await assert.rejects(f.workspace.createHandover(source.id, { provider: 'codex', cwd }), /Reached valid destination preparation boundary/);
-  assert.equal(preparations, 1);
+  assert.equal(preparations, 2);
 });

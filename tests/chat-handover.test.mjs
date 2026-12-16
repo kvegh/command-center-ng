@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Workspace } from '../server/workspace.mjs';
@@ -146,10 +146,15 @@ for (const provider of ['codex', 'claude']) test(`handover links every source ta
 });
 
 for (const provider of ['codex', 'claude']) test(`shared-tracker handover links all tasks across directories before ${provider} import`, async t => {
-  const f = await fixture(t), other = join(f.directory, 'other-project'); await mkdir(other);
+  const f = await fixture(t), parent = join(f.directory, 'new project'), other = join(parent, 'nested');
   f.state.sharedTracker = true; addTasks(f);
   const before = structuredClone([...f.state.taskRows.values()]);
-  await f.start({ cwd: other, provider });
+  await f.start({ cwd: '  ' + other + '  ', provider });
+  for (const path of [parent, other]) {
+    const info = await stat(path);
+    assert.ok(info.isDirectory()); assert.equal(info.mode & 0o777, 0o700);
+  }
+  assert.equal(f.source.cwd, f.directory);
   const progress = await f.finish(); assert.equal(progress.state, 'started');
   assert.equal(f.workspace.agent(progress.id).cwd, other);
   assert.deepEqual([...f.state.taskRows.values()], before.map(row => ({ ...row, labels: [...row.labels, sessionLabel(progress.id)] })));
@@ -383,6 +388,9 @@ test('capacity checks preserve conflict discovery but prevent source work when n
   await assert.rejects(f.start(), error => error.code === 'handover_name_conflict');
   f.state.catalog = [];
   await assert.rejects(f.start(), /close|worker|tab|slot/i);
+  const missing = join(f.directory, 'missing');
+  await assert.rejects(f.start({ cwd: missing }), { status: 409 });
+  await assert.rejects(stat(missing), { code: 'ENOENT' });
   assert.equal(f.calls.some(call => ['thread/start', 'turn/start', 'turn/steer'].includes(call.method)), false);
 });
 
@@ -420,11 +428,26 @@ test('installed handoff skill links are reused and unavailable skills fail befor
 
 test('invalid destination choices and unavailable source input fail before source preparation', async t => {
   const f = await fixture(t);
-  for (const data of [{ provider: 'unknown' }, { cwd: 'relative/project' }, { cwd: '/nonexistent/synthetic/handover-project' }]) {
-    await assert.rejects(f.start(data), error => error.status === 400);
+  const missing = join(f.directory, 'missing'), file = join(f.directory, 'file'), alias = join(f.directory, 'alias');
+  await writeFile(file, 'preserve'); await symlink(f.directory, alias);
+  for (const cwd of ['relative/project', missing + '\nother', file, join(file, 'child'), join(alias, 'missing'), missing + '/../other']) {
+    await assert.rejects(f.start({ cwd }), { status: 400 });
   }
+  assert.equal(await readFile(file, 'utf8'), 'preserve');
+  await assert.rejects(f.start({ provider: 'unknown', cwd: missing }), { status: 400 });
   f.source.canSend = false;
-  await assert.rejects(f.start(), /input|unavailable|request/i);
+  await assert.rejects(f.start({ cwd: missing }), /input|unavailable|request/i);
+  await assert.rejects(stat(missing), { code: 'ENOENT' });
+  assert.equal(f.calls.some(call => ['turn/start', 'thread/start'].includes(call.method)), false);
+});
+
+test('a missing source directory is never recreated by a handover', async t => {
+  const f = await fixture(t), missing = join(f.directory, 'gone');
+  f.source.cwd = missing;
+  for (const data of [{}, { cwd: missing }, { cwd: join(missing, 'nested') }]) {
+    await assert.rejects(f.workspace.createHandover(f.sourceId, data), /source project directory/i);
+  }
+  await assert.rejects(stat(missing), { code: 'ENOENT' });
   assert.equal(f.calls.some(call => ['turn/start', 'thread/start'].includes(call.method)), false);
 });
 
