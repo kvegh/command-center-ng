@@ -75,6 +75,9 @@ Operators can select one local shared `AGENTS.md` through the existing runtime
 configuration, independently of each chat's project directory. See
 [shared environment instructions](docs/usage.md#shared-environment-instructions).
 
+Claude groups actions from a running turn above follow-ups sent during that
+work. The original conversation records stay in native order.
+
 Ordinary draft edits reuse the existing rendered message list and unchanged
 Markdown/timestamp rendering. Live message,
 status and request updates still render normally. Successful status-only checks
@@ -96,8 +99,8 @@ questions and approvals remain visible. See [chat display and typing](docs/usage
   distinct outline and divider.
 - Create a versioned receiving chat from the Project overview after choosing
   Codex, Claude or an available Mistral runtime, prepare and verify the file first,
-  then import automatically
-  at startup. Link the same source Beads tasks before import, keeping their states
+  then import automatically at startup. Enter a new absolute directory in
+  **Create handover** to create it for the receiver. Link the same source Beads tasks before import, keeping their states
   and source associations. Different project directories can share those tasks
   when they select the same Beads tracker, including Codex-to-Claude handover.
   Existing versions require an explicit open-or-increment choice. See [chat handovers](docs/usage.md#chat-handovers).
@@ -705,7 +708,8 @@ source requests, source-provider defaults, version conflicts, verified file-befo
 startup ordering, automatic initial import, retained assignments, input protections
 and uncertain-delivery handling. They also verify same-record task labels before
 receiver instructions/import, retained task state/content and source associations,
-shared-tracker handovers across directories, separate-tracker safeguards and
+shared-tracker handovers into new nested directories, access and path checks,
+separate-tracker safeguards and
 partial-link failures without duplicate import.
 User-message checks verify escaped HTML text remains visible without execution.
 They exit nonzero on failure and clean up test
@@ -828,6 +832,17 @@ layout, keyboard interaction and fade appearance still require a browser against
 the deployed UI; [expected behavior](docs/usage.md#coordinator-approval-review)
 describes the states. Do not create or answer a genuine approval just to test
 an indicator.
+
+### Verify Claude follow-up placement
+
+On an authorized test deployment, use an already signed-in Claude test chat.
+Select a received follow-up with a tool call immediately after it in the same
+turn. Expand the corresponding action group. Run
+[`tests/verify-deployed-follow-up.js`](tests/verify-deployed-follow-up.js) in
+the browser console. It compares the authenticated state with the visible order
+and checks the follow-up label and unique rows. It prints JSON PASS or throws
+on failure. It sends no input and makes no changes. The test needs live turn
+identities. Saved history alone can lack them.
 
 ### Verify chat responsiveness
 

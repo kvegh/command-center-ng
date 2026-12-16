@@ -1,5 +1,22 @@
 # Design decisions history
 
+## 2026-12-16 — Create receiving directories and group Claude turn activity
+
+Recorded 2026-12-16 10:26 CET. The user requested both changes on both release lines.
+The exact request times are unknown. Use the existing handover field and submit
+action to create missing directories before Beads resolves the destination.
+Check each component through a Linux directory handle to avoid writing through
+symlinks. Keep the new directory if later checks fail because it may already
+contain user files. Keep the existing tracker and source safeguards.
+
+A Claude receipt can arrive during an earlier task. Group adjacent tools from
+the same live turn above the follow-up to avoid suggesting that the latest
+message requested them. Use existing input and turn identities, preserve native
+order in storage and leave uncertain cases alone. This avoids inferring intent
+from wording or timestamps. Message delivery and native permissions stay unchanged.
+
+Implementation reference follows publication.
+
 ## 2026-12-15 — Reduce Claude send and hidden-history work
 
 Recorded 2026-12-15 16:25 CET; exact user-message times are unavailable. The user

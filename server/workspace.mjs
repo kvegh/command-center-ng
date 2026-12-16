@@ -22,7 +22,7 @@ import { MistralSessions, isMistralId } from './mistral.mjs';
 import { readEnvironmentInstructions, environmentInstructionContext } from './environment-instructions.mjs';
 import { messageTime } from './message-time.mjs';
 import { validateImages, codexImages, imageReferences, readInlineImage } from './image-input.mjs';
-import { resolveHandoverSkill, reserveHandoverPath, planHandoverName, verifyHandoverArtifact, handoverCreatePrompt, handoverImportPrompt } from './chat-handover.mjs';
+import { ensureHandoverDirectory, resolveHandoverSkill, reserveHandoverPath, planHandoverName, verifyHandoverArtifact, handoverCreatePrompt, handoverImportPrompt } from './chat-handover.mjs';
 
 export const input = (text, images = []) => [...(text ? [{ type: 'text', text, text_elements: [] }] : []), ...images.map(image => ({ type: 'image', url: image.dataUrl }))];
 const requestKey = (threadId, requestId) => JSON.stringify([threadId, requestId]);
@@ -1188,8 +1188,17 @@ export class Workspace extends EventEmitter {
       if (this.handoverJobs.has(id)) throw Object.assign(new Error('A handover is already being prepared for this source chat. Check its current progress before starting another.'), { status: 409 });
     };
     checkSource(); checkDuplicate();
-    const directory = await stat(cwd).catch(() => null);
-    if (!directory?.isDirectory()) throw Object.assign(new Error('The project directory does not exist or is unavailable.'), { status: 400 });
+    const sourceDirectory = await stat(sourceCwd).catch(() => null);
+    if (!sourceDirectory?.isDirectory()) throw Object.assign(new Error('The source project directory is unavailable.'), { status: 409 });
+    // Beads needs an existing destination for tracker selection. Even at full
+    // capacity, keep existing directories available for version discovery.
+    const beforeCreate = () => {
+      checkSource(); checkDuplicate();
+      if (cwd === sourceCwd) throw Object.assign(new Error('The source project directory is unavailable.'), { status: 409 });
+      if (this.workerSlots() >= limits.maxWorkers) throw Object.assign(new Error('Close an agent tab before creating the receiving chat.'), { status: 409 });
+    };
+    await ensureHandoverDirectory(cwd, beforeCreate);
+    checkSource(); checkDuplicate();
     await this.handoverTaskProject(agent, cwd); checkSource(); checkDuplicate();
     const sourceName = agent.name;
     const plan = planHandoverName(sourceName, await this.handoverCatalog(cwd));

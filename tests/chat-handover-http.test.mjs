@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { randomBytes } from 'node:crypto';
 import { request as httpRequest } from 'node:http';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from '../server/main.mjs';
@@ -115,11 +115,24 @@ async function fixture(t) {
 
 test('handover creation requires login and same-origin protection; manual import routes are removed', async t => {
   const f = await fixture(t), path = '/api/agents/source/handover-create', before = f.calls.length;
-  const denied = await f.request(path, {}); assert.equal(denied.status, 403); assert.equal(denied.json().code, 'authentication_required');
-  const foreign = await f.authenticated(path, {}, { requestOrigin: 'https://unrelated.example' });
+  const cwd = join(f.directory, 'new destination');
+  const denied = await f.request(path, { cwd }); assert.equal(denied.status, 403); assert.equal(denied.json().code, 'authentication_required');
+  const foreign = await f.authenticated(path, { cwd }, { requestOrigin: 'https://unrelated.example' });
   assert.equal(foreign.status, 403); assert.match(foreign.json().error, /origin/i);
+  await assert.rejects(stat(cwd), { code: 'ENOENT' });
   for (const old of ['/api/agents/source/handover-import', '/api/handovers/import']) assert.equal((await f.authenticated(old, {})).status, 404);
   assert.equal(f.calls.length, before); assert.equal(f.queries.length, 0);
+});
+
+test('HTTP Create makes the selected working directory and starts the receiver there', async t => {
+  const f = await fixture(t), cwd = join(f.directory, 'new destination');
+  const response = await f.authenticated('/api/agents/source/handover-create', { cwd });
+  assert.equal(response.status, 202);
+  assert.ok((await stat(cwd)).isDirectory());
+  const progress = await f.finish();
+  assert.equal(progress.state, 'started');
+  assert.equal(f.workspace.agent(progress.id).cwd, cwd);
+  assert.equal(f.source.cwd, f.directory);
 });
 
 test('HTTP Create returns accepted progress before preparation and automatically imports only the completed file', async t => {

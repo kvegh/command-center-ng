@@ -53,7 +53,8 @@ export function HandoverCreateForm({ id, draft, change, busy, error, codexReady,
       <option value="mistral" disabled={!mistralReady}>Mistral Vibe{mistralReady ? '' : ' — unavailable'}</option>
     </select>
     <label htmlFor={`${id}-cwd`}>Project directory</label>
-    <input id={`${id}-cwd`} className="mono" value={draft.cwd} disabled={busy} required onChange={event => change({ ...draft, cwd: event.target.value })} />
+    <input id={`${id}-cwd`} aria-describedby={`${id}-cwd-note`} className="mono" value={draft.cwd} disabled={busy} required onChange={event => change({ ...draft, cwd: event.target.value })} />
+    <p id={`${id}-cwd-note`} className="field-note">Enter an absolute path on the Linux host. CCNG creates missing directories when you select Create handover.</p>
     <p className="field-note">Prepare the handover first, then start a fresh receiving chat that imports it automatically. The source chat stays available.</p>
     {full && <p className="field-note" role="status">All worker tabs are open. You can check for an existing version; close a tab before creating a new one.</p>}
     {!codexReady && !claudeReady && !mistralReady && <p className="field-note" role="status">Connect an agent runtime before creating a receiving chat.</p>}

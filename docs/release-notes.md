@@ -3,6 +3,15 @@
 The [README](../README.md) is for installation and first use. These notes keep
 version history separate from current [usage](usage.md).
 
+## 1.55.0 — Handover directories and Claude follow-ups
+
+**Create handover** now creates a missing receiving directory when you submit
+its absolute path. You can also keep the current directory or select another
+existing one.
+
+Claude keeps consecutive actions from the running turn together above a
+follow-up. The new **Sent during this turn** label identifies the follow-up.
+
 ## 1.54.9 — Faster Claude sends and tool history
 
 Claude messages show a Sending preview immediately. Native message identities

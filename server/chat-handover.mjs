@@ -1,4 +1,4 @@
-import { access, chmod, lstat, mkdtemp, open, stat } from 'node:fs/promises';
+import { access, chmod, lstat, mkdir, mkdtemp, open, stat } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join } from 'node:path';
@@ -6,6 +6,41 @@ import { basename, dirname, isAbsolute, join } from 'node:path';
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 const MAX_CHAT_NAME = 120;
 const MAX_HANDOVER_BYTES = 2 * 1024 * 1024;
+
+// Existing unmanaged projects can be aliases. For a new path, anchor each
+// mkdir to an open Linux directory so a substituted symlink cannot redirect it.
+export async function ensureHandoverDirectory(cwd, beforeCreate) {
+  if (!isAbsolute(cwd) || cwd.split('/').includes('..')) throw fail('Use an absolute project path without parent-directory traversal.');
+  const flags = constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW;
+  let parent;
+  try {
+    const existing = await stat(cwd).catch(error => {
+      if (error.code !== 'ENOENT') throw error;
+      return null;
+    });
+    if (existing?.isDirectory()) return;
+    if (existing) throw fail('The project path points to a file. Choose a directory.');
+    parent = await open('/', flags);
+    for (const name of cwd.split('/').filter(Boolean)) {
+      const path = `/proc/self/fd/${parent.fd}/${name}`;
+      let child;
+      try { child = await open(path, flags); }
+      catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+        beforeCreate();
+        try { await mkdir(path, { mode: 0o700 }); }
+        catch (failure) { if (failure.code !== 'EEXIST') throw failure; }
+        child = await open(path, flags);
+      }
+      await parent.close();
+      parent = child;
+    }
+  } catch (error) {
+    if (error.status) throw error;
+    if (['ELOOP', 'ENOTDIR'].includes(error.code)) throw fail('Choose a new project path without files or symbolic links.');
+    throw fail('CCNG cannot access or create the project directory. Check the path and permissions.');
+  } finally { await parent?.close(); }
+}
 
 function firstLineName(value) {
   if (typeof value !== 'string') throw fail('The source chat name is unavailable.');

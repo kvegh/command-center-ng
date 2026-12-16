@@ -62,6 +62,49 @@ test('user XML stays a user message beside verified notifications and activity s
   assert.equal(user.text, text);
 });
 
+test('Claude keeps live turn tools together above a follow-up, including after its receipt', () => {
+  const turnId = 'initial';
+  const original = { ...message('start', 'user'), turnId, nativeMessageId: turnId, inputState: 'received' };
+  const reply = { ...message('plan', 'assistant'), turnId };
+  const followUp = { ...message('later', 'user', 'completed', 'A different request'), turnId, nativeMessageId: 'later', inputState: 'queued' };
+  const tool = id => ({ ...message(id), turnId, nativeTool: { name: 'Write' } });
+  const first = tool('first'), next = tool('next');
+  const group = rows => groupMessages(rows, true, 'claude');
+  assert.deepEqual(group([original, first]).map(row => row.id), ['start', 'first']);
+  assert.deepEqual(group([reply, followUp]).map(row => row.id), ['plan', 'later'], 'show the input immediately');
+  for (const inputState of ['queued', 'received']) {
+    const rows = [original, reply, first, { ...followUp, inputState }, next, { ...reply, id: 'answer' }, tool('after')];
+    const before = structuredClone(rows);
+    const groups = group(rows);
+    assert.deepEqual(groups.map(row => row.id), ['start', 'plan', 'first', 'later', 'answer', 'after']);
+    assert.deepEqual(groups[2].items, [first, next]);
+    assert.equal(groups[3].duringTurn, true);
+    assert.equal(groups[3].message, rows[3]);
+    assert.deepEqual(rows, before);
+  }
+  const second = { ...followUp, id: 'second', nativeMessageId: 'second' };
+  assert.deepEqual(group([reply, followUp, first, second, next]).map(row => row.id), ['plan', 'first', 'later', 'second']);
+  assert.deepEqual(group([followUp, { ...first, state: 'failed' }])[0].items[0].state, 'failed');
+});
+
+test('Claude action placement needs exact same-turn evidence and respects conversation boundaries', () => {
+  const turnId = 'active';
+  const followUp = { ...message('follow-up', 'user'), turnId, nativeMessageId: 'later', inputState: 'received' };
+  const tool = { ...message('action'), turnId, nativeTool: { name: 'Read' } };
+  const order = (rows, provider = 'claude') => groupMessages(rows, true, provider).map(group => group.id);
+  for (const provider of ['codex', 'mistral']) assert.deepEqual(order([followUp, tool], provider), ['follow-up', 'action']);
+  for (const change of [{ turnId: undefined }, { nativeMessageId: undefined }, { inputState: undefined },
+    { inputState: 'unconfirmed' }, { nativeMessageId: turnId }]) {
+    assert.deepEqual(order([{ ...followUp, ...change }, tool]), ['follow-up', 'action']);
+  }
+  for (const change of [{ turnId: 'other' }, { nativeTool: undefined }, { subagent: { id: 'child' } },
+    { nativeQuestionTranscript: { questions: ['Continue?'], result: 'Yes' } }]) {
+    assert.deepEqual(order([followUp, { ...tool, ...change }]), ['follow-up', 'action']);
+  }
+  const question = { ...tool, id: 'question', nativeQuestionTranscript: { questions: ['Which?'], result: 'First' } };
+  assert.deepEqual(order([followUp, question, tool]), ['follow-up', 'question', 'action']);
+});
+
 test('only consecutive activity collapses; conversation order and original records remain intact', () => {
   const messages = [message('user', 'user'), message('one'), message('two'), message('reply', 'assistant'), message('three')];
   const before = structuredClone(messages);

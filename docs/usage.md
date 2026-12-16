@@ -177,6 +177,14 @@ remain separate from native receipt and model processing. The preview uses the
 existing per-chat browser receipt state; it is not saved transcript data. Drafts
 remain until HTTP acceptance, and newer text and other chats remain intact.
 
+Claude labels a follow-up **Sent during this turn** when the current turn
+already has a different input ID. Adjacent tool actions from that turn stay
+together above the follow-up, even if they arrive after it. A reply, question,
+notice or different turn ends this grouping. The display shows which work was
+in progress. It cannot establish when Claude read a particular message or which
+message caused a tool call. Original timestamps and native records stay intact.
+Without live turn and input IDs, CCNG keeps the supplied order.
+
 Consecutive command/tool activity appears in a closed **N actions** group.
 Expand the group for individual actions, then expand an action for details.
 Closed groups do not build their entries; closed actions do not build output
@@ -315,9 +323,17 @@ Provider permissions, approvals and agent instructions are unchanged.
 ## Chat handovers
 
 The worker Project overview offers **Create handover**. The agent choice defaults
-to the source chat's provider; you can change it and the project directory.
+to the source chat's provider. Keep the current project directory or enter
+a new absolute path on the Linux host. Select **Create handover** to create
+missing directories, including nested ones. New folders use private permissions
+(`0700`). Creation requires a writable parent and a path without symbolic links
+or `..` components. CCNG keeps existing files and the source directory intact.
 
-Create first checks the selected project's existing local chat names. If the next
+The new directory must exist for CCNG to check the selected Beads tracker.
+It can remain if a later check fails. Check the path before you submit.
+CCNG does not copy project files or initialize a tracker.
+
+CCNG then checks the selected project's existing local chat names. If the next
 version already exists, explicitly choose **Open existing** or **Create** the next
 unused version. Opening an existing chat selects it without importing again,
 creating another chat or sending model input. For example, `Project` normally

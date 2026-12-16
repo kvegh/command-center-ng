@@ -2,17 +2,44 @@ import React, { useState } from 'react';
 import { displayedMessages } from '../server/message-visibility.mjs';
 export { isVisibleMessage } from '../server/message-visibility.mjs';
 
-type ActivityMessage = { id: string; turnId?: string; nativeTurnStatus?: string; nativeToolOutcome?: 'succeeded' | 'failed' | 'unknown'; nativeType?: string; type: 'user' | 'assistant' | 'activity'; text: string; state: string; subagent?: { id: string }; nativeQuestions?: unknown[]; nativeQuestionsTruncated?: boolean; nativeQuestionReplies?: unknown[]; nativeQuestionRepliesTruncated?: boolean; nativeQuestionTranscript?: { questions: string[]; result?: string }; activityTitle?: string; internalReport?: boolean; internalReportControl?: boolean; internalCoordinatorEvent?: boolean; internalTaskPing?: boolean };
-type MessageGroup<T> = { kind: 'message'; id: string; message: T } | { kind: 'activity'; id: string; items: T[] };
+type ActivityMessage = {
+  nativeMessageId?: string;
+  inputState?: 'queued' | 'received' | 'unconfirmed';
+  nativeTool?: { name: string };
+  id: string; turnId?: string; nativeTurnStatus?: string; nativeToolOutcome?: 'succeeded' | 'failed' | 'unknown'; nativeType?: string; type: 'user' | 'assistant' | 'activity'; text: string; state: string; subagent?: { id: string }; nativeQuestions?: unknown[]; nativeQuestionsTruncated?: boolean; nativeQuestionReplies?: unknown[]; nativeQuestionRepliesTruncated?: boolean; nativeQuestionTranscript?: { questions: string[]; result?: string }; activityTitle?: string; internalReport?: boolean; internalReportControl?: boolean; internalCoordinatorEvent?: boolean; internalTaskPing?: boolean };
+type MessageGroup<T> = { kind: 'message'; id: string; message: T; duringTurn?: boolean } | { kind: 'activity'; id: string; items: T[] };
 
-export function groupMessages<T extends ActivityMessage>(messages: T[], showSubagentMessages = true): MessageGroup<T>[] {
+export function groupMessages<T extends ActivityMessage>(messages: T[], showSubagentMessages = true, provider?: string): MessageGroup<T>[] {
   const groups: MessageGroup<T>[] = [];
+  const followUps: T[] = [];
+  function flushFollowUps() {
+    for (const message of followUps) groups.push({ kind: 'message', id: message.id, message, duringTurn: true });
+    followUps.length = 0;
+  }
   for (const message of displayedMessages(messages, showSubagentMessages)) {
+    // Claude starts a live turn with the first input UUID. Later sends share
+    // that turn even when the SDK immediately echoes their own distinct UUIDs.
+    const followUp = provider === 'claude' && message.type === 'user' && !message.subagent
+      && message.turnId && message.nativeMessageId && message.nativeMessageId !== message.turnId
+      && (message.inputState === 'queued' || message.inputState === 'received');
+    if (followUps.length) {
+      // Group only the adjacent tools of that turn. A reply, question, notice
+      // or different turn ends the group. Never reorder the underlying records.
+      const turn = followUps[0].turnId;
+      const tool = message.type === 'activity' && !message.subagent && !message.nativeQuestionTranscript
+        && (message.nativeTool || message.id === 'thinking:' + turn);
+      if (message.turnId !== turn || (!followUp && !tool)) flushFollowUps();
+    }
+    if (followUp) {
+      followUps.push(message);
+      continue;
+    }
     const last = groups.at(-1);
     if (message.type !== 'activity' || message.nativeQuestionTranscript?.result !== undefined) groups.push({ kind: 'message', id: message.id, message });
-    else if (last?.kind === 'activity') last.items.push(message);
+    else if (last?.kind === 'activity' && (!followUps.length || last.items.at(-1)?.turnId === message.turnId)) last.items.push(message);
     else groups.push({ kind: 'activity', id: message.id, items: [message] });
   }
+  flushFollowUps();
   return groups;
 }
 
