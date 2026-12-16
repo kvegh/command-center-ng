@@ -15,7 +15,7 @@ message requested them. Use existing input and turn identities, preserve native
 order in storage and leave uncertain cases alone. This avoids inferring intent
 from wording or timestamps. Message delivery and native permissions stay unchanged.
 
-Implementation reference follows publication.
+Implementation 1.55.0 on `prod-1.x` is `dca91f65fe50bdb102ce8bb251ea93cefd38759c`.
 
 ## 2026-12-15 — Reduce Claude send and hidden-history work
 
