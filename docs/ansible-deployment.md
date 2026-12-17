@@ -155,6 +155,15 @@ An identical recorded source commit with an executable launcher skips rebuilding
 a changed commit, missing/broken launcher or explicit force rebuilds. This decision
 has fixture coverage; full target idempotence still requires a VM rerun.
 
+After the health and version checks pass, the application user writes the
+revision to `INSTALLDIR/.ansible-source-revision`. For the same revision, the
+playbook compares the modification times of the system unit, service environment,
+runtime configuration and active HTTPS certificate with this marker. A newer
+file requests a restart even if the previous play ended before the handler ran.
+After a successful restart and health check, the playbook advances the marker
+time. Unchanged reruns leave it alone. Recovery depends on reliable file times.
+Restoring files with old timestamps can hide a change.
+
 The system manager owns `/etc/systemd/system/command-center-ng.service`; its
 `User=` runs Command Center unprivileged. A foreign or linked unit is refused.
 The playbook refuses an occupied port on first deployment rather than stopping
@@ -463,7 +472,10 @@ The fixture suite invokes real Ansible only against disposable localhost files:
 OS rejection before a sentinel change, inventory override precedence, canonical
 path protection, rebuild decisions, real password hashing/preservation and
 symlink rejection. Certificate fixtures use real temporary OpenSSL pairs to
-verify SANs, trust, modes, reuse and refusal behavior. Native question fixtures
+verify SANs, trust, modes, reuse and refusal behavior.
+The interrupted deployment fixture uses a temporary
+restart receipt and a controlled health result to verify retry and unchanged
+rerun behavior. Native question fixtures
 use the actual helper with a stub Codex executable and temporary profile data
 to verify setup, idempotence and warning-only failure. They do not alter a real
 native profile. The suite renders the actual systemd template, including spaced

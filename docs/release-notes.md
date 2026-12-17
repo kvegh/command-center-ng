@@ -3,6 +3,12 @@
 The [README](../README.md) is for installation and first use. These notes keep
 version history separate from current [usage](usage.md).
 
+## 1.55.1 — Recover interrupted Ansible deployments
+
+The deployment playbook records the installed revision after the service
+passes its health and version checks. If an earlier run left newer settings
+on disk, the next run restarts Command Center even at the same revision.
+
 ## 1.55.0 — Handover directories and Claude follow-ups
 
 **Create handover** now creates a missing receiving directory when you submit

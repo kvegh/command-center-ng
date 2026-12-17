@@ -361,7 +361,18 @@
         - name: Inspect the last successful installation marker
           ansible.builtin.stat:
             path: "{{ ccng_install_dir }}/.ansible-source-revision"
+            follow: false
+            get_checksum: false
           register: ccng_marker_stat
+
+        - name: Require an existing revision marker to be a regular file owned by the application user
+          ansible.builtin.assert:
+            that:
+              - >-
+                not ccng_marker_stat.stat.exists or
+                (ccng_marker_stat.stat.isreg | default(false) and
+                 ccng_marker_stat.stat.uid == ccng_user_uid | int)
+            quiet: true
 
         - name: Read the last successful installation revision
           ansible.builtin.slurp:
@@ -427,12 +438,6 @@
                 state: absent
               when: ccng_tool_bootstrap.path is defined
 
-        - name: Record the successfully installed source revision
-          ansible.builtin.copy:
-            dest: "{{ ccng_install_dir }}/.ansible-source-revision"
-            content: "{{ ccng_source_revision.stdout | trim }}\n"
-            mode: "0600"
-
         - name: Create the private application configuration directory
           ansible.builtin.file:
             path: "{{ ccng_config_dir }}"
@@ -487,6 +492,29 @@
         - name: Configure the application's selected HTTP or HTTPS connection
           ansible.builtin.import_tasks: tasks/command_center_tls.yml
 
+        # A failed run loses its handler notifications. Compare the files from
+        # before this run with the last healthy deployment, even at the same revision.
+        - name: Inspect the previous service environment for an interrupted deployment
+          ansible.builtin.stat:
+            path: "{{ ccng_config_dir }}/service.env"
+            follow: false
+            get_checksum: false
+          register: ccng_service_environment
+          when: not ccng_install_needed
+
+        - name: Schedule a missed restart for changes since the last healthy deployment
+          ansible.builtin.set_fact:
+            ccng_restart_pending: "{{ ccng_service_times | map('float') | max > ccng_marker_stat.stat.mtime }}"
+          vars:
+            ccng_service_times:
+              - "{{ ccng_unit.stat.mtime | default(0) }}"
+              - "{{ ccng_service_environment.stat.mtime | default(0) }}"
+              - "{{ ccng_tls_entries.results[0].stat.mtime | default(0) }}"
+              - "{{ ccng_tls_pair.results[0].stat.mtime | default(0) }}"
+          when: not ccng_install_needed
+          changed_when: ccng_restart_pending
+          notify: Restart Command Center
+
         - name: Write private service configuration without including credentials
           ansible.builtin.template:
             src: templates/command-center-ng.env.j2
@@ -531,6 +559,27 @@
       retries: 12
       delay: 5
 
+    - name: Record the source revision only after the running version passes health checks
+      become: true
+      become_user: "{{ command_center_user }}"
+      ansible.builtin.copy:
+        dest: "{{ ccng_install_dir }}/.ansible-source-revision"
+        content: "{{ ccng_source_revision.stdout | trim }}\n"
+        mode: "0600"
+      register: ccng_revision_written
+
+    - name: Advance the healthy deployment time after a configuration-only restart
+      become: true
+      become_user: "{{ command_center_user }}"
+      ansible.builtin.file:
+        path: "{{ ccng_install_dir }}/.ansible-source-revision"
+        state: file
+        follow: false
+        modification_time: now
+      when:
+        - ccng_restarted is defined
+        - not ccng_revision_written.changed
+
   handlers:
     - name: Restart Command Center
       ansible.builtin.systemd_service:
@@ -538,3 +587,4 @@
         daemon_reload: true
         state: restarted
         enabled: true
+      register: ccng_restarted

@@ -37,7 +37,7 @@ class CommandCenterDeploymentTests(unittest.TestCase):
         self.sequence = 0
 
     def run_tasks(self, tasks, variables=None, environment=None, success=True,
-                  inventory=None, hosts="all"):
+                  inventory=None, hosts="all", handlers=None):
         self.sequence += 1
         fixture = self.work / f"fixture-{self.sequence}.yml"
         play = {
@@ -49,6 +49,7 @@ class CommandCenterDeploymentTests(unittest.TestCase):
             "vars": variables or {},
             "environment": environment or {},
             "tasks": tasks,
+            "handlers": handlers or [],
         }
         fixture.write_text(yaml.safe_dump([play], sort_keys=False))
         fixture.chmod(0o600)
@@ -1006,6 +1007,72 @@ WantedBy=default.target
                 ], {"ccng_source_revision": {"stdout": "selected-revision"},
                     "ccng_install_marker": {"content": marker},
                     "ccng_launcher": {"stat": launcher}, "command_center_force_install": force})
+
+    def test_revision_marker_rejects_symlink_before_reading_or_writing(self):
+        play = yaml.safe_load((ANSIBLE / "deploy_command_center.yml").read_text())[0]
+        app = next(task["block"] for task in play["tasks"] if "block" in task)
+        index = next(i for i, task in enumerate(app) if task.get("register") == "ccng_marker_stat")
+        target = self.work / "unrelated"
+        target.write_text("unchanged")
+        marker = self.work / ".ansible-source-revision"
+        marker.symlink_to(target)
+        self.run_tasks(app[index:index + 2], {"ccng_install_dir": str(self.work),
+                                             "ccng_user_uid": os.getuid()}, success=False)
+        self.assertTrue(marker.is_symlink())
+        self.assertEqual(target.read_text(), "unchanged")
+
+    def test_interrupted_restart_retries_until_healthy_then_stays_idle(self):
+        play = yaml.safe_load((ANSIBLE / "deploy_command_center.yml").read_text())[0]
+        app = next(task["block"] for task in play["tasks"] if "block" in task)
+        marker_probe = next(task for task in app if task.get("register") == "ccng_marker_stat")
+        environment_probe = next(task for task in app if task.get("register") == "ccng_service_environment")
+        recovery = next(task for task in app if "ccng_restart_pending" in task.get("ansible.builtin.set_fact", {}))
+        flush = next(task for task in play["tasks"] if task.get("ansible.builtin.meta") == "flush_handlers")
+        health_index = next(i for i, task in enumerate(play["tasks"]) if task.get("register") == "ccng_health")
+        self.assertLess(play["tasks"].index(flush), health_index)
+        marker_tasks = play["tasks"][health_index + 1:]
+        self.assertEqual(marker_tasks[0]["register"], "ccng_revision_written")
+        for task in marker_tasks:
+            self.assertEqual(task.pop("become_user"), "{{ command_center_user }}")
+            self.assertTrue(task.pop("become"))
+        # Substitute a local receipt for systemd and a controlled health result.
+        # All timestamps, restart decisions and marker writes use production tasks.
+        restart = self.work / "restart"
+        handler = play["handlers"][0]
+        handler.pop("ansible.builtin.systemd_service")
+        handler["ansible.builtin.copy"] = {"dest": str(restart), "content": "{{ attempt }}"}
+        tasks = [marker_probe, environment_probe, recovery, flush,
+                 {"name": "Require fixture health", "ansible.builtin.assert": {"that": "healthy"}},
+                 *marker_tasks]
+        marker = self.work / ".ansible-source-revision"
+        variables = {"ccng_install_dir": str(self.work), "ccng_config_dir": str(self.work),
+                     "ccng_source_revision": {"stdout": "revision"}, "ccng_install_needed": True,
+                     "healthy": False, "attempt": "initial"}
+        self.run_tasks(tasks, variables, handlers=[handler], success=False)
+        self.assertFalse(marker.exists())
+        variables["healthy"] = True
+        self.run_tasks(tasks, variables, handlers=[handler])
+        self.assertEqual(marker.read_text(), "revision\n")
+        self.assertEqual(marker.stat().st_mode & 0o777, 0o600)
+        # Simulate the same revision with an environment update left on disk.
+        os.utime(marker, (100, 100))
+        (self.work / "service.env").write_text("CHANGED=true\n")
+        variables.update(ccng_install_needed=False, healthy=False, attempt="unhealthy",
+                         ccng_unit={"stat": {"mtime": 90}},
+                         ccng_tls_entries={"results": [{"stat": {"mtime": 90}}]})
+        self.run_tasks(tasks, variables, handlers=[handler], success=False)
+        self.assertEqual(restart.read_text(), "unhealthy")
+        self.assertEqual(marker.stat().st_mtime, 100)
+        variables.update(healthy=True, attempt="recovered")
+        self.run_tasks(tasks, variables, handlers=[handler])
+        self.assertEqual(restart.read_text(), "recovered")
+        self.assertEqual(marker.read_text(), "revision\n")
+        recovered = marker.stat().st_mtime_ns
+        self.assertGreaterEqual(recovered, (self.work / "service.env").stat().st_mtime_ns)
+        variables["attempt"] = "unchanged"
+        self.run_tasks(tasks, variables, handlers=[handler])
+        self.assertEqual(restart.read_text(), "recovered")
+        self.assertEqual(marker.stat().st_mtime_ns, recovered)
 
     def test_rendered_systemd_unit_validates_offline_and_has_no_daemon_lifecycle(self):
         app = self.work / "installed app"
