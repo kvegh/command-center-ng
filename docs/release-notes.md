@@ -3,6 +3,15 @@
 The [README](../README.md) is for installation and first use. These notes keep
 version history separate from current [usage](usage.md).
 
+## 2.2.1 — Managed deployment checks and recovery
+
+The RHEL 9 deployment now rejects a root application account and requires
+an HTTPS Basic authentication challenge before changing the guest. It checks
+Beads access on each run and warns if Codex login cannot be verified.
+
+The play records the installed revision after the service answers with the
+expected version. A repeat run can recover a missed configuration restart.
+
 ## 2.2.0 — Handover directories and Claude follow-ups
 
 **Create handover** now creates a missing receiving directory when you submit

@@ -5,7 +5,7 @@ on an existing Red Hat Enterprise Linux 9 VM. It also redeploys an installation
 created with the same managed layout. The maintained `install.sh` builds the app;
 the play supplies unattended prerequisites, native tools and service configuration.
 
-`main` is the 2.x development branch. `prod-1.x` preserves the frozen production
+`main` is the 2.x development branch. `prod-1.x` maintains the separate production
 line. This play defaults to `main`, rejects the production branch and 1.x version
 refs, and checks that the actual checkout has a 2.x package version before
 initializing a workspace or using a native profile. It does not migrate or deploy
@@ -29,12 +29,17 @@ remaining deployment behavior. No additional collection or deployment framework
 is introduced.
 
 The play installs `acl`, `git`, `tar`, `gzip` and the Node.js 22 module profile,
-then installs the pinned Codex, Beads and Dolt tools under the service account.
+then installs missing Codex, Beads and Dolt tools under the service account.
+The pins apply to new tools. Existing binaries are preserved. Check compatibility
+before reuse. The installer requires Node.js 22.12 or later, npm, Bash, core
+utilities and CA certificates. Ensure the guest can reach its RHEL repositories,
+the source repository, the npm registry and the Dolt release archive.
 Claude must already be installed in `/usr/local/bin` if it is required. The play
 does not install or enable Mistral or Gemini. Account lingering is enabled so the
 native user runtime can remain available after logout.
 
-Use a fresh dedicated application account for a new instance. Provider homes
+Use a fresh dedicated application account for a new instance. The play rejects
+root and existing accounts with UID zero. Provider homes
 separate configuration and state, not Linux permissions. A shared account can
 still access its other files and may already have native tools, credentials,
 Beads routing or a shared Dolt server. This play is not an account-isolation or
@@ -53,7 +58,7 @@ See [the example inputs](../ansible/examples/deployment-vars.example.yml).
 | `command_center_bind_address` | Target default IPv4 address | Internal HTTP listener address. |
 | `command_center_proxy_address` | Required unless bound to `127.0.0.1` | Proxy source address allowed through the firewall. |
 | `command_center_port` | `4242` | Internal listener port. |
-| `command_center_codex_package` | `@openai/codex@0.167.0` | Native Codex package selection. |
+| `command_center_codex_package` | `@openai/codex@0.167.0` | Package to install if Codex is absent. |
 | `command_center_codex_boot_start` | `false` | YAML boolean selecting optional owner-level boot registration. |
 | `command_center_codex_auth_json` | Unset | Protected native Codex authentication JSON, if headless authentication is supplied. |
 | `command_center_shared_instructions_file` | Unset | Existing shared rules file; a literal absolute path or a path relative to the installed `etc/config.conf`. |
@@ -136,12 +141,22 @@ does not override it. It also supplies the existing tool `PATH` and account
 is never replaced by an older saved copy. Authentication is not copied from an
 existing default profile automatically.
 
+## Tracker readiness
+
 Native `bd init --shared-server --non-interactive --skip-agents --skip-hooks`
 creates the workspace tracker once. Only this fresh-init subprocess unsets the
 managed `BEADS_DIR` so native discovery uses its workspace working directory;
 the daemon, installer and application retain explicit shared routing. Native
 Beads owns its shared Dolt server. The play adds no database manager, custom
 states or Beads boot service.
+
+The shell is needed to unset the inherited variable and set a private file
+creation mask for that one process. The play uses the native Beads CLI because
+file checks cannot resolve Beads routing or prove database access. On each run
+it checks `bd --readonly where --json` against the selected workspace tracker,
+then requests at most one task with `bd --readonly list`. Both checks disable
+automatic server startup. An empty tracker is valid. If a check fails, inspect
+the selected tracker and native server before a retry. Preserve partial data.
 
 ## Unattended installer input
 
@@ -174,10 +189,14 @@ selector.
 
 For an accepted repeat, CCNG preserves managed directory contents and permissions,
 Codex authentication remains untouched, and a running daemon for the selected
-profile is reused. The app rebuilds only when the selected source revision
-changes or its recorded installation revision is absent. Service/configuration
-changes can restart this development/test CCNG instance. That is distinct from
-restarting native agent work; production is excluded.
+profile is reused. The app rebuilds when the source revision changes or its
+recorded revision is absent. After a rebuild or configuration change, the play
+restarts this development/test CCNG service. It records the revision or updates
+the timestamp of `.source-revision` only after a direct HTTP 200 response from
+`/healthz` with the selected package version. If a previous run stopped before
+this step, a newer service unit or listener file triggers the missed restart.
+Preserve file timestamps when diagnosing a failed run. An unchanged healthy run
+leaves the marker and running service alone. Native agents are separate.
 
 A successful health response is deployment evidence only. Existing accounts,
 custom routing, unavailable authentication or a failed/partial prior setup need
@@ -185,16 +204,19 @@ inspection rather than an automatic migration or blind retry.
 
 ## Access and first login
 
-The backend uses internal HTTP. The HTTPS reverse proxy must enforce Basic
-authentication on every route before the first browser visit. The play permits
-only the selected proxy address through the listener firewall, or skips that
-rule for a loopback listener. It does not configure the proxy.
+The backend uses internal HTTP. Configure the HTTPS reverse proxy to enforce
+Basic authentication on every route before deployment. From the execution
+environment, the play uses `ansible.builtin.uri` to check the actual HTTP challenge
+with TLS validation, no netrc credentials and no redirects. The origin root
+must respond with HTTP 401 and a Basic challenge before managed changes begin.
+This checks one route. Verify all routes and direct access restrictions separately.
+The firewall role adds an allow rule for the selected proxy address unless the
+listener is on loopback. Existing firewall grants and the proxy remain external.
 
 No application password is deployed. `first_password_setup: htpasswd-proxy`
-allows the first protected browser visit to set it. The final proxy and Codex
-login checks warn without failing the deployment; they do not prove a successful
-application login or provider workflow. Retain normal TLS verification and all
-native permission/request controls.
+allows the first protected browser visit to set it. A failed Codex login check
+shows a fixed warning without exposing command output. Verify the login before
+using the Coordinator. Retain normal TLS verification and all native controls.
 
 ## Optional Codex startup after reboot
 
@@ -269,6 +291,8 @@ render the actual service/configuration templates. Shared-instruction cases pass
 the rendered settings through the real runtime parser, covering omission and
 absolute/config-relative paths with spaces and hash characters. Preflight cases
 reject nonstrings, empty values, control characters and a leading `~`.
+Synthetic cases also check UID zero, proxy challenges, tracker selection,
+the fixed login warning, restart decisions and health-check ordering.
 
 The test-only Python uses the existing Node.js runtime to exercise the JavaScript
 parser and initializer directly rather than reproduce their behavior in a mock.

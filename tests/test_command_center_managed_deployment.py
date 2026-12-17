@@ -1,5 +1,8 @@
 """Check the managed deployment contract without targeting a real installation.
 
+The negative cases use synthetic inputs in place of real accounts and services.
+See ../docs/ansible-deployment.md#local-verification-and-remaining-gaps.
+
 The CCNG directory initializer is executed twice in owned temporary data. Other
 checks inspect deployment order and render the actual shipped templates. These
 checks do not establish Ansible/AAP execution or a real provider login.
@@ -195,6 +198,78 @@ class ManagedDeploymentTests(unittest.TestCase):
         self.assertIn("^2[.]", condition)
         self.assertTrue(PLAY["no_log"])
 
+    def test_uid_and_proxy_guards_precede_managed_changes(self):
+        tasks = PLAY["tasks"]
+        account = named(tasks, "Reject existing accounts with UID zero before making changes")
+        probe = named(tasks, "Check the HTTPS proxy without credentials or redirects")
+        challenge = named(tasks, "Require an HTTP Basic challenge before deployment")
+        first_write = tasks.index(named(tasks, "Install the packages CCNG needs"))
+        self.assertLess(tasks.index(account), first_write)
+        self.assertLess(tasks.index(probe), tasks.index(challenge))
+        self.assertLess(tasks.index(challenge), first_write)
+        options = probe["ansible.builtin.uri"]
+        self.assertEqual(options["follow_redirects"], "none")
+        self.assertTrue(options["validate_certs"])
+        self.assertFalse(options["use_netrc"])
+        self.assertEqual(probe["delegate_to"], "localhost")
+        self.engine.tests["match"] = lambda value, expression: re.match(expression, value) is not None
+        allowed = self.engine.compile_expression(account["ansible.builtin.assert"]["that"][0])
+        for uid, expected in (("0", False), ("1001", True)):
+            self.assertEqual(allowed(ccng_user="alias", ccng_existing_account={
+                "ansible_facts": {"getent_passwd": {"alias": ["x", uid]}}}), expected)
+        guards = [self.engine.compile_expression(item)
+                  for item in challenge["ansible.builtin.assert"]["that"]]
+        for status, header, expected in (
+            (401, 'Basic realm="example"', True), (401, "basic", True),
+            (401, "Bearer Basic", False), (401, "BasicOther", False),
+            (401, "", False), (200, "Basic", False), (302, "Basic", False),
+        ):
+            with self.subTest(status=status, header=header):
+                reply = {"status": status, "www_authenticate": header}
+                self.assertEqual(all(check(ccng_frontend=reply) for check in guards), expected)
+
+    def test_only_a_fixed_failed_login_warning_is_public(self):
+        public = [task for task in walk(PLAY["tasks"]) if task.get("no_log") is False]
+        self.assertEqual(len(public), 1)
+        warning = public[0]
+        self.assertNotIn("{{", warning["ansible.builtin.debug"]["msg"])
+        visible = self.engine.compile_expression(warning["when"])
+        self.assertFalse(visible(ccng_codex_login={"rc": 0}))
+        self.assertTrue(visible(ccng_codex_login={"rc": 1}))
+        self.assertTrue(visible(ccng_codex_login={}))
+
+    def test_restart_recovery_and_healthy_revision_order(self):
+        tasks = PLAY["tasks"]
+        decide = named(tasks, "Determine whether Command Center NG needs a restart")
+        service = named(tasks, "Enable and start Command Center NG")
+        health = named(tasks, "Wait until CCNG answers with the checked-out version")
+        record = named(tasks, "Record the healthy deployment as the application account")
+        self.assertLess(tasks.index(service), tasks.index(health))
+        self.assertLess(tasks.index(health), tasks.index(record))
+        self.assertEqual(record["when"], "ccng_restart")
+        self.assertEqual(record["block"][0]["ansible.builtin.copy"]["content"],
+                         "{{ ccng_checkout.after }}\n")
+        self.assertEqual(record["block"][1]["ansible.builtin.file"]["state"], "touch")
+        restart = self.engine.from_string(decide["ansible.builtin.set_fact"]["ccng_restart"])
+        state = self.engine.from_string(service["ansible.builtin.systemd_service"]["state"])
+        for config_time, unit_time, healthy_time, changed, expected in (
+            (1, 1, 2, "build", "restarted"), (1, 1, 2, "settings", "restarted"),
+            (1, 1, 2, "unit", "restarted"), (3, 1, 2, "", "restarted"),
+            (1, 3, 2, "", "restarted"), (3, 3, 4, "", "started"),
+            (3.25, 3.5, 3.75, "", "started"), (4.25, 3.5, 3.75, "", "restarted"),
+        ):
+            with self.subTest(config_time=config_time, unit_time=unit_time, changed=changed):
+                files = {"results": [{}, {"stat": {"mtime": config_time}},
+                                     {"stat": {"mtime": healthy_time}}]}
+                healthy = self.engine.from_string(decide["vars"]["ccng_healthy_time"]).render(
+                    ccng_existing_files=files)
+                needed = restart.render(ccng_existing_files=files, ccng_healthy_time=healthy,
+                                        ccng_existing_service={"stat": {"mtime": unit_time}},
+                                        ccng_rebuild=changed == "build",
+                                        ccng_settings={"changed": changed == "settings"},
+                                        ccng_unit={"changed": changed == "unit"})
+                self.assertEqual(state.render(ccng_restart=needed == "True"), expected)
+
     def test_existing_installation_policy_allows_only_same_managed_2x_layout(self):
         task = named(PLAY["tasks"], "Preserve legacy and unrelated installations before deployment")
         conditions = task["ansible.builtin.assert"]["that"]
@@ -356,6 +431,20 @@ class ManagedDeploymentTests(unittest.TestCase):
         self.assertIn("unset BEADS_DIR", command["cmd"])
         self.assertEqual(self.render(command["chdir"]), self.variables["ccng_workspace_root"])
         self.assertEqual(self.render(command["creates"]), self.variables["ccng_beads_dir"])
+        verification = named(OWNER["block"], "Verify the selected Beads tracker without starting a server")
+        self.assertLess(OWNER["block"].index(task), OWNER["block"].index(verification))
+        self.assertEqual(verification["environment"]["BEADS_DOLT_AUTO_START"], "0")
+        locate, check, query = verification["block"]
+        self.assertEqual(locate["ansible.builtin.command"]["argv"], ["bd", "--readonly", "where", "--json"])
+        self.engine.filters["from_json"] = json.loads
+        selected = self.engine.compile_expression(check["ansible.builtin.assert"]["that"])
+        for path, expected in ((self.variables["ccng_beads_dir"], True), ("/foreign/.beads", False)):
+            self.assertEqual(selected(**self.variables, ccng_tracker={"stdout": json.dumps({"path": path})}),
+                             expected)
+        self.assertEqual(query["ansible.builtin.command"]["argv"],
+                         ["bd", "--readonly", "list", "--json", "--brief", "--flat", "--limit", "1"])
+        self.assertNotIn("when", verification)
+        self.assertNotIn("failed_when", query)
         install = named(OWNER["block"], "Build and install the app with its installer")
         args = [self.render(value) for value in install["ansible.builtin.command"]["argv"]]
         self.assertEqual(args[-2:], ["--workspace", self.variables["ccng_workspace_root"]])

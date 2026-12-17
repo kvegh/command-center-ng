@@ -22,6 +22,8 @@
     ccng_revision: "{{ command_center_revision | default('main') }}"
     ccng_source_dir: "{{ ccng_home }}/.local/src/command-center-ng"
     ccng_install_dir: "{{ ccng_home }}/commandcenter-ng"
+    ccng_revision_file: "{{ ccng_install_dir }}/.source-revision"
+    ccng_rebuild: "{{ ccng_installed.content | default('') | b64decode | trim != ccng_checkout.after }}"
     # Codex, bd and dolt go to ~/.local/bin; claude is expected in /usr/local/bin.
     ccng_path: "{{ ccng_home }}/.local/bin:/usr/local/bin:/usr/bin:/bin"
     # Same pins as the interactive installer (installer/prerequisites.sh, installer/beads.sh).
@@ -39,14 +41,17 @@
           - ansible_facts.distribution == 'RedHat' and ansible_facts.distribution_major_version == '9'
           - ansible_facts.architecture in ccng_dolt
           - command_center_codex_boot_start | default(false) is boolean
-          - command_center_user is defined
+          - command_center_user is string
+          - ccng_user | trim | length > 0
+          - ccng_user != 'root'
           - ccng_revision != 'prod-1.x'
           - ccng_revision is not match('^v?1[.]')
           # The app refuses browser-first password setup without an HTTPS origin.
-          - command_center_public_origin is defined and command_center_public_origin is match('^https://')
+          - command_center_public_origin is string
+          - command_center_public_origin is match('^https://[^/\s"%@?#]+$')
           - ccng_bind_address == '127.0.0.1' or command_center_proxy_address is defined
         fail_msg: >-
-          Needs RHEL 9 (x86_64/aarch64), command_center_user, a 2.x revision,
+          Needs RHEL 9 (x86_64/aarch64), an unprivileged command_center_user, a 2.x revision,
           an https:// command_center_public_origin and, unless bound to 127.0.0.1,
           command_center_proxy_address.
 
@@ -72,6 +77,37 @@
         key: "{{ ccng_user }}"
         fail_key: false
       register: ccng_existing_account
+
+    - name: Reject existing accounts with UID zero before making changes
+      ansible.builtin.assert:
+        that:
+          - ccng_existing_account.ansible_facts.getent_passwd[ccng_user][1] | int > 0
+        quiet: true
+      when: ccng_existing_account.ansible_facts.getent_passwd.get(ccng_user) is not none
+
+    # The proxy owns authentication. Probe the actual challenge before exposing
+    # first-password setup. See ../docs/ansible-deployment.md#access-and-first-login.
+    - name: Check the HTTPS proxy without credentials or redirects
+      ansible.builtin.uri:
+        url: "{{ command_center_public_origin }}/"
+        status_code: 401
+        validate_certs: true
+        follow_redirects: none
+        use_netrc: false
+        return_content: false
+        timeout: 15
+      delegate_to: localhost
+      become: false
+      vars:
+        ansible_connection: local
+      register: ccng_frontend
+
+    - name: Require an HTTP Basic challenge before deployment
+      ansible.builtin.assert:
+        that:
+          - ccng_frontend.status == 401
+          - ccng_frontend.www_authenticate | default('') is match('(?i)^Basic(?:[ \t]|$)')
+        quiet: true
 
     - name: Inspect any existing CCNG system unit
       ansible.builtin.stat:
@@ -104,7 +140,7 @@
             path: "{{ ccng_existing_account.ansible_facts.getent_passwd[ccng_user][4] }}/commandcenter-ng/{{ item }}"
             follow: false
             get_checksum: false
-          loop: [package.json, etc/config.conf]
+          loop: [package.json, etc/config.conf, .source-revision]
           register: ccng_existing_files
 
         - name: Reject linked or incomplete existing installation files
@@ -193,6 +229,11 @@
         name: "{{ ccng_user }}"
         create_home: true
       register: ccng_account
+
+    - name: Confirm the application account has a nonzero UID
+      ansible.builtin.assert:
+        that: ccng_account.uid | int > 0
+        quiet: true
 
     # Keeps the account's user manager and /run/user/<uid> after logout, so
     # the Codex daemon, the Beads Dolt server and rootless podman keep running.
@@ -446,11 +487,35 @@
             chdir: "{{ ccng_workspace_root }}"
             creates: "{{ ccng_beads_dir }}"
 
+        # Native bd resolves redirects and checks its own database. A directory
+        # alone proves neither. See ../docs/ansible-deployment.md#tracker-readiness.
+        - name: Verify the selected Beads tracker without starting a server
+          environment:
+            BEADS_DOLT_AUTO_START: "0"
+          block:
+            - name: Identify the selected Beads tracker
+              ansible.builtin.command:
+                argv: [bd, --readonly, where, --json]
+                chdir: "{{ ccng_workspace_root }}"
+              register: ccng_tracker
+              changed_when: false
+
+            - name: Require this workspace's tracker before reading tasks
+              ansible.builtin.assert:
+                that: (ccng_tracker.stdout | from_json).path == ccng_beads_dir
+                quiet: true
+
+            - name: Confirm that the tracker answers a bounded query
+              ansible.builtin.command:
+                argv: [bd, --readonly, list, --json, --brief, --flat, --limit, "1"]
+                chdir: "{{ ccng_workspace_root }}"
+              changed_when: false
+
         - name: Read the revision of the installed app
           ansible.builtin.slurp:
-            src: "{{ ccng_install_dir }}/.source-revision"
+            src: "{{ ccng_revision_file }}"
           register: ccng_installed
-          failed_when: false
+          when: ccng_existing_files.results[2].stat.exists | default(false)
 
         # Rebuild only for a new checkout or after a failed install.
         - name: Build and install the app with its installer
@@ -462,22 +527,14 @@
             stdin: "\n"
             stdin_add_newline: false
           changed_when: true
-          when: ccng_installed.content | default('') | b64decode | trim != ccng_checkout.after
-          notify: Restart Command Center NG
-
-        - name: Record the installed revision
-          ansible.builtin.copy:
-            content: "{{ ccng_checkout.after }}\n"
-            dest: "{{ ccng_install_dir }}/.source-revision"
-            mode: "0600"
+          when: ccng_rebuild
 
         - name: Write the listener settings
           ansible.builtin.template:
             src: templates/command-center-ng.conf.j2
             dest: "{{ ccng_install_dir }}/etc/config.conf"
             mode: "0600"
-          notify: Restart Command Center NG
-
+          register: ccng_settings
 
     - name: Install the system unit
       ansible.builtin.template:
@@ -486,28 +543,58 @@
         owner: root
         group: root
         mode: "0644"
-      notify: Restart Command Center NG
+      register: ccng_unit
 
-    - name: Apply pending restarts before the health check
-      ansible.builtin.meta: flush_handlers
+    # A previous attempt can stop between a file write and service restart.
+    # Compare both files with the last healthy deployment on every repeat.
+    - name: Determine whether Command Center NG needs a restart
+      ansible.builtin.set_fact:
+        ccng_restart: >-
+          {{ ccng_rebuild or ccng_settings.changed or ccng_unit.changed or
+             ccng_existing_service.stat.mtime | default(0) > ccng_healthy_time | float or
+             ccng_existing_files.results[1].stat.mtime | default(0) > ccng_healthy_time | float }}
+      vars:
+        ccng_healthy_time: "{{ ccng_existing_files.results[2].stat.mtime | default(0) }}"
 
     - name: Enable and start Command Center NG
       ansible.builtin.systemd_service:
         name: command-center-ng.service
         enabled: true
-        state: started
+        state: "{{ 'restarted' if ccng_restart else 'started' }}"
         daemon_reload: true
 
     - name: Wait until CCNG answers with the checked-out version
       ansible.builtin.uri:
         url: "http://{{ ccng_bind_address }}:{{ ccng_port }}/healthz"
         use_proxy: false
+        use_netrc: false
+        follow_redirects: none
       register: ccng_health
-      until: ccng_health.json.version | default('') == (ccng_package.content | b64decode | from_json).version
+      until:
+        - ccng_health.status | default(0) == 200
+        - ccng_health.json.version | default('') == (ccng_package.content | b64decode | from_json).version
       retries: 12
       delay: 5
 
-    # Final warnings only; none of them fails the deployment.
+    - name: Record the healthy deployment as the application account
+      become: true
+      become_user: "{{ ccng_user }}"
+      when: ccng_restart
+      block:
+        - name: Record the healthy application revision after a build
+          ansible.builtin.copy:
+            content: "{{ ccng_checkout.after }}\n"
+            dest: "{{ ccng_revision_file }}"
+            mode: "0600"
+          when: ccng_rebuild
+
+        - name: Update the healthy timestamp after a configuration restart
+          ansible.builtin.file:
+            path: "{{ ccng_revision_file }}"
+            state: touch
+            mode: "0600"
+          when: not ccng_rebuild
+
     - name: Check the Codex login
       ansible.builtin.command:
         argv: [codex, login, status]
@@ -521,26 +608,8 @@
       changed_when: false
       failed_when: false
 
-    - name: Check that the public origin asks for Basic authentication
-      ansible.builtin.uri:
-        url: "{{ command_center_public_origin }}/"
-        status_code: 401
-      delegate_to: localhost
-      become: false
-      register: ccng_frontend
-      failed_when: false
-
-    - name: Warn about missing prerequisites outside this play
+    - name: Warn when Codex login is unavailable
       ansible.builtin.debug:
-        msg:
-          - "{{ 'Codex is not signed in: the Coordinator will not work until codex login succeeds.' if ccng_codex_login.rc != 0 else 'Codex login: OK.' }}"
-          - "{{ 'Public origin did not answer 401 with Basic auth: protect it before the first visit sets the password.'
-                if ccng_frontend.status | default(0) != 401 or 'basic' not in ccng_frontend.www_authenticate | default('') | lower
-                else 'Public origin: Basic auth OK.' }}"
-
-  handlers:
-    - name: Restart Command Center NG
-      ansible.builtin.systemd_service:
-        name: command-center-ng.service
-        state: restarted
-        daemon_reload: true
+        msg: "Warning: Codex login could not be verified. The Coordinator needs a signed-in Codex profile."
+      when: ccng_codex_login.rc | default(1) != 0
+      no_log: false  # Only this constant warning is public. Never print the command result.
