@@ -1,5 +1,16 @@
 # Design decisions history
 
+## 2026-12-17 — Record a managed deployment after the service check
+
+Recorded 11:19 CET. The user requested review and correction of the
+software deployment playbook. The exact request time is unknown.
+Change fd60651 keeps the current revision marker and writes
+it after the running service answers with the expected version.
+Recording it at build time could hide an interrupted restart. Comparing
+managed file times also recovers a missed restart for the same revision.
+Restored timestamps can hide a change. This avoids a second state file
+and unnecessary restarts on unchanged deployments.
+
 ## 2026-12-16 — Create receiving directories and group Claude turn activity
 
 Recorded 2026-12-16 10:26 CET. The user requested both changes on both release lines.
