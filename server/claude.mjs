@@ -174,7 +174,7 @@ export class ClaudeSessions extends EventEmitter {
   changed(agent) { this.emit('change', agent.id); }
   // Startup intent survives native fallbacks; observed mode is separate evidence.
   requestedPermissionMode(id) {
-    return this.permissionPreferences.get(id) ?? (this.autoReviewSessions.has(id) ? 'auto' : undefined);
+    return this.permissionPreferences.get(id) ?? 'auto';
   }
   async active(force = false) {
     if (!force && this.activeCache && Date.now() - this.activeCache.at < 5000) return this.activeCache.job;
@@ -213,7 +213,7 @@ export class ClaudeSessions extends EventEmitter {
     const name = title ?? `Branch · ${source.goal}`.slice(0, 120);
     // Branches are new chats: retain an explicit source choice, otherwise use
     // the new-chat Auto default rather than a transient native fallback.
-    const permissionMode = this.permissionPreferences.get(source.id) ?? 'auto';
+    const permissionMode = this.requestedPermissionMode(source.id);
     // The SDK copies only persisted native history. It never starts a query,
     // interrupts the parent or transfers its live permission callbacks.
     const result = await this.sdk.forkSession(source.nativeSessionId, { dir: source.cwd, title: name, ...(atReply ? { upToMessageId: reply.nativeMessageId } : {}) });
@@ -328,7 +328,6 @@ export class ClaudeSessions extends EventEmitter {
       this.runs.set(agent.id, job); agent.externalSession = false; agent.canSend = true; agent.observingOnly = false; agent.managementNotice = null;
       agent.permissionMode = null; agent.permissionChange = null; agent.permissionSettingsAvailable = false;
       try {
-        const permissionMode = this.requestedPermissionMode(agent.id);
         job.query = this.sdk.query({ prompt: inputs, options: {
           cwd: agent.cwd, pathToClaudeCodeExecutable: this.executable, settingSources: ['user', 'project', 'local'],
           // Native stdin user echoes require this documented CLI opt-in; SDK
@@ -337,9 +336,8 @@ export class ClaudeSessions extends EventEmitter {
           // Official SDK state messages are opt-in; retain native credentials
           // and other inherited configuration while enabling this stream.
           env: { ...process.env, CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS: '1' },
-          // Reuse a selected per-chat mode on explicit resumes. Unchanged operator
-          // defaults do not override a later acknowledged Manual choice.
-          ...(permissionMode ? { permissionMode } : {}),
+          // Request Auto on every managed start unless the chat has a Manual choice.
+          permissionMode: this.requestedPermissionMode(agent.id),
           ...(agent.newSession ? { sessionId: agent.nativeSessionId, title: agent.name } : { resume: agent.nativeSessionId }),
           systemPrompt: { type: 'preset', preset: 'claude_code', append: startupInstructions }, includePartialMessages: true, abortController,
           canUseTool: (name, input, options) => this.permission(agent, name, input, options),
@@ -622,7 +620,9 @@ export class ClaudeSessions extends EventEmitter {
     for (const { id, mode, agent, job } of changes) {
       // A changed operator selection is new intent for future starts even if its
       // live control fails. It must not be masked by an older per-chat choice.
-      this.permissionPreferences.delete(id);
+      // Removing an operator selection requests Manual. Missing choices now mean Auto.
+      if (mode === 'default') this.permissionPreferences.set(id, mode);
+      else this.permissionPreferences.delete(id);
       if (agent) this.changed(agent);
       // Only an existing owned process is updated. Unloaded sessions retain
       // this selection for their next explicit start without being resumed.

@@ -1,5 +1,16 @@
 # Design decisions history
 
+## 2026-12-18 CET — Apply native Auto at worker startup
+
+The user clarified that Auto applies to both Claude and Codex worker chats.
+The exact decision time is unknown. The previous creation-only default left
+older chats dependent on saved metadata or native defaults. Use Auto on
+managed startup, including resumes, and select the reviewer for new Codex
+worker turns in already loaded chats. Keep explicit Claude Manual choices.
+An observed native fallback is separate from the requested preference.
+Avoid global permission changes or live mode switches on restoration. Preserve
+pending requests, native policy and the Coordinator's separate restrictions.
+
 ## 2026-12-18 CET — Verify client access through AAP MCP
 
 The operator requested a real query from both clients after installation.

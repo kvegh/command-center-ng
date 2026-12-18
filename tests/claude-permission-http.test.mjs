@@ -129,13 +129,14 @@ test('authenticated Claude message responses retain the exact queued receipt unt
 
 test('authenticated permission changes reach only the selected live Claude process and preserve pending approvals', async t => {
   const f = await fixture(t), [selected, other] = f.agents;
+  f.runtime.permissionPreferences.set(other.id, 'default');
   const selectedAnswer = f.runtime.permission(selected, 'Bash', { command: 'synthetic-selected' }, { toolUseID: 'selected-tool' });
   const otherAnswer = f.runtime.permission(other, 'Bash', { command: 'synthetic-other' }, { toolUseID: 'other-tool' });
   let answers = 0; selectedAnswer.then(() => answers++); otherAnswer.then(() => answers++);
   const pending = [...f.runtime.requests.values()], questions = f.agents.map(agent => [...agent.questions]);
   const turns = f.agents.map(agent => agent.turnId), messages = f.agents.map(agent => structuredClone(agent.messages));
   const read = await f.authenticated(f.route(selected.id));
-  assert.equal(read.statusCode, 200); assert.equal(read.json().available, true); assert.equal(read.json().mode, 'default'); assert.equal(read.json().configuredAuto, false);
+  assert.equal(read.statusCode, 200); assert.equal(read.json().available, true); assert.equal(read.json().mode, 'default'); assert.equal(read.json().configuredAuto, true);
   assert.deepEqual(f.controls, [], 'GET must not change native permissions');
   const changed = await f.authenticated(f.route(selected.id), { mode: 'auto' });
   assert.equal(changed.statusCode, 200);

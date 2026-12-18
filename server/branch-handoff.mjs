@@ -97,7 +97,7 @@ export class BranchHandoffs {
         this.checkQuestions(branch, record);
         if (attention(branch) || branch.thread.status?.type !== 'idle') throw fail('The branch changed before its checkpoint. The branch is kept.');
         record.checkpointUncertain = true;
-        const { turn } = await w.rpc.call('turn/start', { threadId: branch.id, input: [{ type: 'text', text: checkpoint, text_elements: [] }], additionalContext: context });
+        const { turn } = await w.startCodexTurn(branch, { input: [{ type: 'text', text: checkpoint, text_elements: [] }], additionalContext: context });
         record.checkpointTurn = turn.id; record.checkpointUncertain = false;
         if (branch.finishedTurn?.id !== turn.id) { branch.turnId = turn.id; branch.thread.status = { type: 'active', activeFlags: [] }; }
       }
@@ -306,7 +306,7 @@ export class BranchHandoffs {
             if (parent.thread.status?.type === 'active') {
               await w.rpc.call('turn/steer', { ...params, expectedTurnId: parent.turnId });
             } else {
-              const { turn } = await w.rpc.call('turn/start', { ...params, additionalContext: context });
+              const { turn } = await w.startCodexTurn(parent, { ...params, additionalContext: context });
               if (parent.finishedTurn?.id !== turn.id) { parent.turnId = turn.id; parent.thread.status = { type: 'active', activeFlags: [] }; }
             }
           }

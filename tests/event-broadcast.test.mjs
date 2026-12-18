@@ -69,6 +69,9 @@ test('HTTP reconnect preserves exact requests replayed before the resume respons
     assert.deepEqual(state.agents[0].questions.map(question => question.id), [f.question.id]);
     assert.deepEqual(state.agents[0].questions[0].params, f.question.params);
     assert.equal(f.rpc.replies.length, 0, 'reconnect must not submit a response');
+    for (const call of f.rpc.calls.filter(call => call.method === 'thread/resume')) {
+      assert.equal(call.params.approvalsReviewer, undefined, 'reattaching to a pending request preserves its reviewer');
+    }
   } finally { await f.close(); }
 });
 

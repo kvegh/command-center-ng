@@ -3,6 +3,12 @@
 The [README](../README.md) is for installation and first use. These notes keep
 version history separate from current [usage](usage.md).
 
+## 2.4.1 — Use Auto when reopening worker chats
+
+Claude now requests Auto when a reopened chat has no saved choice. Explicit
+Manual choices still apply. Codex requests Auto-review for resumed workers,
+branches and new turns. Existing approval requests keep their original controls.
+
 ## 2.4.0 — Verify AAP access during deployment
 
 An optional deployment check asks Claude and Codex for the latest job through

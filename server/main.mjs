@@ -296,7 +296,7 @@ export async function createApp({ rpc, workspace, authFile = defaultAuthFile(), 
             if (['claude', 'mistral'].includes(agent.provider)) { await workspace.refreshObserved(agent.id); continue; }
             if (agent.observingOnly) { await workspace.refreshObserved(agent.id); continue; }
             if (agent.role === 'coordinator') { agent.observingOnly = true; await workspace.activate(agent.id); }
-            else { const { thread } = await rpc.call('thread/resume', { threadId: agent.id, excludeTurns: true }); agent.thread = thread; }
+            else { const { thread } = await workspace.resumeCodexThread(agent.id, agent.role, agent.thread.status); agent.thread = thread; }
             // Resume can replay pending requests before it returns. Keep those exact records visible.
             await workspace.history(agent.id);
           }

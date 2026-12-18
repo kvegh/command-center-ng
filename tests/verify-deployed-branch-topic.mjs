@@ -4,8 +4,9 @@ import assert from 'node:assert/strict';
 import { lstat, readFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 
-const [base, sourceId, turnId, headersFile] = process.argv.slice(2);
-assert.ok(base && sourceId && turnId && headersFile, 'Usage: node tests/verify-deployed-branch-topic.mjs HTTPS_BASE SOURCE_ID COMPLETED_TURN_ID AUTH_HEADERS_FILE');
+const [base, sourceId, turnId, headersFile, modeCheck] = process.argv.slice(2);
+assert.ok(base && sourceId && turnId && headersFile, 'Usage: node tests/verify-deployed-branch-topic.mjs HTTPS_BASE SOURCE_ID COMPLETED_TURN_ID AUTH_HEADERS_FILE [--expect-auto]');
+assert.ok(modeCheck === undefined || modeCheck === '--expect-auto', 'Use --expect-auto to check Claude Auto.');
 const origin = new URL(base);
 assert.equal(origin.protocol, 'https:', 'Use the protected HTTPS deployment.');
 assert.ok(!origin.username && !origin.password && !origin.search && !origin.hash, 'Do not put credentials in the URL.');
@@ -30,6 +31,10 @@ const state = await request('/api/state');
 const source = state.agents.find(agent => agent.id === sourceId);
 assert.ok(source && ['codex', 'claude'].includes(source.provider || 'codex'), 'Choose an existing disposable Codex or Claude source chat.');
 assert.ok(source.messages.some(message => message.type === 'assistant' && message.turnId === turnId && message.branchable && message.state === 'completed'), 'Choose a completed reply currently visible in that source.');
+if (modeCheck) {
+  assert.equal(source.provider, 'claude', 'The deployed state exposes the current native mode for Claude only.');
+  assert.equal(source.autoReviewConfigured, true, 'Choose a Claude source with Auto requested.');
+}
 const topic = 'Branch verification';
 let childId;
 try {
@@ -52,6 +57,10 @@ try {
       assert.deepEqual(replies.map(message => message.text.trim()), [`This is a branch chat for ${topic}`]);
       assert.ok(!child.messages.slice(setup + 1).some(message => message.nativeTool || (message.type === 'activity' && !message.id.startsWith('thinking:'))), 'The initialization performed an action instead of only greeting.');
       assert.equal(child.questions.length, 0);
+      if (modeCheck) {
+        assert.equal(child.autoReviewConfigured, true, 'The branch must request Auto.');
+        assert.equal(child.permissionMode, 'auto', 'Claude did not report Auto on the branch.');
+      }
       // Remove only this test tab; native history remains available for inspection.
       await request(`/api/agents/${encodeURIComponent(childId)}/close`, {});
       console.log(JSON.stringify({ result: 'PASS', version: state.version, topicBranchGreeting: true, testTabClosed: true, nativeHistoryPreserved: true }));

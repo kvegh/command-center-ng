@@ -9,7 +9,7 @@ does not provide multi-tenant isolation. Agent tabs organize projects and
 conversations, not different human users. Additional reverse-proxy logins do not
 create isolated CCNG accounts or workspaces.
 
-Fresh **2.4.0** installations use `~/ccng-wd/{codex,claude,mistral,gemini}`
+Fresh **2.4.1** installations use `~/ccng-wd/{codex,claude,mistral,gemini}`
 for provider state and `~/ccng-wd/projects` for shared project directories. CCNG
 creates missing project folders safely within that root. The Linux account and
 native permission controls still govern access; these folders do not isolate
@@ -152,16 +152,13 @@ questions and approvals remain visible. See [chat display and typing](docs/usage
   including descriptions, recorded/first-seen age, last progress and reported run
   time. Input receipts distinguish CCNG queuing from the exact native echo;
   neither means the model processed the message. Missing progress stays unknown.
-- Select native Claude Auto mode for exact sessions in private backend settings;
-  reload those selections live without a browser or worker interruption.
-  Optional per-chat Auto/Manual controls use the same native SDK operation.
-  The configuration note includes saved per-chat preferences, separately from
-  Claude’s reported current mode. New Claude chats retain Auto across managed
-  resumes and application restarts;
-  acknowledged per-chat Manual choices are retained too, in private workspace metadata.
-  In 1.45.0, Claude branches inherit the parent's explicitly requested Auto/Manual
-  preference; without one, they use the new-chat Auto default.
-  See [Claude permissions](docs/usage.md#claude-auto-and-manual-permissions).
+- Start new and reopened Claude and Codex worker chats with
+  [native Auto review](docs/usage.md#native-review-on-worker-startup).
+  Codex keeps its existing sandbox and approval policy. Claude uses Auto
+  unless you select Manual. Open Claude tabs retain acknowledged choices
+  across restarts. Branches inherit explicit Claude choices.
+  See [Claude permissions](docs/usage.md#claude-auto-and-manual-permissions)
+  for live settings and how to check the mode Claude actually reports.
 - Review independent Codex approval requests with up to two read-only analysts; the Coordinator remains the sole automated approver. See [review boundaries and timing](docs/usage.md#coordinator-approval-review).
 - Show Coordinator concerns on the exact Claude approval card while retaining
   its manual decision. Claude concern feedback does not answer the tool request.
@@ -461,7 +458,10 @@ normal certificate verification (use the operator's trusted CA configuration).
 This explicit check needs a free worker slot and a signed-in Codex or Claude
 runtime. It creates one greeting-only branch, checks title, parent, directory,
 exact greeting and absence of native tool activity, then closes only its test tab
-while preserving native history. It exits nonzero on failure and never retries a
+while preserving native history. For Claude, append `--expect-auto` and use
+a reopened disposable chat without a saved choice. The test requires Auto
+on the source and branch and checks the mode Claude reports on the branch.
+Codex greeting success alone cannot confirm native reviewer routing. The test exits nonzero on failure and never retries a
 POST; inspect a retained/uncertain child before rerunning. It does not establish
 popup rendering or long-term automatic-check suppression; controlled regression
 checks cover scheduling, and actual browser acceptance remains separate.

@@ -74,7 +74,7 @@ for (const provider of ['codex', 'claude']) test(`${provider}: focused branch pr
   assert.deepEqual(f.source, before); assert.deepEqual(f.controls, []); assert.deepEqual(f.renames, []);
   let prompt;
   if (provider === 'codex') {
-    assert.deepEqual(f.forks[0], { threadId: 'parent', lastTurnId: f.cutoff, excludeTurns: true, deferGoalContinuation: true });
+    assert.deepEqual(f.forks[0], { threadId: 'parent', lastTurnId: f.cutoff, excludeTurns: true, deferGoalContinuation: true, approvalsReviewer: 'auto_review' });
     const starts = f.calls.filter(call => call.method === 'turn/start'); assert.equal(starts.length, 1);
     assert.equal(starts[0].params.threadId, childId); prompt = starts[0].params.input[0].text;
     assert.equal(f.calls.filter(call => call.method === 'thread/name/set').length, 1);
@@ -105,7 +105,7 @@ test('topic validation and cutoff checks reject before creating a native branch'
 test('ordinary Branch chat still forks without a setup turn or a selected cutoff', async t => {
   const f = await fixture(t);
   const child = f.workspace.agent(await f.workspace.fork(f.source.id));
-  assert.deepEqual(f.forks[0], { threadId: f.source.id, excludeTurns: true, deferGoalContinuation: true });
+  assert.deepEqual(f.forks[0], { threadId: f.source.id, excludeTurns: true, deferGoalContinuation: true, approvalsReviewer: 'auto_review' });
   assert.equal(f.calls.some(call => call.method === 'turn/start'), false);
   assert.equal(child.name, 'Branch · Parent goal'); assert.equal(child.freshBranch, true);
 });
