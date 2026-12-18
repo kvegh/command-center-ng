@@ -536,7 +536,7 @@ test('local Claude discovery and read-only restoration include headless sessions
   } finally { await f.close(); }
 });
 
-test('managed Claude uses the installed native executable and SDK streaming input without changing permission defaults', async () => {
+test('managed Claude resumes with Auto, the installed native executable and SDK streaming input', async () => {
   const f = await fixture();
   try {
     const agent = await f.runtime.open(workerId);
@@ -544,7 +544,8 @@ test('managed Claude uses the installed native executable and SDK streaming inpu
     const query = f.queries[0], options = query.params.options;
     assert.equal(options.resume, nativeId); assert.equal(options.pathToClaudeCodeExecutable, '/example/bin/claude');
     assert.deepEqual(options.settingSources, ['user', 'project', 'local']); assert.match(options.systemPrompt.append, /Shared instructions/);
-    for (const key of ['permissionMode', 'allowedTools', 'allowDangerouslySkipPermissions', 'mcpServers', 'settings']) assert.equal(Object.hasOwn(options, key), false, key);
+    assert.equal(options.permissionMode, 'auto');
+    for (const key of ['allowedTools', 'allowDangerouslySkipPermissions', 'mcpServers', 'settings']) assert.equal(Object.hasOwn(options, key), false, key);
     const input = (await query.params.prompt.next()).value; assert.equal(input.session_id, nativeId); assert.equal(input.message.content, 'Review this change.');
     query.push({ type: 'system', subtype: 'init', session_id: nativeId, model: 'native-model' });
     query.push({ type: 'stream_event', session_id: nativeId, event: { type: 'message_start', message: { id: 'assistant-1', model: 'native-model' } } });
@@ -688,7 +689,7 @@ test('Claude permission settings never start or take over a process and reject w
   const f = await fixture();
   try {
     const agent = await f.runtime.open(workerId);
-    assert.deepEqual(f.runtime.permissionSettings(agent), { available: false, mode: null, change: null, configuredAuto: false });
+    assert.deepEqual(f.runtime.permissionSettings(agent), { available: false, mode: null, change: null, configuredAuto: true });
     await assert.rejects(f.runtime.updatePermissionMode(agent, { mode: 'auto' }), /currently managed/);
     for (const choice of [null, [], {}, { mode: 'bypassPermissions' }, { mode: 'acceptEdits' }, { mode: 'auto', allowedTools: ['Bash'] }, { permissionMode: 'auto' }]) await assert.rejects(f.runtime.updatePermissionMode(agent, choice), /only a Claude permission mode/);
     assert.equal(f.queries.length, 0);
@@ -802,6 +803,9 @@ test('Claude Auto-review selection validates before mutation and configures unlo
     assert.equal(f.queries.length, 0); assert.deepEqual(f.controls, []);
     await f.runtime.configureAutoReviewSessions([]);
     assert.equal(f.runtime.permissionSettings(agent).configuredAuto, false);
+    assert.equal(f.queries.length, 0); assert.deepEqual(f.controls, []);
+    await f.runtime.send(agent, 'Resume after removing selection.');
+    assert.equal(f.queries[0].params.options.permissionMode, 'default');
   } finally { await f.close(); }
 });
 
@@ -813,7 +817,7 @@ test('workspace Auto configuration follows requested startup intent without chan
     const legacy = await f.runtime.open(workerId), fresh = f.runtime.create('/example/project', 'New handover chat');
     workspace.agents.set(legacy.id, legacy); workspace.agents.set(fresh.id, fresh);
     const configured = id => workspace.snapshot().agents.find(agent => agent.id === id).autoReviewConfigured;
-    assert.equal(configured(legacy.id), false, 'a legacy chat without intent stays unconfigured');
+    assert.equal(configured(legacy.id), true, 'a legacy chat without a saved choice defaults to Auto');
     assert.equal(configured(fresh.id), true, 'new-chat Auto is visible before a native query starts');
     assert.equal(f.runtime.permissionSettings(fresh).mode, null, 'intent does not invent an observed mode');
     await f.runtime.configureAutoReviewSessions([legacy.id]);
@@ -829,7 +833,7 @@ test('workspace Auto configuration follows requested startup intent without chan
   } finally { await f.close(); }
 });
 
-test('restored Claude sessions retain native defaults unless explicitly selected for Auto', async () => {
+test('restored Claude sessions request Auto with or without an operator selection', async () => {
   const f = await fixture();
   try {
     const agent = await f.runtime.open(workerId), other = f.runtime.create('/example/other-project', 'Other work');
@@ -838,7 +842,7 @@ test('restored Claude sessions retain native defaults unless explicitly selected
     await f.runtime.configureAutoReviewSessions([workerId]);
     await f.runtime.send(agent, 'Review selected work.'); await f.runtime.send(other, 'Review other work.');
     assert.equal(f.queries[0].params.options.permissionMode, 'auto');
-    assert.equal(Object.hasOwn(f.queries[1].params.options, 'permissionMode'), false, 'unselected sessions retain native defaults');
+    assert.equal(f.queries[1].params.options.permissionMode, 'auto');
     assert.equal(f.runtime.permissionSettings(agent).mode, null, 'configured startup option is not a native observed mode');
     assert.deepEqual(f.controls, []);
   } finally { await f.close(); }

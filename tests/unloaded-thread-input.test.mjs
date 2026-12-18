@@ -69,7 +69,7 @@ test('manual input resumes a previously attached worker after a native unloaded-
   const text = 'Continue the existing authorized work.';
   assert.deepEqual(await f.workspace.send(f.agent.id, text), { turnId: 'accepted-turn' });
   assert.deepEqual(f.mutations().map(call => call.method), ['thread/resume', 'turn/start']);
-  assert.deepEqual(f.mutations()[0].params, { threadId: f.agent.id, excludeTurns: true });
+  assert.deepEqual(f.mutations()[0].params, { threadId: f.agent.id, excludeTurns: true, approvalsReviewer: 'auto_review' });
   assert.equal(f.mutations()[1].params.threadId, f.agent.id);
   assert.deepEqual(f.mutations()[1].params.input, [{ type: 'text', text, text_elements: [] }]);
   assert.equal(f.workspace.agent(f.agent.id), f.agent);

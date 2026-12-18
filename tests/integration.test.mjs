@@ -252,7 +252,7 @@ test('branches use native completed-turn context and keep parent navigation sepa
     assert.equal(f.workspace.agent('existing').lastCompletedTurnId, 'second');
     await assert.rejects(f.workspace.fork('existing', 'active'), /completed reply/);
     const id = await f.workspace.fork('existing', 'first');
-    assert.deepEqual(f.calls.find(c => c.method === 'thread/fork').params, { threadId: 'existing', lastTurnId: 'first', excludeTurns: true, deferGoalContinuation: true });
+    assert.deepEqual(f.calls.find(c => c.method === 'thread/fork').params, { threadId: 'existing', lastTurnId: 'first', excludeTurns: true, deferGoalContinuation: true, approvalsReviewer: 'auto_review' });
     assert.equal(f.workspace.agent(id).parentId, 'existing');
     assert.deepEqual(f.workspace.agent(id).messages.map(m => m.text), ['Original answer']);
     assert.equal(f.workspace.agent('existing').messages.length, 3);
@@ -292,7 +292,7 @@ test('Branch chat keeps the ongoing exchange and leaves parent work and approval
     const original = structuredClone({ messages: parent.messages, turnId: parent.turnId, questions: parent.questions, status: parent.thread.status });
     const before = f.calls.length;
     const id = await f.workspace.fork('existing');
-    assert.deepEqual(f.calls.find(call => call.method === 'thread/fork').params, { threadId: 'existing', excludeTurns: true, deferGoalContinuation: true });
+    assert.deepEqual(f.calls.find(call => call.method === 'thread/fork').params, { threadId: 'existing', excludeTurns: true, deferGoalContinuation: true, approvalsReviewer: 'auto_review' });
     assert.deepEqual(f.workspace.agent(id).messages.map(message => message.text), [
       'Earlier context.', 'The prerequisites are ready.', 'Investigate the next issue.',
       'Checking the available evidence.', 'Keep the current deployment running.'
@@ -347,7 +347,7 @@ test('Return summary activates an unloaded restored child only on explicit reque
     const [first, second] = await Promise.all([f.workspace.summarize(f.id), f.workspace.summarize(f.id)]);
     assert.equal(first.text, f.summary.text); assert.equal(second.text, first.text);
     const calls = f.calls.slice(beforeSummary);
-    assert.deepEqual(calls.find(call => call.method === 'thread/resume').params, { threadId: f.id, excludeTurns: true });
+    assert.deepEqual(calls.find(call => call.method === 'thread/resume').params, { threadId: f.id, excludeTurns: true, approvalsReviewer: 'auto_review' });
     assert.equal(calls.filter(call => call.method === 'thread/resume').length, 1);
     assert.equal(calls.filter(call => call.method === 'turn/start').length, 1);
     assert.equal(branch.observingOnly, false);
@@ -415,7 +415,8 @@ test('return prepares a concise native-context summary, sends only the reviewed 
     const [first, second] = await Promise.all([f.workspace.summarize(f.id), f.workspace.summarize(f.id)]);
     assert.equal(first.text, f.summary.text); assert.equal(second.text, first.text);
     const starts = f.calls.filter(c => c.method === 'turn/start'); assert.equal(starts.length, 1);
-    assert.deepEqual(Object.keys(starts[0].params).sort(), ['additionalContext', 'input', 'outputSchema', 'threadId']);
+    assert.deepEqual(Object.keys(starts[0].params).sort(), ['additionalContext', 'approvalsReviewer', 'input', 'outputSchema', 'threadId']);
+    assert.equal(starts[0].params.approvalsReviewer, 'auto_review');
     assert.match(starts[0].params.additionalContext['command-center-environment-instructions'].value, /Setup-Agentic-Dev-Environment/);
     assert.match(starts[0].params.additionalContext['command-center-worker-instructions'].value, /Standard Task Report/);
     assert.match(starts[0].params.input[0].text, /conclusions, decisions and their reasons/);
@@ -1127,6 +1128,9 @@ test('new and reopened Codex workers receive sandbox read recovery and review gu
     const fresh = await f.workspace.create({ goal: 'Check the new task.', cwd: f.dir });
     const starts = f.calls.filter(call => call.method === 'turn/start').map(call => call.params);
     assert.deepEqual(starts.map(start => start.threadId), ['existing', fresh]);
+    const resumes = f.calls.filter(call => call.method === 'thread/resume');
+    assert.deepEqual(resumes.map(call => call.params), ['existing', fresh].map(threadId =>
+      ({ threadId, excludeTurns: true, approvalsReviewer: 'auto_review' })));
     for (const start of starts) {
       const instructions = start.additionalContext['command-center-worker-instructions'].value;
       assert.match(instructions, /require_escalated/);
@@ -1135,6 +1139,7 @@ test('new and reopened Codex workers receive sandbox read recovery and review gu
       assert.match(instructions, /does not apply to writes/);
       assert.match(instructions, /Reviewed `checks` — Verified the test result\./);
       assert.equal(start.additionalContext['command-center-tasks'], undefined);
+      assert.equal(start.approvalsReviewer, 'auto_review');
       assert.equal(start.sandboxPolicy, undefined);
       assert.equal(start.approvalPolicy, undefined);
     }

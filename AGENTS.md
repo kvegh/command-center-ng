@@ -474,14 +474,15 @@ turn completion and private nonempty file metadata, then start the receiver with
 automatic import as its first input. No separate Import button or waiting turn.
 Append v2 or advance trailing vN; an existing destination requires an explicit
 open-existing or create-next-unused choice. Recheck names before startup.
-New Codex chats request native Auto-review routing while preserving approval
-policy/sandbox; new Claude chats start in native Auto mode. Retain requested
-Auto/Manual preferences for open Claude chats in the existing private workspace
-metadata across managed resumes/restarts, saving explicit control changes only
-after native acknowledgement. Do not persist observed fallbacks as user choices,
-answer requests during restoration or start processes merely to restore settings.
-Preserve existing
-chats' settings. These explicit user changes supersede earlier manual import and
+Request native Auto for all managed Claude and Codex worker starts, including
+reopened chats, branches and handover receivers. Apply Codex Auto-review on
+worker turns without changing approval policy, sandbox or Coordinator routing.
+Use Auto for missing Claude preferences. Preserve explicit Auto/Manual choices
+for open Claude chats in private workspace metadata across managed resumes
+and restarts. Save browser changes only after native acknowledgement. Keep
+observed fallbacks separate. Do not start processes for restoration, change
+active turns or answer pending requests to apply the default.
+These explicit user changes supersede earlier manual import and
 unselected-provider rules. Keep path/source ID in existing private workspace
 metadata and the artifact
 in its native temporary location, without another store, upload or backend file

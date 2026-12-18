@@ -26,6 +26,7 @@ import { validateImages, codexImages, imageReferences, readInlineImage } from '.
 import { ensureHandoverDirectory, resolveHandoverSkill, reserveHandoverPath, planHandoverName, verifyHandoverArtifact, handoverCreatePrompt, handoverImportPrompt } from './chat-handover.mjs';
 
 export const input = (text, images = []) => [...(text ? [{ type: 'text', text, text_elements: [] }] : []), ...images.map(image => ({ type: 'image', url: image.dataUrl }))];
+const workerReview = { approvalsReviewer: 'auto_review' };
 const requestKey = (threadId, requestId) => JSON.stringify([threadId, requestId]);
 function localProvider(agent) {
   if (typeof agent === 'string') {
@@ -307,6 +308,16 @@ export class Workspace extends EventEmitter {
     const result = await this.rpc.call('thread/list', { limit: 50, useStateDbOnly: true, ...(cursor ? { cursor } : {}) });
     return { agents: result.data.filter(t => !isCoordinatorThread(t)).map(t => ({ id: t.id, name: t.name || t.preview?.split('\n')[0]?.slice(0, 90) || 'Untitled agent', cwd: t.cwd, status: statusOf(t), parentId: t.parentThreadId || null, forkedFromId: t.forkedFromId || null })), nextCursor: result.nextCursor };
   }
+  resumeCodexThread(threadId, role, status) {
+    // Reattaching to a running turn must leave its pending requests alone.
+    const review = role === 'worker' && status?.type !== 'active' ? workerReview : {};
+    return this.rpc.call('thread/resume', { threadId, excludeTurns: true, ...review });
+  }
+  startCodexTurn(agent, params) {
+    // A worker can already be loaded when CCNG attaches. Select the reviewer
+    // on new turns too, without changing native approval or sandbox policy.
+    return this.rpc.call('turn/start', { ...params, threadId: agent.id, ...(agent.role === 'coordinator' ? {} : workerReview) });
+  }
   async open(id, { observeOnly = false, waitForDirection = false } = {}) {
     if (this.agents.has(id)) return this.agent(id);
     const role = id === this.coordinator?.id ? 'coordinator' : 'worker';
@@ -332,7 +343,7 @@ export class Workspace extends EventEmitter {
       if (role === 'coordinator' && !isCoordinatorThread(observed.thread)) throw Object.assign(new Error('The saved coordinator ID belongs to a worker or an unrecognized coordinator. Check the saved workspace before continuing.'), { status: 409 });
       // Native resume may replay requests before the awaiting continuation runs.
       this.watched.add(id);
-      const { thread, instructionSources } = observeOnly ? observed : await this.rpc.call('thread/resume', { threadId: id, excludeTurns: true });
+      const { thread, instructionSources } = observeOnly ? observed : await this.resumeCodexThread(id, role, observed.thread.status);
       if (!thread || thread.id !== id || !this.rpc.ready || this.requestEpoch !== epoch) throw Object.assign(new Error('The native conversation changed while opening. No retained request was admitted.'), { status: 409 });
       const agent = { id, name: thread.name || 'Codex agent', goal: thread.name || thread.preview?.split('\n')[0] || 'No goal recorded', cwd: thread.cwd, model: thread.model || null, reasoningEffort: thread.reasoningEffort ?? null, thread, parentId: thread.forkedFromId || null, canSend: thread.canAcceptDirectInput !== false, messages: [], tasks: [], workers: [], questions: [], turnId: null, lastCompletedTurnId: null, olderCursor: null, activity: null, summary: null, reportIntervalMinutes: 0, reportError: null };
       this.admitPendingQuestions(agent, epoch);
@@ -353,7 +364,7 @@ export class Workspace extends EventEmitter {
     if (localProvider(agent)) return;
     if (agent.role === 'coordinator') return this.coordinator.activate({ force });
     const epoch = this.requestEpoch;
-    const resumed = await this.rpc.call('thread/resume', { threadId: id, excludeTurns: true });
+    const resumed = await this.resumeCodexThread(id, agent.role, agent.thread.status);
     if (!this.rpc.ready || this.requestEpoch !== epoch || this.agents.get(id) !== agent || resumed.thread?.id !== id) throw Object.assign(new Error('The native conversation changed while loading. This message was not sent.'), { status: 409 });
     agent.thread = resumed.thread; agent.instructionSources = resumed.instructionSources || [];
     agent.observingOnly = false; agent.canSend = resumed.thread.canAcceptDirectInput !== false;
@@ -1371,7 +1382,7 @@ export class Workspace extends EventEmitter {
       // New workers use the user-selected native reviewer default. Preserve
       // native approval policy, sandbox, model and instructions.
       onStarting?.();
-      const { thread } = await this.rpc.call('thread/start', { cwd, approvalsReviewer: 'auto_review' });
+      const { thread } = await this.rpc.call('thread/start', { cwd, ...workerReview });
       onCreated?.(thread.id);
       await this.rpc.call('thread/name/set', { threadId: thread.id, name: goal.trim().split('\n')[0].slice(0, 120) });
       this.creating--; reserved = false;
@@ -1601,7 +1612,7 @@ export class Workspace extends EventEmitter {
     } else {
       const beforeStart = { turnId: agent.turnId, finishedTurn: agent.finishedTurn, status: agent.thread.status, epoch: this.requestEpoch };
       beforeQuestionCardInput();
-      const { turn } = await this.rpc.call('turn/start', { threadId: id, input: messageInput, ...identity, additionalContext: context });
+      const { turn } = await this.startCodexTurn(agent, { input: messageInput, ...identity, additionalContext: context });
       if (this.agents.get(id) === agent && this.requestEpoch === beforeStart.epoch && agent.turnId === beforeStart.turnId
         && agent.finishedTurn === beforeStart.finishedTurn && agent.thread.status === beforeStart.status && agent.finishedTurn?.id !== turn.id) {
         rememberNativeTurn(agent, turn.id); agent.turnId = turn.id; agent.thread.status = { type: 'active', activeFlags: [] }; this.changed();
@@ -1646,7 +1657,7 @@ export class Workspace extends EventEmitter {
         this.changed(); return branch.id;
       }
       // Omit the cutoff for Branch chat; only Branch here selects a historical reply.
-      const { thread } = await this.rpc.call('thread/fork', { threadId: id, ...(atReply ? { lastTurnId } : {}), excludeTurns: true, deferGoalContinuation: true });
+      const { thread } = await this.rpc.call('thread/fork', { threadId: id, ...(atReply ? { lastTurnId } : {}), excludeTurns: true, deferGoalContinuation: true, ...workerReview });
       const name = title;
       let titleUnconfirmed = false;
       try { await this.rpc.call('thread/name/set', { threadId: thread.id, name }); }
@@ -1717,7 +1728,7 @@ export class Workspace extends EventEmitter {
     const context = await this.instructionContext(branch);
     if (this.agents.get(branch.id) !== branch) throw Object.assign(new Error('The branch was closed before summary preparation.'), { status: 409 });
     this.idleBranch(branch.id);
-    const { turn } = await this.rpc.call('turn/start', { threadId: branch.id, input: input(summaryPrompt(branch.goal, branch.tracker?.tasks)), outputSchema: SUMMARY_SCHEMA, additionalContext: context });
+    const { turn } = await this.startCodexTurn(branch, { input: input(summaryPrompt(branch.goal, branch.tracker?.tasks)), outputSchema: SUMMARY_SCHEMA, additionalContext: context });
     if (branch.finishedTurn?.id !== turn.id) { branch.turnId = turn.id; branch.thread.status = { type: 'active', activeFlags: [] }; this.changed(); }
     await new Promise((resolve, reject) => {
       const finish = error => { clearTimeout(timer); this.off('change', check); error ? reject(error) : resolve(); };

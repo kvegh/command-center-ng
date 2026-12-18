@@ -1166,4 +1166,8 @@ Derive the Auto startup configuration note from the existing effective requested
 preference: a saved per-chat Auto/Manual choice overrides the operator selection.
 Include new chats, handover receivers and restored preferences. Keep actual native
 mode and control acknowledgement separate; this display must neither enable Auto
-nor answer questions or approvals. Legacy unselected chats remain unconfigured.
+nor answer questions or approvals. The latest startup rule
+supersedes the former exception for older chats. Request Auto for new and
+reopened Claude and Codex workers, including branches and handover receivers.
+Preserve explicit Claude Manual settings, native controls and pending requests.
+Keep the Coordinator separate. Observation alone must never start work.

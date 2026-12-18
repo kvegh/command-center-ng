@@ -102,9 +102,10 @@ test('private workspace preserves only valid retained Claude Auto or Manual inte
 });
 
 test('saved Claude mode intent loads before observe-only restoration and applies only on explicit resume', async () => {
-  for (const mode of ['auto', 'default']) {
+  for (const mode of ['auto', 'default', undefined]) {
+    const expected = mode ?? 'auto';
     const f = await fixture(), id = claudeId(1), rpc = new Rpc(f.dir); rpc.ready = false;
-    const saved = { ...record([id]), claudePermissionModes: { [id]: mode } };
+    const saved = mode ? { ...record([id]), claudePermissionModes: { [id]: mode } } : record([id]);
     await f.store.save(saved);
     const queries = [];
     const runtime = new ClaudeSessions({
@@ -124,10 +125,10 @@ test('saved Claude mode intent loads before observe-only restoration and applies
       assert.equal(runtime.runs.size, 0); assert.equal(runtime.requests.size, 0);
       assert.deepEqual(await f.store.load(), saved);
       const agent = workspace.agent(id);
-      assert.equal(runtime.permissionSettings(agent).configuredAuto, mode === 'auto');
-      assert.equal(workspace.snapshot().agents.find(agent => agent.id === id).autoReviewConfigured, mode === 'auto');
+      assert.equal(runtime.permissionSettings(agent).configuredAuto, expected === 'auto');
+      assert.equal(workspace.snapshot().agents.find(agent => agent.id === id).autoReviewConfigured, expected === 'auto');
       await runtime.startRun(agent, '', () => true);
-      assert.equal(queries[0].options.permissionMode, mode);
+      assert.equal(queries[0].options.permissionMode, expected);
       assert.equal(queries[0].options.resume, id.slice(7));
       assert.equal(agent.permissionMode, null, 'a requested resume mode is not an invented native mode report');
       workspace.close(id); await persistence.flush();
@@ -290,12 +291,12 @@ test('restoration refuses swapped worker/coordinator roles without changing nati
   } finally { workspace.coordinator.stop(); await persistence.close(); await f.close(); }
 });
 
-test('sending after restore explicitly resumes the worker without permission/model overrides', async () => {
+test('sending after restore explicitly resumes the worker with only the native reviewer selection', async () => {
   const f = await restored(record(['one']));
   try {
     await f.workspace.send('one', 'Continue the authorized task.');
     const resume = f.rpc.calls.find(call => call.method === 'thread/resume');
-    assert.deepEqual(resume.params, { threadId: 'one', excludeTurns: true });
+    assert.deepEqual(resume.params, { threadId: 'one', excludeTurns: true, approvalsReviewer: 'auto_review' });
     assert.equal(f.rpc.calls.filter(call => call.method === 'turn/start').length, 1);
     assert.equal(f.workspace.agent('one').observingOnly, false);
   } finally { await f.close(); }
@@ -308,6 +309,8 @@ test('coordinator activation reapplies restrictions and reuses its saved history
     const resume = f.rpc.calls.find(call => call.method === 'thread/resume');
     assert.equal(resume.params.threadId, 'coordinator'); assert.equal(resume.params.sandbox, 'read-only');
     assert.equal(resume.params.config['features.shell_tool'], false);
+    assert.equal(resume.params.approvalsReviewer, undefined);
+    assert.equal(f.rpc.calls.find(call => call.method === 'turn/start').params.approvalsReviewer, undefined);
     assert.equal(resume.params.model, undefined); assert.equal(f.rpc.calls.some(call => call.method === 'thread/start'), false);
     assert.equal(f.workspace.coordinator.paused, true);
   } finally { await f.close(); }

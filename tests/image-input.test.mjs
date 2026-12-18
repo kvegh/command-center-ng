@@ -50,7 +50,7 @@ async function fixture(items = []) {
 test('Codex receives image-only and captioned input through native start/steer without changing permissions', async () => {
   const f = await fixture();
   await f.workspace.send('worker', '', { images: [image] });
-  assert.deepEqual(f.rpc.calls.find(call => call.method === 'turn/start').params, { threadId: 'worker', input: [{ type: 'image', url: png }], additionalContext: {} });
+  assert.deepEqual(f.rpc.calls.find(call => call.method === 'turn/start').params, { threadId: 'worker', input: [{ type: 'image', url: png }], additionalContext: {}, approvalsReviewer: 'auto_review' });
   await f.workspace.send('worker', 'Explain this screenshot.', { images: [image] });
   assert.deepEqual(f.rpc.calls.at(-1), { method: 'turn/steer', params: { threadId: 'worker', expectedTurnId: 'new-turn', input: [{ type: 'text', text: 'Explain this screenshot.', text_elements: [] }, { type: 'image', url: png }] } });
 });

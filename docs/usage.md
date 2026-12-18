@@ -411,18 +411,21 @@ but this is not incremental disk reading. No second transcript store or native
 agent turn is created by loading history. Reloading the backend or closing and
 reopening a tab begins again with its recent window; native history stays intact.
 
-### New-chat native review defaults
+### Native review on worker startup
 
-New CCNG Codex chats request native Auto-review routing while retaining the
-native approval policy and sandbox. New Claude chats start in native Auto mode.
-These are native provider controls, not a CCNG approval allowlist or permissions
-store. CCNG does not override existing chats merely because of these new-chat
-defaults. Reopening an existing version applies no startup import or new-chat
-override and cannot bypass a pending request. Requested Auto/Manual preferences
-for retained Claude chats now persist across managed resumes in existing private
-workspace metadata, as described below; the first-query option alone was not
-sufficient in earlier releases.
-Actual mode confirmation and native controls remain authoritative.
+CCNG requests Auto for new and reopened Claude and Codex workers, including
+branches and handover receivers. Codex receives Auto-review on creation,
+fork, idle resume and new worker turns. This includes the next turn in a
+chat that was already loaded. Native approval policy and sandbox rules still
+apply. The Coordinator keeps its separate restrictions.
+
+Claude requests Auto at managed process startup unless an explicit Manual
+choice applies. Check **Claude reports … mode** for the actual native mode.
+See [Claude permissions](#claude-auto-and-manual-permissions).
+
+Restoring tabs for observation starts no work. Reconnecting to an active
+turn leaves its requests intact. Reopening an existing handover destination
+does not repeat the import.
 
 ## Branch and return a summary
 
@@ -1089,13 +1092,14 @@ chats, so a new managed process after restart uses the same preference. Explicit
 Auto/Manual changes are retained only after the native control acknowledges them;
 an observed fallback is not silently saved as your choice. Restoration only reads
 the chat and preference; it does not start a process or answer a pending request.
-Legacy chats without a saved preference keep their existing operator/default
-behavior. A later explicit per-chat Manual choice overrides an unchanged operator
+A reopened chat without a saved preference requests Auto on its next managed
+start. Only open tabs retain preferences across a backend restart. An empty
+operator list does not turn off this default. A per-chat Manual choice
+overrides an unchanged operator
 Auto selection; changing the operator selection deliberately supersedes the older
 preference for that affected chat. Configured intent, native acknowledgement and
 the latest reported mode remain distinct evidence. The Auto configuration note
-reflects the effective saved per-chat preference, including new chats and handover
-receivers, rather than only the operator’s session list. An explicit Manual
+shows the requested startup mode, including the default for older chats. An explicit Manual
 preference suppresses that note even when the operator list includes the chat.
 
 Operators can enable Auto for exact sessions directly in the existing private

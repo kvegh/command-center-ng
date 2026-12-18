@@ -79,6 +79,10 @@ test('busy handoff accepts immediately, cooperates then transfers all tasks and 
   assert.deepEqual(f.w.snapshot().handoffCompletions, [{ branchId: 'child', parentId: 'parent' }]);
   const steer = f.calls.find(call => call.method === 'turn/steer');
   assert.equal(steer.params.expectedTurnId, 'running');
+  assert.equal(steer.params.approvalsReviewer, undefined);
+  for (const call of f.calls.filter(call => call.method === 'turn/start')) {
+    assert.equal(call.params.approvalsReviewer, 'auto_review');
+  }
   assert.ok(isBranchControlMessage(steer.params.input[0].text), 'generated checkpoint is not a new user authority source');
   assert.equal(f.calls.filter(call => call.method === 'thread/goal/set').length, 1);
   assert.deepEqual(f.calls.find(call => call.method === 'thread/goal/set').params, { threadId: 'child', origin: 'user', status: 'paused' }, 'safe closure only pauses existing continuation without creating/resetting an objective');
