@@ -272,6 +272,8 @@ If you defer the tracker, [finish Beads setup later](docs/installation.md#finish
 Missing Codex defaults to `~/.local/bin/codex`; `--codex-prefix DIRECTORY` selects
 another writable prefix. Existing compatible Codex installations are reused.
 See [CLI locations and Bash PATH](docs/installation.md#cli-locations-and-bash-path).
+For a browser on another computer, see the
+[manual Codex callback without port forwarding](docs/installation.md#manual-codex-callback-without-port-forwarding).
 
 Existing application passwords are preserved; no default password is created.
 For local use, choose a password of **12–4,096 characters** with

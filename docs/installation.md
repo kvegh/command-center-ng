@@ -294,6 +294,53 @@ backend host, not a remote CCNG agent-monitoring feature. Follow your organizati
 authentication rules; do not copy another account's auth files or paste tokens
 into CCNG. Device-code login is an optional alternative only when enabled.
 
+### Manual Codex callback without port forwarding
+
+Use this workaround when the browser runs on your computer and Codex runs
+on the CCNG host. The browser sends the callback to its own loopback address.
+You can pass that URL to the waiting Codex process on the host.
+
+Open two Bash terminals on the CCNG host under the service account.
+Use the same `CODEX_HOME` as CCNG. If the service uses the default profile,
+leave `CODEX_HOME` unset.
+
+1. In the first terminal, run `codex login`. Leave it running.
+2. Open the new sign-in link on your computer. Complete the ChatGPT sign-in.
+3. When the browser cannot reach `127.0.0.1:1455`, copy the **full URL**
+   from its address bar. It contains a single-use code. Keep it out of
+   chats, screenshots, files and command history.
+4. In the second terminal, run the block below. Paste the URL **once**
+   at the hidden prompt and press Enter. Clear the clipboard afterwards.
+
+```bash
+(
+  set +x
+  base='http://127.0.0.1:1455/auth/callback'
+  IFS= read -rs -p 'Callback URL: ' url
+  echo
+  [[ $url == "$base?"* ]] || { echo 'Unexpected callback address'; exit 1; }
+  printf '%s' "${url#*\?}" |
+    curl -q --noproxy '*' -fsSL \
+      --max-redirs 1 --max-time 30 \
+      -G --data-binary @- \
+      -o /dev/null -w 'HTTP %{http_code}, redirects: %{num_redirects}\n' "$base"
+)
+```
+
+Check the **first terminal** for confirmation. The `-L` option follows the
+final redirect. The local callback can return HTTP 200 even if the token
+exchange fails with HTTP 400. If sign-in fails, start a fresh login and
+use its new link and callback URL. Never replay a previous code.
+
+Run `codex login status` in the same profile to check the saved login.
+Send a short message in CCNG to verify that the model responds.
+
+**Folder access is a separate choice.** You can sign in from any directory.
+If interactive Codex asks you to trust your entire home directory, press
+Esc to go back. For project work, start Codex in the intended project
+folder or use [`codex --cd`](https://developers.openai.com/codex/cli/reference/).
+For example, run `codex --cd /path/to/project` with your project path.
+
 ## Login management
 
 Application sessions survive normal CCNG updates and restarts. Each retains its
