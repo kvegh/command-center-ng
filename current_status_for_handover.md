@@ -1,5 +1,29 @@
 # Current status for handover
 
+## 2026-12-18 09:41 CET — Subagent review and Beads
+
+Verified publication of 2.3.0 on `main` at
+`eae3cc5ead9cc25be8990e3e4cab488332c36961`. The roster tracks a parent's explicit
+review of a completed child result for the life of the backend. Workers
+receive guidance for one native approval request after a sandbox-blocked
+tracker read. No standing permissions changed.
+
+All 243 focused tests passed, including the simulated Codex instruction
+delivery with the tracker unavailable. TypeScript and Vite passed with a
+bundle size warning. The [browser check](README.md#deployed-subagent-review)
+passed syntax validation only. Local Chromium lacked required libraries.
+No deployment or restart took place. Verify in a disposable chat after
+redeployment.
+
+The 2.x play again supports `command_center_beads_boot_start: true`.
+The default is false. Use the new playbook as well as the new application
+revision for the next selected deployment. No target setting changed.
+All 17 managed deployment tests and 11 boot tests passed, including the
+affected cases after tightening the settings check. Ansible syntax, strict
+offline production lint and rendered unit syntax passed. The fixtures used
+a simulated manager. The [database check](README.md#verify-shared-dolt-startup)
+still needs a real deployment and a separately authorized reboot.
+
 ## 2026-12-18 07:08 CET — Question navigation
 
 Verified 2.2.2 on `main` at `f3835d36b3a4ef5d0f6bfbad3eb6da9b0e8d1442`.
