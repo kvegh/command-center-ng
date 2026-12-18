@@ -42,6 +42,7 @@
           - ansible_facts.architecture in ccng_dolt
           - command_center_codex_boot_start | default(false) is boolean
           - command_center_beads_boot_start | default(false) is boolean
+          - command_center_verify_aap_clients | default(false) is boolean
           - command_center_user is string
           - ccng_user | trim | length > 0
           - ccng_user != 'root'
@@ -734,3 +735,26 @@
         msg: "Warning: Codex login could not be verified. The Coordinator needs a signed-in Codex profile."
       when: ccng_codex_login.rc | default(1) != 0
       no_log: false  # Only this constant warning is public. Never print the command result.
+
+    # A query through the API alone cannot verify either model's native MCP
+    # call. See ../docs/ansible-deployment.md#optional-aap-client-verification.
+    - name: Verify the latest AAP job through each deployed client
+      ansible.builtin.script:
+        cmd: "files/check_aap_clients.py {{ item }}"
+        executable: /usr/bin/python3
+        chdir: "{{ ccng_project_dir }}"
+      loop: [claude, codex]
+      become: true
+      become_user: "{{ ccng_user }}"
+      environment:
+        HOME: "{{ ccng_home }}"
+        PATH: "{{ ccng_path }}"
+        CODEX_HOME: "{{ ccng_codex_home }}"
+        CLAUDE_CONFIG_DIR: "{{ ccng_workspace_root }}/claude"
+        BEADS_DIR: "{{ ccng_beads_dir }}"
+        XDG_RUNTIME_DIR: "/run/user/{{ ccng_account.uid }}"
+      changed_when: false
+      no_log: true
+      when:
+        - not ansible_check_mode
+        - command_center_verify_aap_clients | default(false) | bool

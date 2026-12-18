@@ -220,6 +220,42 @@ allows the first protected browser visit to set it. A failed Codex login check
 shows a fixed warning without exposing command output. Verify the login before
 using the Coordinator. Retain normal TLS verification and all native controls.
 
+## Optional AAP client verification
+
+For a prepared deployment, set `command_center_verify_aap_clients: true`
+in the host inventory. The default is off. Run the normal deployment play
+with an authorized account. Each run uses one short model turn per client,
+which can incur provider charges. The latest job record is visible to
+both providers. Use only a trusted project and an approved controller.
+
+The application account needs working Claude and Codex logins, both CLIs,
+and a trusted `aap-mcp` connection with permission to list jobs. Prepare
+Claude's Google login in its normal account when using Vertex. Keep all
+login data outside the inventory. The optional Codex login input belongs
+in a protected credential.
+
+After startup, the play runs `ansible/files/check_aap_clients.py` once per
+client under the service account. The Ansible controller modules can
+retrieve jobs, but cannot exercise either model or validate its MCP events.
+The helper uses the target's standard Python library and the installed
+CLIs. It disables session persistence and limits the Codex approval to
+`aap-mcp.jobs_list` for that process. Claude receives the corresponding
+tool permission and no built-in tools. No saved approval changes.
+
+Each request asks for one job in descending ID order. The reply must match
+the ID and name in that same tool result. New jobs may arrive between
+the two checks. A timeout (120 seconds per client), refused call, malformed
+result, missing authentication or incorrect reply fails the play even if
+the CLI exits successfully. The application can still be running. Do not
+retry the entire deployment to diagnose a failed login.
+
+To check one client separately, run `python3 ansible/files/check_aap_clients.py claude`
+or substitute `codex`. Use the service account, service environment and
+projects directory with an absolute path to the script. It returns zero
+only for a verified answer. It keeps transcripts in memory and prints only
+a fixed outcome. No browser session is tested. For offline fixtures run
+`python3 -m unittest discover -s tests -p test_aap_clients.py`.
+
 ## Optional database startup after reboot
 
 Set `command_center_beads_boot_start: true` in the deployment variables.

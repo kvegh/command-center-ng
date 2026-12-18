@@ -33,6 +33,9 @@ command_center_proxy_address: 192.0.2.1
 # The deployment writes the setting but does not create or copy that file.
 # command_center_shared_instructions_file: /srv/example/shared/AGENTS.md
 
+# Optional. Makes two real provider requests through the configured aap-mcp connection.
+# command_center_verify_aap_clients: false
+
 # Optional: saved Codex login (the whole native Codex auth.json), restored only if
 # <home>/ccng-wd/codex has none. Keep it encrypted (Ansible Vault or an AAP credential).
 # command_center_codex_auth_json: "{{ vault_codex_auth_json }}"

@@ -3,6 +3,11 @@
 The [README](../README.md) is for installation and first use. These notes keep
 version history separate from current [usage](usage.md).
 
+## 2.4.0 — Verify AAP access during deployment
+
+An optional deployment check asks Claude and Codex for the latest job through
+AAP MCP. Deployment fails if a client cannot retrieve and identify the job.
+
 ## 2.3.0 — Subagent review and Beads access
 
 The Codex roster distinguishes a completed result from a review reported by
