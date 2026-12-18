@@ -1,5 +1,32 @@
 # Design decisions history
 
+## 2026-12-18 — Restore optional shared Dolt startup on 2.x
+
+Recorded 09:39 CET. The user requested the 1.x boot option in 2.x. This
+supersedes the removal of the Beads unit in `a005e20` for disposable VMs.
+Account lingering starts the user manager but does not register Dolt.
+Reuse the native Beads commands, existing tracker, user manager and play.
+Require explicit selection, as in 1.x, to preserve existing installations.
+Check the real workspace tracker and shared mode before starting the unit.
+A separate read with implicit startup disabled checks database availability.
+Keep Codex registration independent. No live change or reboot was requested.
+
+## 2026-12-18 — Identify parent review and handle sandbox-blocked Beads reads
+
+The user selected a line in the parent's normal update. We processed the
+answer at 09:27 CET. Codex completion shows delivery of a result but cannot
+confirm review. Match a live parent message to an unambiguous direct child
+and its current completed turn. The indication reports the parent's own
+assessment. It does not decide success or close tasks. Keeping this evidence
+in memory avoids storing messages or adding a tool. Restart can lose it.
+
+At 09:31 CET the user requested shared worker guidance after a read succeeded
+with one native approval and automatic server startup disabled. A sandbox
+denial alone cannot establish server failure. Supply instructions from Markdown
+so a worker can read them even when the tracker is unavailable. Keep existing
+native permissions and request only one authorized read. Do not retry writes,
+start services or save a permission rule. Exact message times are unknown.
+
 ## 2026-12-18 — Keep the selected question visible
 
 Recorded 07:07 CET. The user reported that the jump scrolled a question out

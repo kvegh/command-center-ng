@@ -9,7 +9,7 @@ does not provide multi-tenant isolation. Agent tabs organize projects and
 conversations, not different human users. Additional reverse-proxy logins do not
 create isolated CCNG accounts or workspaces.
 
-Fresh **2.2.2** installations use `~/ccng-wd/{codex,claude,mistral,gemini}`
+Fresh **2.3.0** installations use `~/ccng-wd/{codex,claude,mistral,gemini}`
 for provider state and `~/ccng-wd/projects` for shared project directories. CCNG
 creates missing project folders safely within that root. The Linux account and
 native permission controls still govern access; these folders do not isolate
@@ -234,7 +234,10 @@ provider homes and shared, freely named project directories. It deploys no passw
 sets it (the app's protected-proxy mode). An optional
 [Codex boot trigger](docs/ansible-deployment.md#optional-codex-startup-after-reboot)
 registers native daemon startup after reboot, retaining that account's profile
-and tool PATH; registration leaves a running daemon intact.
+and tool PATH. Registration leaves a running daemon intact.
+Set `command_center_beads_boot_start: true` separately to
+[start shared Dolt during setup and at boot](docs/ansible-deployment.md#optional-database-startup-after-reboot).
+The default leaves existing Beads services alone.
 
 AAP deployment content uses the project label `ccng`, superseding
 `command-center-ng`. Its definitions and protected deployment inputs belong in
@@ -476,6 +479,53 @@ application/native restart or migration authority; each uses its separately
 authorized scope. `v2.0.0` identifies one release commit, independently of branch
 names. The obsolete `2.0.0-beta` branch is retired.
 
+
+### Verify shared Dolt startup
+
+For a 2.x Ansible deployment with Beads boot enabled, run this check in the
+application account's normal login environment after setup. Run it again
+after a separately authorized reboot, before starting any services by hand.
+It requires the user manager and the installed Beads CLI. It reads at most
+one task and suppresses task data. No authentication input is needed.
+
+```sh
+(
+  set -eu
+  export PATH="$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin"
+  export BEADS_DIR="$HOME/ccng-wd/.beads" BEADS_DOLT_AUTO_START=0
+  cd "$HOME/ccng-wd"
+  test "$(loginctl show-user "$(id -un)" -p Linger --value)" = yes
+  systemctl --user is-enabled --quiet beads-dolt.service
+  systemctl --user is-active --quiet beads-dolt.service
+  bd --readonly where --json | node -e '
+    const data = JSON.parse(require("node:fs").readFileSync(0, "utf8"))
+    if (data.path !== process.env.BEADS_DIR) process.exit(1)'
+  bd --readonly list --json --brief --flat --limit 1 >/dev/null
+  echo "PASS shared Beads service and tracker read"
+)
+```
+
+A nonzero exit indicates failure. An empty tracker can pass. For boot evidence,
+also check `journalctl --user -b -u beads-dolt.service` for the successful
+start at boot. A successful read alone cannot identify what started Dolt.
+
+### Deployed subagent review
+
+In an authorized disposable Codex chat, use two distinct direct subagents
+named `review_pending` and `review_done`. After both finish, have the parent
+review the second result first. Keep its normal update with a standalone
+line such as “Reviewed `review_done` — Verified the test output.” visible
+in the loaded history. Before the parent reviews the first result, run
+[the read-only check](tests/verify-deployed-subagent-review.js) in the signed-in
+browser console with that worker selected. The roster can stay collapsed.
+The check compares the current API response and both labels. It prints JSON
+with PASS or throws on failure. It sends no agent input. Complete the remaining
+review afterwards.
+
+[Worker instructions](server/worker-instructions.md) also explain how Codex
+can request a single approved retry for a sandbox-blocked Beads read. These
+instructions load independently of the tracker. See [task access](docs/usage.md#tasks-answers-and-notifications)
+for limits and activation.
 
 ### Deployed quiet status checks
 

@@ -59,6 +59,7 @@ See [the example inputs](../ansible/examples/deployment-vars.example.yml).
 | `command_center_proxy_address` | Required unless bound to `127.0.0.1` | Proxy source address allowed through the firewall. |
 | `command_center_port` | `4242` | Internal listener port. |
 | `command_center_codex_package` | `@openai/codex@0.167.0` | Package to install if Codex is absent. |
+| `command_center_beads_boot_start` | `false` | YAML boolean to start shared Dolt during setup and enable startup at boot. |
 | `command_center_codex_boot_start` | `false` | YAML boolean selecting optional owner-level boot registration. |
 | `command_center_codex_auth_json` | Unset | Protected native Codex authentication JSON, if headless authentication is supplied. |
 | `command_center_shared_instructions_file` | Unset | Existing shared rules file; a literal absolute path or a path relative to the installed `etc/config.conf`. |
@@ -147,8 +148,9 @@ Native `bd init --shared-server --non-interactive --skip-agents --skip-hooks`
 creates the workspace tracker once. Only this fresh-init subprocess unsets the
 managed `BEADS_DIR` so native discovery uses its workspace working directory;
 the daemon, installer and application retain explicit shared routing. Native
-Beads owns its shared Dolt server. The play adds no database manager, custom
-states or Beads boot service.
+Beads owns its shared Dolt server. Fresh initialization starts it. An
+existing tracker skips initialization. For automatic startup after reboot,
+select [the optional Beads unit](#optional-database-startup-after-reboot).
 
 The shell is needed to unset the inherited variable and set a private file
 creation mask for that one process. The play uses the native Beads CLI because
@@ -217,6 +219,32 @@ No application password is deployed. `first_password_setup: htpasswd-proxy`
 allows the first protected browser visit to set it. A failed Codex login check
 shows a fixed warning without exposing command output. Verify the login before
 using the Coordinator. Retain normal TLS verification and all native controls.
+
+## Optional database startup after reboot
+
+Set `command_center_beads_boot_start: true` in the deployment variables.
+Use a dedicated application account. This option is independent of Codex
+startup. Omission or `false` leaves existing Beads units alone.
+
+After the native tracker location check, the play verifies that the tracker
+is a real directory owned by the account and that its configuration selects
+shared-server mode. It refuses conflicting settings, linked unit directories
+and foreign units. It then installs, enables and starts the owner's
+`beads-dolt.service` before the bounded task query. If the query fails,
+deployment stops. Changing a template does not force a running server restart.
+
+The existing lingering setting starts the user manager at boot without
+an interactive login. The unit runs native `bd dolt start` from the managed
+workspace with the same home, tool path and `BEADS_DIR`. The stop action
+uses `bd dolt stop`. The unit is a oneshot with `RemainAfterExit=yes`.
+It does not monitor the process or recover a crashed server. The system
+CCNG service and the user unit can start in either order. The task reader
+does not start Dolt. No additional database or credential is required.
+
+After setup and again after a separately authorized reboot, run the
+[read-only deployment check](../README.md#verify-shared-dolt-startup).
+Inspect the current boot journal before manually starting anything. An
+active oneshot alone cannot establish database availability.
 
 ## Optional Codex startup after reboot
 
@@ -298,7 +326,9 @@ The test-only Python uses the existing Node.js runtime to exercise the JavaScrip
 parser and initializer directly rather than reproduce their behavior in a mock.
 It needs existing Node.js, Python, PyYAML, Jinja2 and Ansible; it makes no provider
 call or live-service change. The boot fixtures additionally need an existing Ansible
-runtime and use substitutes rather than real daemons or a user manager.
+runtime. The fake user manager records enable and start requests separately.
+Cases cover each option alone, both together, repeat deployment, conflicting
+units and tracker settings, and opt-out without removing an existing unit.
 
 These focused checks do not run the complete Ansible deployment or its
 certified firewall role. Full-playbook syntax, strict Ansible lint/APME, Ansible

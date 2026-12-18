@@ -372,6 +372,28 @@ class ManagedDeploymentTests(unittest.TestCase):
         self.assertIn("beads_dir: " + self.variables["ccng_beads_dir"], config)
         self.assertNotIn("auth.json", config)
 
+    def test_beads_unit_starts_the_selected_native_shared_tracker_at_user_boot(self):
+        unit = self.render((ROOT / "ansible/templates/beads-dolt.service.j2").read_text()).splitlines()
+        for key, variable in (("HOME", "ccng_home"), ("PATH", "ccng_path"), ("BEADS_DIR", "ccng_beads_dir")):
+            path = self.variables[variable].replace("%", "%%")
+            self.assertIn("Environment=" + json.dumps(key + "=" + path), unit)
+        self.assertIn("WorkingDirectory=" + self.variables["ccng_workspace_root"].replace("%", "%%"), unit)
+        self.assertIn("Environment=BEADS_DOLT_SHARED_SERVER=1", unit)
+        self.assertIn("Type=oneshot", unit)
+        self.assertIn("RemainAfterExit=yes", unit)
+        self.assertIn("WantedBy=default.target", unit)
+        self.assertEqual([line for line in unit if line.startswith("Exec")], [
+            "ExecStart=/usr/bin/env bd dolt start", "ExecStop=/usr/bin/env bd dolt stop"])
+
+    def test_boot_options_independently_request_the_owner_manager(self):
+        manager = named(PLAY["tasks"], "Make the owner manager available for selected boot registration")
+        selected = self.engine.compile_expression(manager["when"])
+        self.assertFalse(selected())
+        for codex in (False, True):
+            for beads in (False, True):
+                self.assertEqual(selected(command_center_codex_boot_start=codex,
+                                          command_center_beads_boot_start=beads), codex or beads)
+
     def test_optional_shared_instruction_setting_reaches_the_runtime_parser(self):
         template = (ROOT / "ansible/templates/command-center-ng.conf.j2").read_text()
         for path, expected in (
@@ -431,10 +453,12 @@ class ManagedDeploymentTests(unittest.TestCase):
         self.assertIn("unset BEADS_DIR", command["cmd"])
         self.assertEqual(self.render(command["chdir"]), self.variables["ccng_workspace_root"])
         self.assertEqual(self.render(command["creates"]), self.variables["ccng_beads_dir"])
-        verification = named(OWNER["block"], "Verify the selected Beads tracker without starting a server")
+        verification = named(OWNER["block"], "Check Beads routing and readiness with implicit startup disabled")
         self.assertLess(OWNER["block"].index(task), OWNER["block"].index(verification))
         self.assertEqual(verification["environment"]["BEADS_DOLT_AUTO_START"], "0")
-        locate, check, query = verification["block"]
+        locate, check, boot, query = verification["block"]
+        self.assertEqual(boot["name"], "Configure optional Beads startup after reboot")
+        self.assertNotIn("when", query)
         self.assertEqual(locate["ansible.builtin.command"]["argv"], ["bd", "--readonly", "where", "--json"])
         self.engine.filters["from_json"] = json.loads
         selected = self.engine.compile_expression(check["ansible.builtin.assert"]["that"])

@@ -28,13 +28,14 @@ function evaluate(source, environment) {
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React } }).outputText;
   return new Function(...Object.keys(environment), compiled)(...Object.values(environment));
 }
-function mainFunction(name) {
+function mainFunction(name, Badge) {
   const node = ast.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === name);
-  return evaluate(`${node.getText(ast)}\nreturn ${name};`, { React, NativeRequestCard, OpenQuestions, RequestRecovery, questionTarget, labels: evaluate(`return (${expression('labels')});`, {}), Badge: ({ status }) => React.createElement('span', { 'data-status': status }, status) });
+  return evaluate(`${node.getText(ast)}\nreturn ${name};`, { React, NativeRequestCard, OpenQuestions, RequestRecovery, questionTarget, labels: evaluate(`return (${expression('labels')});`, {}), Badge });
 }
-const NativeSubagentRequests = mainFunction('NativeSubagentRequests');
-const NativeSubagentOverview = mainFunction('NativeSubagentOverview');
-const NativeSubagentRoster = mainFunction('NativeSubagentRoster');
+const Badge = mainFunction('Badge');
+const NativeSubagentRequests = mainFunction('NativeSubagentRequests', Badge);
+const NativeSubagentOverview = mainFunction('NativeSubagentOverview', Badge);
+const NativeSubagentRoster = mainFunction('NativeSubagentRoster', Badge);
 function expression(name) {
   let value; const visit = node => { if (ts.isVariableDeclaration(node) && node.name.getText(ast) === name) value = node.initializer.getText(ast); ts.forEachChild(node, visit); }; visit(ast); return value;
 }
@@ -132,7 +133,7 @@ test('children render inside the parent with native-target overview links and au
   assert.doesNotMatch(html, /Load pending request|Retry loading request|Reconnect and check details/);
   const overview = NativeSubagentOverview({ workers });
   assert.deepEqual(all(overview).filter(node => node.type === OpenQuestions).map(node => node.props.agentId), ['child-a', 'child-b', 'missing']);
-  assert.doesNotMatch(renderToStaticMarkup(overview), /Lineage not verified|Worker idle|Worker unverified|data-status/);
+  assert.doesNotMatch(renderToStaticMarkup(overview), /Lineage not verified|Worker idle|Worker unverified|class="status /);
   const disconnected = NativeSubagentRequests({ ...props, connected: false }); assert.equal(all(disconnected).find(node => node.type === RequestRecovery).props.disabled, true);
   assert.match(main, /<NativeSubagentRequests workers=\{nativeWorkers\} parentId=\{active.id\}/);
   assert.match(main, /const nativeWorkers = active\?\.provider === 'claude' \? \[\]/);
@@ -169,12 +170,27 @@ test('legacy collaboration activities are not projected as native child request 
 });
 
 test('actual terminal child states have explicit labels without inferring completion from idle', () => {
-  const Badge = mainFunction('Badge');
-  for (const [status, label] of [['idle', 'Idle'], ['completed', 'Completed'], ['failed', 'Failed'], ['interrupted', 'Interrupted']]) {
+  for (const [status, label] of [['idle', 'Idle'], ['completed', 'Completed — review unknown'], ['failed', 'Failed'], ['interrupted', 'Interrupted']]) {
     const html = renderToStaticMarkup(React.createElement(Badge, { status }));
     assert.match(html, new RegExp(`>${label}</span>`));
     if (status === 'failed') assert.match(html, /class="status error"/);
     if (status === 'idle') assert.doesNotMatch(html, /Completed|Failed/);
+  }
+});
+
+test('the roster shows parent review evidence only for completed subagents', () => {
+  function render(status, reviewStatus) {
+    const workers = [worker('example', { status, reviewStatus, needsInput: false, questions: [] })];
+    return renderToStaticMarkup(React.createElement(NativeSubagentRoster, { workers }));
+  }
+  const reviewed = render('completed', 'reviewed');
+  assert.match(reviewed, />Reviewed<\/span>/);
+  assert.match(reviewed, /aria-description="The parent agent reported reviewing this result\."/);
+  assert.match(render('completed', 'awaiting'), />Completed — awaiting review<\/span>/);
+  assert.match(render('completed'), />Completed — review unknown<\/span>/);
+  for (const status of ['running', 'idle', 'attention', 'failed', 'interrupted', 'offline', 'error']) {
+    assert.equal(render(status, 'reviewed'), render(status));
+    assert.equal(render(status, 'awaiting'), render(status));
   }
 });
 
@@ -195,7 +211,7 @@ test('routine subagent rows stay out of the independent pending-question view', 
   assert.equal(evaluate(`return (${visible});`, { nativeWorkers: workers }), true);
   const overview = renderToStaticMarkup(React.createElement(NativeSubagentOverview, { workers }));
   const cards = renderToStaticMarkup(React.createElement(NativeSubagentRequests, { workers, parentId: 'parent', connected: true, act: () => assert.fail('Rendering cannot answer'), recover: () => assert.fail('Rendering cannot reload'), prepareApprovalFocus: () => () => {} }));
-  assert.doesNotMatch(overview + cards, /routine-|data-status/);
+  assert.doesNotMatch(overview + cards, /routine-|class="status /);
   assert.match(overview, /Worker needs-answer|Worker needs-details/);
   assert.ok(cards.includes(`id="${questionTarget('needs-answer', 1)}"`));
   assert.match(cards, /Allow once/); assert.match(cards, /Request details unavailable/); assert.match(cards, /Waiting for request details|Request details are unavailable/); assert.doesNotMatch(cards, /Load pending request|Retry loading request/);

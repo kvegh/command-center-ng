@@ -4,6 +4,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { realpath, stat } from 'node:fs/promises';
 import { isAbsolute } from 'node:path';
 import { VERSION } from './version.mjs';
+import { childTaskName, observeParentMessage, reviewStatus } from './subagent-review.mjs';
 import { ensureHandoverDirectory, ensureProjectDirectory } from './workspace-layout.mjs';
 import { WORKER_BASE_INSTRUCTIONS, WORKER_REPORT_INSTRUCTIONS, reportTimingContext } from './worker-instructions.mjs';
 import { isHumanRequest, manualRequestAnswer, nativeMessageQuestions } from './native-requests.mjs';
@@ -250,7 +251,9 @@ export class Workspace extends EventEmitter {
       const valid = verified.has(context);
       const nativeStatus = statusOf(context.thread, valid ? context.questions : []);
       const status = nativeStatus === 'idle' && ['completed', 'failed', 'interrupted'].includes(context.finishedTurn?.status) ? context.finishedTurn.status : nativeStatus;
-      return { id: context.id, name: context.name || 'Subagent', status, nativeStatus: context.thread.status, needsInput: valid && nativeStatus === 'attention', questions: valid ? context.questions.map(question => this.requestView(context, question)) : [], requestError: valid ? context.requestError || null : context.observeError || 'Verifying native subagent ownership. Requests stay open.', recoveringRequests: this.requestJobs.has(context.id) || this.workerReads.has(parent.id + ':' + context.id), detailError: context.observeError || null };
+      return { id: context.id, name: context.name || 'Subagent', status,
+        reviewStatus: valid && status === 'completed' ? reviewStatus(context) : undefined,
+        nativeStatus: context.thread.status, needsInput: valid && nativeStatus === 'attention', questions: valid ? context.questions.map(question => this.requestView(context, question)) : [], requestError: valid ? context.requestError || null : context.observeError || 'Verifying native subagent ownership. Requests stay open.', recoveringRequests: this.requestJobs.has(context.id) || this.workerReads.has(parent.id + ':' + context.id), detailError: context.observeError || null };
     });
   }
   backgroundRequests() {
@@ -744,6 +747,7 @@ export class Workspace extends EventEmitter {
       const name = item.agentPath?.split('/').filter(Boolean).pop() || 'Subagent';
       const state = ({ started: 'running', completed: 'completed', interrupted: 'interrupted' })[item.kind];
       const worker = Object.assign(existing || {}, { id: item.agentThreadId, name: existing?.name || name, task: existing?.task || name, status: state || existing?.status || 'unknown' });
+      if (item.agentPath && !worker[childTaskName]) worker[childTaskName] = name;
       agent.workers = [...agent.workers.filter(worker => worker.id !== item.agentThreadId), worker];
       this.childRequestContext(agent, worker);
       if (!worker.detailLoaded || worker.requestContext?.lineageNeedsRefresh) void this.readWorker(agent, worker.id);
@@ -751,6 +755,9 @@ export class Workspace extends EventEmitter {
     const images = item.type === 'userMessage' ? codexImages(item.content) : [];
     const previous = agent.messages.findIndex(m => m.id === item.id && m.turnId === turnId);
     const previousRecord = agent.messages[previous] || prior;
+    if (live && item.type === 'agentMessage' && (completed || !previousRecord)) {
+      observeParentMessage(agent, item, turnId, completed);
+    }
     // Native removal ends answer eligibility, not the question's visible history.
     // Keep already observed details on this exact item; never recreate a callback.
     if (item.type === 'agentMessage' && item.questions === null && previousRecord?.nativeQuestions?.length) retireAsyncQuestionMessage(previousRecord, 'The native question is no longer open.');
