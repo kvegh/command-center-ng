@@ -11,6 +11,8 @@ An observed native fallback is separate from the requested preference.
 Avoid global permission changes or live mode switches on restoration. Preserve
 pending requests, native policy and the Coordinator's separate restrictions.
 
+Implemented in `082cae21b3b59f2f9f29ca6c975ed430bf18d214` (1.57.1).
+
 ## 2026-12-18 — Verify AAP access through both clients
 
 The user requested a small deployment test of Claude and Codex through
