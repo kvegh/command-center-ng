@@ -1117,3 +1117,27 @@ test('worker model controls validate the native catalog and persist only model/e
     assert.equal(worker.modelChange.error, undefined);
   } finally { await f.close(); }
 });
+
+test('new and reopened Codex workers receive sandbox read recovery and review guidance without Beads', async () => {
+  const f = await fixture();
+  try {
+    f.threads.get('existing').status = { type: 'idle' };
+    await f.workspace.open('existing');
+    await f.workspace.send('existing', 'Check the existing task.');
+    const fresh = await f.workspace.create({ goal: 'Check the new task.', cwd: f.dir });
+    const starts = f.calls.filter(call => call.method === 'turn/start').map(call => call.params);
+    assert.deepEqual(starts.map(start => start.threadId), ['existing', fresh]);
+    for (const start of starts) {
+      const instructions = start.additionalContext['command-center-worker-instructions'].value;
+      assert.match(instructions, /require_escalated/);
+      assert.match(instructions, /BEADS_DOLT_AUTO_START=0/);
+      assert.match(instructions, /bd --readonly/);
+      assert.match(instructions, /does not apply to writes/);
+      assert.match(instructions, /Reviewed `checks` — Verified the test result\./);
+      assert.equal(start.additionalContext['command-center-tasks'], undefined);
+      assert.equal(start.sandboxPolicy, undefined);
+      assert.equal(start.approvalPolicy, undefined);
+    }
+    assert.equal(f.replies.length, 0);
+  } finally { await f.close(); }
+});

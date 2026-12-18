@@ -3,6 +3,12 @@
 The [README](../README.md) is for installation and first use. These notes keep
 version history separate from current [usage](usage.md).
 
+## 1.56.0 — Subagent review and Beads access
+
+The Codex roster distinguishes a completed result from a review reported by
+the parent. A new run needs a new review. Codex workers can request native
+approval for a single sandbox-blocked Beads read with server startup disabled.
+
 ## 1.55.2 — Question navigation
 
 **Go to question** now leaves room for the chat status bar and outlines the

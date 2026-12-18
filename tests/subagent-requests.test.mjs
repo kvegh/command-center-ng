@@ -318,3 +318,92 @@ test('supplied nullable native turn and item bindings are preserved by manual ch
   assert.deepEqual(f.replies, [{ id: 19, result: { decision: 'accept' } }]);
   f.workspace.notification({ method: 'serverRequest/resolved', params: { threadId: 'child', requestId: 19 } }); await result;
 });
+
+async function reviewFixture() {
+  const f = fixture();
+  f.threads.get('child').status = { type: 'idle' };
+  f.discover();
+  await tick();
+  const turn = (threadId, id, status) => f.workspace.notification({
+    method: status ? 'turn/completed' : 'turn/started', params: { threadId, turn: { id, status } },
+  });
+  const reply = (id, text, threadId = 'parent', turnId = 'owner-turn') => f.workspace.notification({
+    method: text === undefined ? 'item/started' : 'item/completed',
+    params: { threadId, turnId, item: { type: 'agentMessage', id, text: text || '' } },
+  });
+  const snapshot = () => f.workspace.snapshot().agents[0].workers.find(worker => worker.id === 'child');
+  turn('parent', 'owner-turn');
+  turn('child', 'first');
+  turn('child', 'first', 'completed');
+  return { ...f, turn, reply, snapshot };
+}
+
+const reviewLine = 'Reviewed `review` — Verified the supplied result.';
+
+test('only an explicit live parent review applies to the exact completed child run', async () => {
+  const f = await reviewFixture();
+  assert.equal(f.snapshot().reviewStatus, 'awaiting');
+  f.reply('update');
+  assert.equal(f.snapshot().reviewStatus, 'awaiting');
+  f.reply('update', 'Inspection complete.\n\n' + reviewLine);
+  assert.equal(f.snapshot().status, 'completed');
+  assert.equal(f.snapshot().reviewStatus, 'reviewed');
+  assert.ok(!JSON.stringify(f.snapshot()).includes('Verified the supplied result'));
+  f.turn('child', 'second');
+  assert.equal(f.snapshot().reviewStatus, undefined);
+  f.turn('child', 'second', 'completed');
+  f.reply('update', reviewLine);
+  assert.equal(f.snapshot().reviewStatus, 'awaiting', 'duplicate completion cannot acknowledge a new run');
+  f.reply('update');
+  f.reply('update', reviewLine);
+  assert.equal(f.snapshot().reviewStatus, 'awaiting', 'replaying the entire parent message cannot acknowledge a new run');
+  f.reply('next');
+  f.turn('child', 'third');
+  f.turn('child', 'third', 'completed');
+  f.reply('next', reviewLine);
+  assert.equal(f.snapshot().reviewStatus, 'awaiting', 'a result must already be complete when the update starts');
+  assert.deepEqual(f.replies, []);
+});
+
+test('delivery, user text, history, examples and unrelated updates cannot report review', async () => {
+  const f = await reviewFixture();
+  f.workspace.addItem(f.parent, { type: 'agentMessage', id: 'history', text: reviewLine }, 'past');
+  f.workspace.addItem(f.parent, { type: 'userMessage', id: 'human', content: [{ type: 'text', text: reviewLine }] },
+    'owner-turn', false, { live: true, completed: true });
+  const lines = ['Received the result.', '> ' + reviewLine, '```text\n' + reviewLine + '\n```',
+    '~~~\n' + reviewLine + '\n~~~', 'Reviewed `review` — ', 'Reviewed `other` — Checked.', 'Example: ' + reviewLine];
+  for (const [i, text] of lines.entries()) {
+    f.reply('ordinary-' + i);
+    f.reply('ordinary-' + i, text);
+  }
+  f.reply('old', undefined, 'parent', 'older-turn');
+  f.reply('old', reviewLine, 'parent', 'older-turn');
+  f.reply('unpaired', reviewLine);
+  assert.equal(f.snapshot().reviewStatus, 'awaiting');
+});
+
+test('a duplicate task name or an unverified relationship cannot acknowledge a child', async () => {
+  const f = await reviewFixture();
+  f.threads.set('second-child', { id: 'second-child', parentThreadId: 'parent', status: { type: 'idle' } });
+  f.discover('second-child');
+  await tick();
+  f.reply('ambiguous');
+  f.reply('ambiguous', reviewLine);
+  assert.equal(f.snapshot().reviewStatus, 'awaiting');
+  const g = await reviewFixture();
+  g.workspace.resolveRequestContext(g.parent, 'child').lineageNeedsRefresh = true;
+  g.reply('stale');
+  g.reply('stale', reviewLine);
+  assert.equal(g.snapshot().reviewStatus, undefined);
+});
+
+test('a pending request takes precedence and review cannot answer it', async () => {
+  const f = await reviewFixture();
+  f.workspace.request(f.request());
+  assert.equal(f.snapshot().status, 'attention');
+  f.reply('pending');
+  f.reply('pending', reviewLine);
+  assert.equal(f.snapshot().reviewStatus, undefined);
+  assert.equal(f.snapshot().questions.length, 1);
+  assert.deepEqual(f.replies, []);
+});

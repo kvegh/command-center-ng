@@ -61,7 +61,7 @@ type Provider = 'codex' | 'claude' | 'mistral';
 const providerLabel = (provider: Provider = 'codex') => ({ codex: 'Codex', claude: 'Claude', mistral: 'Mistral' })[provider];
 type Status = 'running' | 'attention' | 'idle' | 'offline' | 'error';
 type NativeWorkerStatus = Status | 'completed' | 'failed' | 'interrupted';
-type NativeWorker = { id: string; name: string; status: NativeWorkerStatus; needsInput: boolean; questions: Question[]; requestError: string | null; recoveringRequests: boolean; detailError: string | null };
+type NativeWorker = { id: string; name: string; status: NativeWorkerStatus; reviewStatus?: 'awaiting' | 'reviewed'; needsInput: boolean; questions: Question[]; requestError: string | null; recoveringRequests: boolean; detailError: string | null };
 type Message = { subagent?: { id: string; name?: string }; nativeTool?: NativeToolActivity; nativeMessageId?: string; inputState?: 'queued' | 'received' | 'unconfirmed'; nativeQuestionTranscript?: { questions: string[]; result?: string }; activityTitle?: string; nativeQuestionReplies?: { question: string; answer: string }[]; nativeQuestionRepliesTruncated?: boolean; nativeQuestions?: NativeMessageQuestion[]; nativeQuestionsTruncated?: boolean; images?: MessageImage[]; timestamp?: string; timestampSource?: 'native' | 'received'; internalReport?: boolean; internalReportControl?: boolean; internalCoordinatorEvent?: boolean; internalTaskPing?: boolean; id: string; turnId: string; branchable?: boolean; type: 'user' | 'assistant' | 'activity'; text: string; state: string };
 type Task = { isChatQuestion?: boolean; displayState?: string; blockedBy?: string[]; id: string; text: string; state: string; worker?: string; assignee?: string | null; priority?: number; parentId?: string | null };
 type Tracker = { status: 'ready' | 'unavailable'; label: string; tasks: Task[]; checkedAt: string; error: string | null };
@@ -124,7 +124,19 @@ function Icon({ name, size = 18 }: { name: string; size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name] || paths.chat}</svg>;
 }
 function Brand() { return <div className="brand" role="img" aria-label="Command Center NG"><img className="brandmark" src={brandIcon} alt="" /><span>command center<span className="brand-ng"> NG</span></span></div>; }
-function Badge({ status }: { status: NativeWorkerStatus }) { return <span className={`status ${status === 'failed' ? 'error' : status}`}><span className="status-dot" />{labels[status]}</span>; }
+function Badge({ status, reviewStatus }: Pick<NativeWorker, 'status' | 'reviewStatus'>) {
+  let label = labels[status];
+  let description: string | undefined;
+  if (status === 'completed') {
+    if (reviewStatus === 'reviewed') {
+      label = 'Reviewed';
+      description = 'The parent agent reported reviewing this result.';
+    } else {
+      label = reviewStatus === 'awaiting' ? 'Completed — awaiting review' : 'Completed — review unknown';
+    }
+  }
+  return <span className={`status ${status === 'failed' ? 'error' : status}`} aria-description={description} title={description}><span className="status-dot" />{label}</span>;
+}
 function Text({ value, preserveHtmlText = false }: { value: string; preserveHtmlText?: boolean }) { return <Markdown value={value} preserveHtmlText={preserveHtmlText} />; }
 function MessageText({ message }: { message: Message }) {
   if (message.type === 'activity' && message.nativeQuestionTranscript?.result !== undefined) return <QuestionTranscript
@@ -230,7 +242,7 @@ function AgentDialog({ state, dismiss, act, select }: { state: Snapshot; dismiss
 
 function NativeSubagentRoster({ workers }: { workers: NativeWorker[] }) {
   return <details className="subagent-roster"><summary className="context-label">Subagents ({workers.length})</summary>
-    {workers.map(worker => <div className="goal-row" key={worker.id}><strong>{worker.name}</strong><Badge status={worker.status} /></div>)}
+    {workers.map(worker => <div className="goal-row" key={worker.id}><strong>{worker.name}</strong><Badge status={worker.status} reviewStatus={worker.reviewStatus} /></div>)}
   </details>;
 }
 

@@ -460,6 +460,24 @@ and throws on failure. Repeat after changing chats or viewport zoom to test
 those states. Node/unit tests do not establish this deployed browser result.
 
 
+### Deployed subagent review
+
+In an authorized disposable Codex chat, use two distinct direct subagents
+named `review_pending` and `review_done`. After both finish, have the parent
+review the second result first. Keep its normal update with a standalone
+line such as “Reviewed `review_done` — Verified the test output.” visible
+in the loaded history. Before the parent reviews the first result, run
+[the read-only check](tests/verify-deployed-subagent-review.js) in the signed-in
+browser console with that worker selected. The roster can stay collapsed.
+The check compares the current API response and both labels. It prints JSON
+with PASS or throws on failure. It sends no agent input. Complete the remaining
+review afterwards.
+
+[Worker instructions](server/worker-instructions.md) also explain how Codex
+can request a single approved retry for a sandbox-blocked Beads read. These
+instructions load independently of the tracker. See [task access](docs/usage.md#tasks-answers-and-notifications)
+for limits and activation.
+
 ### Deployed quiet status checks
 
 Use an authorized existing Codex test chat containing a completed, marked status-

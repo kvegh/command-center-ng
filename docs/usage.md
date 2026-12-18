@@ -715,6 +715,20 @@ source child and retain its original thread/request IDs and native answer choice
 manual and Coordinator approval limits remain unchanged. Child-only waiting does
 not prevent input to a parent that can otherwise accept it.
 
+For Codex, **Completed — awaiting review** means CCNG has a completed
+child turn and has seen no matching parent review. **Reviewed** means the
+parent reported checking that result in a normal update. For example, the
+parent can write the following standalone line after checking the output.
+
+Reviewed `checks` — Verified the test result.
+
+CCNG requires a unique direct child name and the same completed turn at the
+start and end of the live parent message. A new child run needs its own review.
+**Completed — review unknown** means CCNG lacks enough evidence to track
+review for that result. The backend keeps this information in memory only.
+After a restart it does not reconstruct reviews from historical text.
+A review can find problems. It leaves tasks and native requests unchanged.
+
 This child context is temporary. Early native requests can be retained in bounded
 process memory before discovery; their contents stay private until native
 metadata proves the parent lineage. Verified requests then appear automatically
@@ -903,6 +917,18 @@ warns and continues. Existing native workers are not restarted automatically.
 See [native question setup](installation.md#native-codex-question-setup).
 
 ## Tasks, answers and notifications
+
+The backend loads [worker instructions](../server/worker-instructions.md)
+at startup. After deployment, new Codex turns in new and existing worker
+chats receive them even when Beads is unavailable. Steering an active turn
+does not reload instructions.
+
+If a sandbox blocks the Beads gate lock or local socket, the worker can
+request native approval once for the same read with `BEADS_DOLT_AUTO_START=0`
+and `bd --readonly`. Keep the same tracker, filters and limits. An empty
+JSON list with exit code zero is a successful read. Approval applies only
+to that command. This procedure grants no permanent access, makes no write
+retry and leaves server startup settings unchanged.
 
 The task section reads the project's existing Beads tracker directly. Agents
 maintain task states; chat prose, plans and idle status do not close tasks.

@@ -67,6 +67,41 @@ manufacture progress. Status-only and Standard Task Report requests do not
 authorize additional work; retain the existing question, permission and
 priority-report protections below.
 
+## Sandbox restrictions on Beads reads
+
+For Codex workers, a read-only filesystem error on the Beads gate lock or
+a local socket denial such as "operation not permitted" can be a sandbox
+restriction. It does not show that Dolt is stopped. If the read failed for
+that reason, request native approval once for the same authorized read in
+the same directory and tracker. Set `sandbox_permissions` to
+`require_escalated` on the command tool, with a short justification. Keep
+the original query, filters and limits. Use `BEADS_DOLT_AUTO_START=0` and
+`bd --readonly` for the retry. Request only this command, without a saved
+permission rule. Check the exit status. An empty JSON list with exit code
+zero is a successful read.
+
+Do not retry a successful read because of a lock warning. This guidance
+does not apply to writes, rejected approval requests or connection refusals.
+If native approval is unavailable or denied, report the exact restriction.
+For a failed approved read, report the actual error. Do not start Dolt,
+initialize another tracker, change permissions or bypass approval.
+
+## Subagent result review
+
+For a Codex subagent, check the latest completed result before reporting
+review. In your next normal progress update or reply, include one standalone
+line per reviewed result in this exact format, using the native task name
+and a short, public-safe outcome. For example, for the task named checks,
+write the following line with your actual finding.
+
+Reviewed `checks` — Verified the test result.
+
+Use the final component of the task path. Do not copy examples or report
+review from delivery alone. If a new run has started, review its own result
+before reporting it. A review can find problems and does not close a task.
+Do not send an extra update for this purpose or change a required report
+format. Keep silent checks silent.
+
 ## Silent task checks
 
 Treat these checks as internal control events, not ordinary user requests.
