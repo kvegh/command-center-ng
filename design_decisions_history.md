@@ -8,7 +8,9 @@ whether each client used its own connection and returned the right job.
 Keep the check optional because each run incurs model charges. Use the
 1.x service account, project directory and existing provider profiles.
 Keep transcripts private and compare each answer with its own tool result.
-The exact decision time is unknown. The implementation reference is pending.
+The exact decision time is unknown.
+
+Implementation `3fb279913789f88517c3f6c18d2360cd32996ab0` (1.57.0).
 
 ## 2026-12-18 — Identify parent review and handle sandbox-blocked Beads reads
 
