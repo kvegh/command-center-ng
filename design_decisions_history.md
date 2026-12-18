@@ -9,6 +9,8 @@ a concurrent job cannot invalidate the other client's result. Use only
 process-local permission for the list tool as approved at 13:14 CET.
 Opt in on prepared hosts to avoid provider traffic on other deployments.
 
+Implementation `561189c19a2d36497132f32292e68153ece55174` (2.4.0).
+
 ## 2026-12-18 — Restore optional shared Dolt startup on 2.x
 
 Recorded 09:39 CET. The user requested the 1.x boot option in 2.x. This
