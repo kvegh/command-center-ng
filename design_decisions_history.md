@@ -16,6 +16,11 @@ so a worker can read them even when the tracker is unavailable. Keep existing
 native permissions and request only one authorized read. Do not retry writes,
 start services or save a permission rule. Exact message times are unknown.
 
+Implementation for the decisions above shipped in 1.56.0 at
+`c6bb179095096f8c989e7a60a821bf4738a189b7`. Verified on `prod-1.x` by
+09:41 CET. See [handover](current_status_for_handover.md) for checks and
+deployment limits.
+
 ## 2026-12-18 — Keep the selected question visible
 
 Recorded 07:07 CET. The user reported that the jump scrolled a question out

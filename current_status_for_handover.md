@@ -1,5 +1,20 @@
 # Current status for handover
 
+## 2026-12-18 09:41 CET — Subagent review and Beads
+
+Verified publication of 1.56.0 on `prod-1.x` at
+`c6bb179095096f8c989e7a60a821bf4738a189b7`. The roster tracks a parent's explicit
+review of a completed child result for the life of the backend. Workers
+receive guidance for one native approval request after a sandbox-blocked
+tracker read. No standing permissions changed.
+
+All 243 focused tests passed, including the simulated Codex instruction
+delivery with the tracker unavailable. TypeScript and Vite passed with a
+bundle size warning. The [browser check](README.md#deployed-subagent-review)
+passed syntax validation only. Local Chromium lacked required libraries.
+No deployment or restart took place. Verify in a disposable chat after
+redeployment.
+
 ## 2026-12-18 07:08 CET — Question navigation
 
 Verified 1.55.2 on `prod-1.x` at `e869f6a35d028c9c5f34814e11ea1f2175f15095`.
