@@ -476,6 +476,22 @@ explicitly. This checks the selected deployed API/DOM state, not future scheduli
 command effects or native answer processing. Actual browser results remain
 separate from the isolated verifier fixtures and builds.
 
+### Deployed question navigation
+
+In **Saved questions**, entries marked **Needs your answer** come first.
+**Go to question** focuses the original question and outlines it in the chat.
+See the [usage guide](docs/usage.md) for answer and receipt states.
+
+To test a deployment, sign in through the desktop browser. Use a disposable
+test chat with enough history to scroll, a visible status bar and two loaded
+saved questions with distinct short titles. Leave one pending and submit a
+harmless test answer to the other. Run the contents of
+[`tests/verify-deployed-question-jump.js`](tests/verify-deployed-question-jump.js)
+in the foreground tab's developer console while both questions are still open.
+The script clicks each link twice and checks focus, outline and prompt visibility
+below the status bar. It prints JSON with `PASS` or throws on failure. It changes
+only focus and scroll position. It sends no input and dismisses no question.
+
 ### Deployed saved-question cards
 
 Use an authorized disposable Codex test chat with Beads available. Ask it for a

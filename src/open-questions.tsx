@@ -23,7 +23,15 @@ export const questionTarget = (agentId: string, requestId: string | number) =>
 export function revealQuestion(agentId: string, requestId: string | number) {
   const card = document.getElementById(questionTarget(agentId, requestId));
   if (!card) return;
-  card.scrollIntoView({ block: 'start', behavior: 'instant' });
+  card.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'instant' });
+  // The sticky wrapper has zero height. Measure its badge after scrolling,
+  // since it can wrap and the chat may already be at its scroll limit.
+  const conversation = card.closest<HTMLElement>('.conversation');
+  const badge = conversation?.querySelector<HTMLElement>('.conversation-status > .worker-status');
+  if (conversation && badge) {
+    const overlap = badge.getBoundingClientRect().bottom + 12 - card.getBoundingClientRect().top;
+    if (overlap > 0) conversation.scrollTop -= overlap;
+  }
   const control = card.querySelector<HTMLElement>('input:not(:disabled), select:not(:disabled), button:not(:disabled), textarea:not(:disabled)');
   (control || card).focus({ preventScroll: true });
 }
@@ -62,7 +70,7 @@ export function OpenQuestions({ agentId, questions, attention, provider = 'codex
   });
   const pending = rows.length > 0 || attention;
   return <section className={`open-questions ${pending ? 'has-questions' : ''}`} aria-label="Open questions">
-    <div className="open-questions-heading"><span className="context-label">OPEN QUESTIONS</span><span className="question-count" role="status" aria-live="polite" aria-label={rows.length ? `${rows.length} open questions` : attention ? 'Pending request details not loaded' : 'No open questions'}>{rows.length || (attention ? '!' : '0')}</span></div>
+    <div className="open-questions-heading"><span className="context-label">OPEN QUESTIONS · NATIVE REQUESTS</span><span className="question-count" role="status" aria-live="polite" aria-label={rows.length ? `${rows.length} open questions` : attention ? 'Pending request details not loaded' : 'No pending native requests'}>{rows.length || (attention ? '!' : '0')}</span></div>
     {rows.length ? <ul>{rows.map(({ question, kind, text, key }) => <li key={key}>
       <button type="button" className="open-question" onClick={() => revealQuestion(agentId, question.id)} aria-label={`Open ${kind.toLowerCase()}: ${text}`}>
         <span className="open-question-kind">{kind}{question.review?.decision === 'ask' ? ' · Needs your decision' : ''}</span>
@@ -71,6 +79,6 @@ export function OpenQuestions({ agentId, questions, attention, provider = 'codex
         {question.error && <span className="error-text">{question.error}</span>}
         <span className="open-question-action">{question.responding ? 'Confirming answer…' : question.error ? 'Review answer error →' : 'Go to question →'}</span>
       </button>
-    </li>)}</ul> : <p className="open-questions-empty">{attention ? provider === 'claude' ? 'Claude reports that it needs input; the request details have not arrived. Refresh request details in the conversation.' : 'A native wait is reported, but its request details have not arrived. Received requests appear automatically.' : 'No pending requests.'}</p>}
+    </li>)}</ul> : <p className="open-questions-empty">{attention ? provider === 'claude' ? 'Claude reports that it needs input; the request details have not arrived. Refresh request details in the conversation.' : 'A native wait is reported, but its request details have not arrived. Received requests appear automatically.' : 'No pending native requests.'}</p>}
   </section>;
 }

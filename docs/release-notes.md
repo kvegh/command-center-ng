@@ -3,6 +3,13 @@
 The [README](../README.md) is for installation and first use. These notes keep
 version history separate from current [usage](usage.md).
 
+## 1.55.2 — Question navigation
+
+**Go to question** now leaves room for the chat status bar and outlines the
+selected question. **Saved questions** shows questions that need an answer
+first and labels accepted answers. The sidebar no longer assigns a second set
+of question numbers. The count identifies native requests.
+
 ## 1.55.1 — Recover interrupted Ansible deployments
 
 The deployment playbook records the installed revision after the service

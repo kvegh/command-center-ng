@@ -1,5 +1,19 @@
 # Design decisions history
 
+## 2026-12-18 — Keep the selected question visible
+
+Recorded 07:07 CET. The user reported that the jump scrolled a question out
+of view. The exact report time is unknown. The sticky status bar can wrap,
+so the jump measures the visible badge after scrolling and corrects any
+overlap. A fixed gap could hide text at higher zoom. Focus outlines the
+selected entry, including a submitted question without an answer form.
+
+The sidebar had numbered tracker results independently of the original reply.
+Show saved questions that need input first and mark received answers. Keep
+the native request count separate. Hiding receipts could obscure delivery
+state before the worker processes an answer. These display changes preserve
+the exact question link, drafts and existing close and dismissal rules.
+
 ## 2026-12-17 — Record a managed deployment after the service check
 
 Recorded 11:19 CET. The user requested review and correction of the

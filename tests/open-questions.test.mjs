@@ -100,3 +100,46 @@ test('delivered questions remain individually visible and no attention is resolv
   assert.equal((html.match(/class="open-question"/g) || []).length, 3);
   assert.deepEqual(questions, before);
 });
+
+test('question links clear a wrapped status badge, including repeated jumps to an accepted answer', t => {
+  const prior = globalThis.document;
+  t.after(() => { if (prior === undefined) delete globalThis.document; else globalThis.document = prior; });
+  let badgeBottom = 165, focused, control = null, maxScroll = 900;
+  const conversation = {
+    scrollTop: 0,
+    querySelector(selector) {
+      assert.equal(selector, '.conversation-status > .worker-status');
+      return { getBoundingClientRect: () => ({ bottom: badgeBottom }) };
+    },
+  };
+  const card = {
+    closest: selector => selector === '.conversation' ? conversation : null,
+    scrollIntoView(options) {
+      assert.equal(options.behavior, 'instant');
+      conversation.scrollTop = Math.min(800, maxScroll);
+    },
+    getBoundingClientRect: () => ({ top: 100 + 800 - conversation.scrollTop }),
+    querySelector: () => control,
+    focus(options) { assert.equal(options.preventScroll, true); focused = this; },
+  };
+  globalThis.document = { getElementById: id => id === module.questionTarget('worker', 'second') ? card : null };
+  for (const bottom of [165, 208]) {
+    badgeBottom = bottom;
+    module.revealQuestion('worker', 'second');
+    assert.ok(card.getBoundingClientRect().top > badgeBottom);
+    assert.equal(focused, card);
+  }
+  control = { focus: card.focus };
+  maxScroll = 600;
+  module.revealQuestion('worker', 'second');
+  assert.equal(focused, control);
+  assert.equal(conversation.scrollTop, maxScroll, 'no extra scroll when the question already clears the badge');
+  module.revealQuestion('other-worker', 'second');
+  assert.equal(conversation.scrollTop, maxScroll);
+});
+
+test('the empty native count only describes native requests', () => {
+  const html = renderToStaticMarkup(React.createElement(module.OpenQuestions, { agentId: 'worker', questions: [], attention: false }));
+  assert.match(html, /No pending native requests/);
+  assert.doesNotMatch(html, /No open questions/);
+});
