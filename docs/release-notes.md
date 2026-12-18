@@ -3,6 +3,12 @@
 The [README](../README.md) is for installation and first use. These notes keep
 version history separate from current [usage](usage.md).
 
+## 1.57.0 — Optional AAP client verification
+
+The deployment job can check that Claude and Codex each read the latest
+visible AAP job through MCP and report its correct ID and name. The check
+is off by default. Each enabled run uses two billable turns per guest.
+
 ## 1.56.0 — Subagent review and Beads access
 
 The Codex roster distinguishes a completed result from a review reported by

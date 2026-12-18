@@ -165,6 +165,7 @@ class CommandCenterDeploymentTests(unittest.TestCase):
                 "command_center_project_dir == ccng_user_home ~ '/ccng-wd'",
                 "command_center_install_dir != command_center_project_dir",
                 "command_center_first_password_setup == 'disabled'",
+                "command_center_verify_aap_clients | default(false) is sameas false",
                 "command_center_claude_environment == {}",
                 "command_center_beads_config == {}",
                 "command_center_beads_boot_start is sameas false",
@@ -931,6 +932,7 @@ WantedBy=default.target
                                  "command_center_beads_config": {"auto_compact_enabled": "false", "compaction_enabled": "false"},
                                  "command_center_beads_boot_start": True,
                                  "command_center_codex_boot_start": True,
+                                 "command_center_verify_aap_clients": True,
                                  "command_center_password": "synthetic-runtime-canary"},
             "other-fixture": {"command_center_user": "must_not_select", "command_center_port": 9999},
         })
@@ -945,6 +947,7 @@ WantedBy=default.target
                     "command_center_beads_config == {'auto_compact_enabled': 'false', 'compaction_enabled': 'false'}",
                     "command_center_beads_boot_start is sameas true",
                     "command_center_codex_boot_start is sameas true",
+                    "command_center_verify_aap_clients is sameas true",
                 ]}},
                 {"name": "Inspect temporary ciphertext cleanup", "ansible.builtin.stat": {
                     "path": "{{ ccng_runtime_temporary_file.path }}"}, "register": "runtime_cleanup"},

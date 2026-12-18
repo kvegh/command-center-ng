@@ -15,6 +15,8 @@ command_center_public_origin: https://command-center.example.invalid
 command_center_first_password_setup: htpasswd-proxy
 # command_center_manage_packages: true
 # command_center_force_install: false
+# Each enabled deployment uses one billable model turn per client on each selected guest.
+# command_center_verify_aap_clients: false
 # Empty settings preserve existing native values; quoted scalars stay strings.
 # command_center_beads_config:
 #   auto_compact_enabled: 'false'

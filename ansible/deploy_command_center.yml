@@ -580,6 +580,29 @@
         - ccng_restarted is defined
         - not ccng_revision_written.changed
 
+    # Controller modules cannot prove that each local client used its own MCP connection.
+    # See ../docs/ansible-deployment.md#optional-aap-client-verification.
+    - name: Verify the latest AAP job through each configured client
+      become: true
+      become_user: "{{ command_center_user }}"
+      ansible.builtin.script:
+        cmd: "files/check_aap_clients.py {{ item }}"
+        executable: /usr/bin/python3
+        chdir: "{{ ccng_project_dir }}"
+      environment: "{{ ccng_client_environment | combine(command_center_claude_environment) }}"
+      vars:
+        ccng_client_environment:
+          HOME: "{{ ccng_home }}"
+          PATH: "{{ command_center_path }}"
+          CODEX_HOME: "{{ ccng_codex_home }}"
+          CCNG_CONFIG_DIR: "{{ ccng_config_dir }}"
+      loop: [claude, codex]
+      when:
+        - not ansible_check_mode
+        - command_center_verify_aap_clients | default(false) | bool
+      changed_when: false
+      no_log: true
+
   handlers:
     - name: Restart Command Center
       ansible.builtin.systemd_service:

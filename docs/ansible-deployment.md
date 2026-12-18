@@ -454,6 +454,40 @@ The server playbook deliberately does not clone the secrets repository onto the
 VM. CaC import creates platform definitions; application deployment is a separate
 job. Capture every actual AAP change in encrypted CaC before calling it complete.
 
+## Optional AAP client verification
+
+Use the existing deployment job on one authorized test guest. Select the
+intended 1.x revision explicitly. The job still performs the normal deployment.
+Set `command_center_verify_aap_clients: true` in the selected instance's
+protected settings to run the check after the health and revision checks.
+The option defaults to false. Each enabled run uses one billable model turn
+per client on each selected guest. Disable it for later deployments if needed.
+The deployment playbook rejects check mode.
+
+The service account needs Python 3 at `/usr/bin/python3`, working Claude and
+Codex CLIs, existing provider logins and an `aap-mcp` connection in each
+client. The connected AAP must allow `jobs_list` and contain a visible job.
+The check uses the service working directory, account home, PATH, Codex
+profile, configuration directory and configured Claude provider selectors.
+It uses existing credentials. For this test only, the helper allows
+`aap-mcp` to run `jobs_list` without an interactive approval. It leaves
+saved client settings unchanged. The check sends the tool result to each
+model. Select an AAP whose job data both providers may process.
+
+The [Python check](../ansible/files/check_aap_clients.py) compares each
+client's reply with the job ID and exact name in its own MCP result. The
+latest job can change between calls. The task fails if either client fails
+or the evidence does not match. It hides the transcripts and reports no
+configuration changes. On failure, check the selected profiles, provider
+access, MCP permissions and job visibility before another billable run.
+A failed client check does not undo a successful application installation.
+
+Controller modules can query AAP directly, but that does not verify the two
+clients' MCP connections. The Ansible script module runs a standard-library
+helper to parse both clients' event streams and compare each tool call,
+result and answer. This checks the client integrations only. Browser login,
+the CCNG interface and other MCP tools require separate checks.
+
 ## Local validation
 
 Do not run this deployment playbook against the development machine.
@@ -464,6 +498,7 @@ ANSIBLE_LOCAL_TEMP=/tmp/ccng-syntax-local \
   ansible-playbook --syntax-check -i ansible/examples/inventory.example.yml \
   ansible/deploy_command_center.yml
 python3.12 -m unittest discover -s tests -p 'test_command_center_*.py' -v
+python3.12 -m unittest discover -s tests -p 'test_aap_clients.py' -v
 ANSIBLE_HOME=/tmp/ccng-lint-home ANSIBLE_LOCAL_TEMP=/tmp/ccng-lint-local \
   python3.12 -m ansiblelint --offline --profile production --strict ansible/
 ```

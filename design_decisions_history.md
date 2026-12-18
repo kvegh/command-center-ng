@@ -1,5 +1,15 @@
 # Design decisions history
 
+## 2026-12-18 — Verify AAP access through both clients
+
+The user requested a small deployment test of Claude and Codex through
+their existing AAP MCP connections. Direct controller queries cannot show
+whether each client used its own connection and returned the right job.
+Keep the check optional because each run incurs model charges. Use the
+1.x service account, project directory and existing provider profiles.
+Keep transcripts private and compare each answer with its own tool result.
+The exact decision time is unknown. The implementation reference is pending.
+
 ## 2026-12-18 — Identify parent review and handle sandbox-blocked Beads reads
 
 The user selected a line in the parent's normal update. We processed the

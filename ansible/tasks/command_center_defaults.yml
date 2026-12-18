@@ -31,6 +31,7 @@
     that:
       - command_center_revision is match('^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$')
       - command_center_codex_boot_start is boolean
+      - command_center_verify_aap_clients | default(false) is boolean
       - command_center_connection_type in ['http', 'https']
       - command_center_first_password_setup in ['disabled', 'htpasswd-proxy']
       - >-

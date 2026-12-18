@@ -409,6 +409,14 @@ with the native Claude/Google configuration; no new login is created.
 
 ## Development and contribution
 
+For an authorized 1.x deployment, set `command_center_verify_aap_clients: true`
+in the selected instance's protected settings. Run the existing deployment
+job on that guest. Claude and Codex must already have working logins and
+access to `aap-mcp`. Each client uses one billable turn to read the latest
+visible AAP job. The check fails if either reply differs from its tool result.
+Leave the setting off to skip these calls. See
+[optional AAP client verification](docs/ansible-deployment.md#optional-aap-client-verification).
+
 To verify the deployed topic-branch workflow through its actual authenticated API,
 use an existing disposable source chat and completed reply:
 
