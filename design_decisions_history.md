@@ -11,6 +11,8 @@ An observed native fallback is separate from the requested preference.
 Avoid global permission changes or live mode switches on restoration. Preserve
 pending requests, native policy and the Coordinator's separate restrictions.
 
+Implemented in `8a4043fb53e01efa5719946b86f4cb6ce0be4b80` (2.4.1).
+
 ## 2026-12-18 CET — Verify client access through AAP MCP
 
 The operator requested a real query from both clients after installation.

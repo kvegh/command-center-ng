@@ -1,5 +1,19 @@
 # Current status for handover
 
+## 2026-12-18 14:11 CET — Native Auto on worker startup
+
+Verified 2.4.1 on `main` at `8a4043fb53e01efa5719946b86f4cb6ce0be4b80`.
+New and resumed Claude and Codex workers request Auto. Explicit Claude Manual
+choices still apply. The 195 Claude tests and 403 startup and integration
+tests passed. The build passed with a bundle size warning. Simulated responses
+confirmed that the branch verifier detects Claude fallback to Manual.
+
+Deployment and native runtime confirmation remain pending. After authorized
+deployment, use the [README](README.md) branch test with `--expect-auto` on
+a disposable reopened Claude chat without a saved choice. Check Codex routing
+separately on a new and a resumed worker. The greeting alone cannot confirm
+the reviewer. Do not change pending requests to perform these checks.
+
 ## 2026-12-18 09:41 CET — Subagent review and Beads
 
 Verified publication of 2.3.0 on `main` at
