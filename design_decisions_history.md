@@ -14,6 +14,10 @@ the native request count separate. Hiding receipts could obscure delivery
 state before the worker processes an answer. These display changes preserve
 the exact question link, drafts and existing close and dismissal rules.
 
+Published 1.55.2 on `prod-1.x` at `e869f6a35d028c9c5f34814e11ea1f2175f15095`.
+Remote verification completed by 07:08 CET. See the [handover](current_status_for_handover.md)
+for test coverage and the remaining browser check.
+
 ## 2026-12-17 — Record a managed deployment after the service check
 
 Recorded 11:19 CET. The user requested review and correction of the
