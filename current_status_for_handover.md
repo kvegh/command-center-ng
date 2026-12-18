@@ -1,5 +1,19 @@
 # Current status for handover
 
+## 2026-12-18 07:08 CET — Question navigation
+
+Verified 2.2.2 on `main` at `f3835d36b3a4ef5d0f6bfbad3eb6da9b0e8d1442`.
+**Go to question** accounts for the sticky chat status and outlines the
+selected question. Saved questions that need an answer precede receipts.
+The native count remains separate. No input or closure rules changed.
+
+All 245 focused tests passed, including simulated jump geometry, exact
+question identity, receipt states, draft retention and scroll behavior.
+TypeScript and Vite passed with a bundle size warning. The browser check
+passed syntax validation only. Local Chromium lacked required libraries.
+No deployment or restart was performed. After an authorized update, run the
+[desktop browser check](README.md#deployed-question-navigation).
+
 ## 2026-12-16 10:27 CET — New handover directories and Claude follow-ups
 
 Verified publication of 2.2.0 on `main` at
