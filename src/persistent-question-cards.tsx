@@ -16,6 +16,18 @@ type CardProps = {
   dismiss: (id: string) => Promise<unknown>;
 };
 
+function cardDelivery(card: QuestionCard, input?: PersistentQuestionInput, local: QuestionCard['delivery'] = 'pending') {
+  if (input?.delivery === 'submitted' || local === 'submitted') return 'submitted';
+  return card.delivery !== 'pending' ? card.delivery : input?.delivery || local;
+}
+
+const deliveryLabels = {
+  pending: 'Needs your answer',
+  submitting: 'Awaiting confirmation',
+  submitted: 'Answer received',
+  unconfirmed: 'Delivery unconfirmed',
+};
+
 export function PersistentQuestionCardItem({ card, disabledReason, openInline, input, changeInput, answer, dismiss }: CardProps) {
   const [localDraft, setLocalDraft] = useState('');
   const [localDelivery, setLocalDelivery] = useState<QuestionCard['delivery']>('pending');
@@ -24,8 +36,7 @@ export function PersistentQuestionCardItem({ card, disabledReason, openInline, i
   const [busy, setBusy] = useState<'answer' | 'dismiss' | null>(null);
   const operation = useRef<'none' | 'answer' | 'dismiss' | 'submitted' | 'unconfirmed'>('none');
   const draft = input?.draft ?? localDraft;
-  const delivery = input?.delivery === 'submitted' || localDelivery === 'submitted' ? 'submitted'
-    : card.delivery !== 'pending' ? card.delivery : input?.delivery || localDelivery;
+  const delivery = cardDelivery(card, input, localDelivery);
   const error = input?.error ?? localError;
   const setDraft = (value: string) => {
     setLocalDraft(value); changeInput?.({ draft: value });
@@ -68,6 +79,7 @@ export function PersistentQuestionCardItem({ card, disabledReason, openInline, i
   };
   if (dismissed || input?.dismissed || card.state === 'closed') return null;
   return <li>
+    <p className="field-note">{card.unavailableNotice ? 'Unavailable' : deliveryLabels[delivery]}</p>
     <strong className="question-answer-text">{card.title}</strong>
     {openInline && <div className="button-row"><button type="button" className="button subtle small" onClick={openInline}>Go to question</button></div>}
     {editable && !openInline ? <form className="native-message-question-form" onSubmit={submit} aria-label={`Answer: ${card.title}`}>
@@ -96,16 +108,22 @@ export function PersistentQuestionCards({ cards, error, disabledReason, inputs, 
   changeInput?: (key: string, patch: Partial<PersistentQuestionInput>) => void;
   answer: CardProps['answer']; dismiss: CardProps['dismiss'];
 }) {
-  const visible = cards?.filter(card => card.state !== 'closed' && !inputs?.[JSON.stringify([card.threadId, card.id])]?.dismissed) || [];
+  // Tracker order can put a receipt ahead of a question that still needs input.
+  const visible = (cards || []).flatMap(card => {
+    const key = JSON.stringify([card.threadId, card.id]);
+    const input = inputs?.[key];
+    if (card.state === 'closed' || input?.dismissed) return [];
+    const needsAnswer = cardDelivery(card, input) === 'pending' && !card.unavailableNotice;
+    return [{ card, key, input, needsAnswer }];
+  }).sort((a, b) => Number(b.needsAnswer) - Number(a.needsAnswer));
   if (!visible.length && !error) return null;
-  return <section className="native-message-questions" aria-label="Unanswered questions">
-    <h3 className="context-label">Unanswered questions</h3>
+  return <section className="native-message-questions" aria-label="Saved questions">
+    <h3 className="context-label">Saved questions</h3>
     {error && <p className="error-text" role="alert">{error}</p>}
-    {!!visible.length && <ol>{visible.map(card => {
-      const key = JSON.stringify([card.threadId, card.id]);
-      return <PersistentQuestionCardItem key={key} card={card} disabledReason={disabledReason} input={inputs?.[key]}
+    {!!visible.length && <ul>{visible.map(({ card, key, input }) =>
+      <PersistentQuestionCardItem key={key} card={card} disabledReason={disabledReason} input={input}
         openInline={inlineCardIds?.has(card.id) && openInlineCard ? () => openInlineCard(card.id) : undefined}
-        changeInput={changeInput ? patch => changeInput(key, patch) : undefined} answer={answer} dismiss={dismiss} />;
-    })}</ol>}
+        changeInput={changeInput ? patch => changeInput(key, patch) : undefined} answer={answer} dismiss={dismiss} />
+    )}</ul>}
   </section>;
 }

@@ -65,7 +65,7 @@ function fixture(extra = {}) {
 test('a retained completed-turn card remains answerable with full question and explicit choices', () => {
   const calls = [];
   const html = section({ cards: [card({ title: 'Needed: Choose a test scope.\nWhy: The remaining tests need a defined target.' })], answer: async (...args) => { calls.push(args); return { accepted: true }; } });
-  assert.match(html, /aria-label="Unanswered questions"/);
+  assert.match(html, /aria-label="Saved questions"/);
   assert.match(html, /Needed: Choose a test scope/);
   assert.match(html, /Why: The remaining tests need a defined target/);
   assert.match(html, /One selected test/); assert.match(html, /All selected tests/);
@@ -308,8 +308,16 @@ test('App navigation binds only exact questions in actually rendered messages', 
   assert.deepEqual([...ids(worker, [])], [], 'paged-out or hidden messages retain their sidebar fallback');
   const opened = [];
   const openCode = ts.transpileModule(`return (${savedProps.openInlineCard});`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
-  new Function('active', 'revealQuestion', openCode)(worker, (...args) => opened.push(args))(saved.id);
-  assert.deepEqual(opened, [[saved.threadId, saved.id]]);
+  const scroll = { current: { scrollTop: 400, scrollHeight: 900, clientHeight: 500 } };
+  const directions = [];
+  const open = new Function('active', 'revealQuestion', 'scroll', 'noteDesktopScrollDirection', openCode)(
+    worker, (...args) => opened.push(args), scroll, direction => directions.push(direction));
+  open(saved.id);
+  assert.deepEqual(directions, [], 'a jump at the bottom keeps live following');
+  scroll.current.scrollTop = 100;
+  open(saved.id);
+  assert.deepEqual(opened, [[saved.threadId, saved.id], [saved.threadId, saved.id]]);
+  assert.deepEqual(directions, [-1], 'pause live following before the asynchronous scroll event');
 });
 
 
@@ -429,4 +437,19 @@ test('a stranded persisted submitting card remains explicitly dismissible withou
   assert.equal(active.button('Dismiss question').props.disabled, true);
   active.button('Dismiss question').props.onClick(); await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(active.dismissals, []);
+});
+
+test('saved questions put editable cards first without renumbering replies or losing local receipts', () => {
+  const cards = [
+    card({ id: 'answered', title: 'Second prompt', delivery: 'submitted' }),
+    card({ id: 'local', title: 'Local receipt' }),
+    card({ id: 'pending', title: 'First prompt' }),
+    card({ id: 'uncertain', title: 'Unknown receipt', delivery: 'unconfirmed' }),
+  ];
+  const html = section({ cards, inlineCardIds: new Set(cards.map(row => row.id)), openInlineCard: () => {},
+    inputs: { '["worker-one","local"]': { draft: 'Answer', delivery: 'submitted' } } });
+  assert.doesNotMatch(html, /<ol>/);
+  assert.match(html, /Needs your answer.*First prompt.*Go to question.*Answer received.*Second prompt.*Answer received.*Local receipt.*Delivery unconfirmed.*Unknown receipt/);
+  assert.equal((html.match(/Go to question/g) || []).length, 4);
+  assert.deepEqual(cards.map(row => row.id), ['answered', 'local', 'pending', 'uncertain']);
 });

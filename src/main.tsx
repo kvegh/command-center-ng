@@ -833,7 +833,11 @@ function App() {
 { id: 'subagent-questions', label: 'Subagent questions', visible: nativeWorkers.some(worker => worker.needsInput || worker.questions.length > 0), content: <NativeSubagentOverview workers={nativeWorkers} /> },
 { id: 'questions', label: 'Open questions', visible: !compactLayout || !!active.questions.length || !!active.questionCards?.length || !!active.questionCardsError || !!active.questionCardsNotice || activeOwnStatus === 'attention', content: <><OpenQuestions agentId={active.id} questions={active.questions} attention={activeOwnStatus === 'attention'} provider={active.provider} />
   <PersistentQuestionCards key={'saved:' + active.id} cards={active.questionCards} error={active.questionCardsError || active.questionCardsNotice} disabledReason={active.questionCardsError || messageQuestionBlocked}
-    inlineCardIds={inlineCardIds} openInlineCard={cardId => revealQuestion(active.id, cardId)}
+    inlineCardIds={inlineCardIds} openInlineCard={cardId => {
+      revealQuestion(active.id, cardId);
+      const node = scroll.current;
+      if (node && node.scrollHeight - node.clientHeight - node.scrollTop > 1) noteDesktopScrollDirection(-1);
+    }}
     inputs={retainedQuestionInputs} changeInput={(key, patch) => {
       setQuestionCardInputs(previous => ({ ...previous, [key]: { ...previous[key], ...patch, draft: patch.draft ?? previous[key]?.draft ?? retainedQuestionInputs[key]?.draft ?? '' } }));
       const card = activeQuestionCards?.find(card => card.threadId === active.id && JSON.stringify([card.threadId, card.id]) === key);

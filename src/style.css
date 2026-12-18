@@ -523,7 +523,10 @@ kbd { font-family: inherit; }
 .open-question-action { font-size: 10px; color: var(--amber); margin-top: 2px; }
 .open-questions-empty { margin: 0; font-size: 11px; line-height: 1.7; color: var(--muted); }
 .has-questions .open-questions-empty { padding: 10px 12px; border: 1px solid #ffc16c40; border-radius: 7px; color: #ead7b7; background: #ffc16c09; }
-.question-card { scroll-margin-top: 16px; }
+.question-card, .conversation .native-message-questions > ol > li[id] { scroll-margin-top: 16px; }
+.conversation .native-message-questions > ol > li[id]:focus-within { outline: 2px solid var(--accent); outline-offset: 4px; }
+.context .native-message-questions > ul { list-style: none; padding: 0; }
+.context .native-message-questions > ul > li + li { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }
 
 .request-recovery .button { align-self: flex-start; }
 

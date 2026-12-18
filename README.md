@@ -9,7 +9,7 @@ does not provide multi-tenant isolation. Agent tabs organize projects and
 conversations, not different human users. Additional reverse-proxy logins do not
 create isolated CCNG accounts or workspaces.
 
-Fresh **2.2.1** installations use `~/ccng-wd/{codex,claude,mistral,gemini}`
+Fresh **2.2.2** installations use `~/ccng-wd/{codex,claude,mistral,gemini}`
 for provider state and `~/ccng-wd/projects` for shared project directories. CCNG
 creates missing project folders safely within that root. The Linux account and
 native permission controls still govern access; these folders do not isolate
@@ -492,6 +492,22 @@ A missing/changed check, wrong selected worker or unverified completion fails
 explicitly. This checks the selected deployed API/DOM state, not future scheduling,
 command effects or native answer processing. Actual browser results remain
 separate from the isolated verifier fixtures and builds.
+
+### Deployed question navigation
+
+In **Saved questions**, entries marked **Needs your answer** come first.
+**Go to question** focuses the original question and outlines it in the chat.
+See the [usage guide](docs/usage.md) for answer and receipt states.
+
+To test a deployment, sign in through the desktop browser. Use a disposable
+test chat with enough history to scroll, a visible status bar and two loaded
+saved questions with distinct short titles. Leave one pending and submit a
+harmless test answer to the other. Run the contents of
+[`tests/verify-deployed-question-jump.js`](tests/verify-deployed-question-jump.js)
+in the foreground tab's developer console while both questions are still open.
+The script clicks each link twice and checks focus, outline and prompt visibility
+below the status bar. It prints JSON with `PASS` or throws on failure. It changes
+only focus and scroll position. It sends no input and dismisses no question.
 
 ### Deployed saved-question cards
 

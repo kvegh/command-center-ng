@@ -726,14 +726,24 @@ missing details stay explicit; a displayed count is not proof of every request.
 
 Some Codex questions arrive as assistant-message metadata rather than a
 blocking approval request. Newly observed complete questions are saved in the
-selected Beads tracker and shown under **Open questions → Unanswered questions**.
+selected Beads tracker and shown under **Open questions → Saved questions**.
+The number beside **Native requests** counts only prompts from blocking requests.
+It can be zero while a saved question still needs your answer.
+
+**Needs your answer** entries come first. The sidebar omits list numbers because
+each chat reply has its own numbering. **Answer received** means Codex accepted
+the input. The worker must still process it. **Awaiting confirmation** and
+**Delivery unconfirmed** indicate that receipt is uncertain.
+
 On desktop, selecting the chat or receiving a new question reveals that section
 inside the sidebar. Ordinary state updates do not repeatedly move it. This does
 not focus or scroll the conversation, change saved section sizes, or send an answer.
 Mobile retains its normal page scrolling.
 A captured question stays beside its original assistant reply through later chat
-updates. The sidebar offers **Go to question** when that reply is visible in
-loaded history; otherwise it retains its saved answer form. Existing drafts and
+updates. Select **Go to question** to focus and outline the original question.
+On desktop, the jump leaves room for the status bar and pauses automatic
+scrolling when you move away from the latest messages. If the reply is outside
+loaded history, the sidebar retains its saved answer form. Existing drafts and
 submitting, accepted or uncertain delivery state stay attached to the question.
 Saved answers are limited to 8,000 characters; a longer retained draft must be
 shortened before sending.
