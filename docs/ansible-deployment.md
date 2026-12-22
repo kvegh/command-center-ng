@@ -347,9 +347,11 @@ job on the AutoDeploy inventory with the survey value `tra_vm_name`, an
 existing guest named `tra-<x>-vXY`. It derives the record `ccng-<x>.vXY` and
 the guest's hypervisor, then:
 
-1. writes `/etc/nginx/<guest>.htpasswd` on that hypervisor from the protected
-   inputs `command_center_proxy_logins` (all CCNG instances) and the optional
-   `command_center_proxy_logins_<x>` (extra lines for flavour `<x>`);
+1. makes `/etc/nginx/<guest>.htpasswd` on that hypervisor contain every entry
+   of the hypervisor-wide AutoDeploy login file
+   `/etc/nginx/autodeploy-logins.htpasswd` (one line per user name; a changed
+   hash replaces the line; lines of other owners stay). AutoDeploy stage 52
+   installs that file; the job fails if it is missing;
 2. launches AutoDeploy Base **Publish DNS A record** and **Publish HTTPS
    reverse proxy** (limit: the hypervisor, guest port 4242);
 3. launches **Deploy Command Center NG** (limit: the guest) with the account
@@ -358,15 +360,19 @@ the guest's hypervisor, then:
 The publication runs before the installation because the installer requires
 the protected HTTPS origin before it changes the guest. Each run launches all
 steps again; each launched job is safe to repeat. The job needs an AAP
-credential for the launches, the hypervisor Machine credential and the
-credential with the proxy logins. The job template and the logins belong to
-the private configuration-as-code companion. The play needs
+credential for the launches and the hypervisor Machine credential. The job
+template belongs to the private configuration-as-code companion.
+
+Login ownership: this play owns no logins. AutoDeploy owns the hypervisor
+login (private AutoDeploy CaC). Other use cases add their own extra users to
+the guest file after this job (AIOps adds its users to the AIOps TRA). The play needs
 `ansible.controller` from `collections/requirements.yml`.
 
 Removal: there is no separate retire playbook. The AutoDeploy TRA use case
 job **Retire TRA** removes the proxy and the DNS record `ccng-<x>.vXY` and
-then retires the VM with the installation. The htpasswd file on the hypervisor
-is removed only if the generic AutoDeploy proxy retirement removes it.
+then retires the VM with the installation. The generic AutoDeploy proxy
+retirement removes `/etc/nginx/<guest>.htpasswd` unless another enabled site
+still uses it. The hypervisor-wide AutoDeploy file stays (AutoDeploy owns it).
 
 ## Local verification and remaining gaps
 

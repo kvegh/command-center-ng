@@ -5,19 +5,19 @@
 # it as https://ccng-<x>.vXY.<zone>. It runs as an AAP job on the AutoDeploy
 # inventory, which holds the hypervisors and the guests (vm_hypervisor), and
 # launches these jobs of the same AAP:
-#   1. writes /etc/nginx/<guest>.htpasswd on the guest's hypervisor;
+#   1. makes /etc/nginx/<guest>.htpasswd on the guest's hypervisor contain
+#      every entry of the hypervisor-wide AutoDeploy login file
+#      /etc/nginx/autodeploy-logins.htpasswd (installed by AutoDeploy stage
+#      52). This play owns no logins; other lines of the file stay;
 #   2. AutoDeploy Base "Publish DNS A record" (ccng-<x>.vXY);
 #   3. AutoDeploy Base "Publish HTTPS reverse proxy" (guest port 4242);
 #   4. "Deploy Command Center NG" (ansible/deploy_command_center.yml), limit
 #      the guest. That play requires the protected HTTPS origin before it
 #      changes the guest, so the publication comes first.
-# Inputs (AAP job template): tra_vm_name (survey); command_center_proxy_logins
-# (htpasswd lines for every CCNG) and optional
-# command_center_proxy_logins_<x> (extra lines for flavour <x>), both from a
-# protected credential; an AAP credential for the job launches; the Machine
-# credential "AutoDeploy - Hypervisor SSH" for the hypervisor. Not idempotent
-# as a whole: each run launches the four steps again. Each launched job is
-# itself safe to repeat.
+# Inputs (AAP job template): tra_vm_name (survey); an AAP credential for the
+# job launches; the Machine credential "AutoDeploy - Hypervisor SSH" for the
+# hypervisor. Not idempotent as a whole: each run launches the three jobs
+# again. Each launched job is itself safe to repeat.
 # Removal: see ../docs/ansible-deployment.md#autodeploy-publication.
 - name: Deploy and publish Command Center NG on an AutoDeploy TRA
   hosts: localhost
@@ -27,13 +27,9 @@
   vars:
     ccng_publish_vm_name: "{{ tra_vm_name | default('') | trim }}"
     ccng_publish_parts: "{{ ccng_publish_vm_name | regex_search('^tra-([a-z0-9]+)-(v[0-9]+)$', '\\1', '\\2') or [] }}"
-    ccng_publish_flavour: "{{ ccng_publish_parts[0] }}"
     ccng_publish_record: "ccng-{{ ccng_publish_parts[0] }}.{{ ccng_publish_parts[1] }}"
     ccng_publish_hypervisor: "{{ hostvars[ccng_publish_vm_name].vm_hypervisor }}"
     ccng_publish_port: 4242
-    ccng_publish_logins: >-
-      {{ (command_center_proxy_logins | default('')).splitlines()
-         + (lookup('ansible.builtin.vars', 'command_center_proxy_logins_' ~ ccng_publish_flavour, default='')).splitlines() }}
   module_defaults:
     # Host and token come from the job's AAP credential (environment).
     ansible.controller.job_launch:
@@ -41,26 +37,36 @@
       interval: 5
       timeout: 3600
   tasks:
-    - name: Check the guest name and the protected logins
+    - name: Check the guest name
       ansible.builtin.assert:
         that:
           - ccng_publish_parts | length == 2
           - ccng_publish_vm_name in groups.get('vms', [])
           - ccng_publish_hypervisor in groups.get('hypervisors', [])
-          - ccng_publish_logins | select | list | length > 0
         quiet: true
-        fail_msg: >-
-          Enter an existing AutoDeploy guest named tra-<x>-vXY and attach the
-          credential with the proxy logins.
+        fail_msg: Enter an existing AutoDeploy guest named tra-<x>-vXY.
 
-    - name: Write the proxy logins of this guest on its hypervisor
-      ansible.builtin.copy:
-        content: "{{ ccng_publish_logins | select | join('\n') }}\n"
-        dest: "/etc/nginx/{{ ccng_publish_vm_name }}.htpasswd"
+    # Fails when AutoDeploy stage 52 has not installed the file yet.
+    - name: Read the hypervisor-wide AutoDeploy logins
+      ansible.builtin.slurp:
+        src: /etc/nginx/autodeploy-logins.htpasswd
+      register: ccng_publish_hypervisor_logins
+      delegate_to: "{{ ccng_publish_hypervisor }}"
+      become: true
+      no_log: "{{ autodeploy_no_log | default(false) }}"
+
+    # One line per user name: a changed hash replaces the line. Lines that
+    # another owner (for example AIOps) added stay.
+    - name: Add the AutoDeploy logins to this guest's login file
+      ansible.builtin.lineinfile:
+        path: "/etc/nginx/{{ ccng_publish_vm_name }}.htpasswd"
+        regexp: "^{{ item.split(':')[0] | regex_escape }}:"
+        line: "{{ item }}"
+        create: true
         owner: root
         group: nginx
         mode: "0640"
-        follow: false
+      loop: "{{ (ccng_publish_hypervisor_logins.content | b64decode).splitlines() | select | list }}"
       delegate_to: "{{ ccng_publish_hypervisor }}"
       become: true
       no_log: "{{ autodeploy_no_log | default(false) }}"

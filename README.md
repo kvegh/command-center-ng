@@ -225,6 +225,8 @@ first (since 2.5.0 the play checks it but does not install it). Configure the
 HTTPS proxy first. In the AutoDeploy AAP environment,
 [`ansible/publish_command_center.yml`](docs/ansible-deployment.md#autodeploy-publication)
 publishes a TRA guest's CCNG (htpasswd, DNS, HTTPS proxy) and then installs it.
+It owns no proxy logins: it copies the hypervisor-wide AutoDeploy login entries
+into the guest's htpasswd file.
 Prepared AAP installations can [verify both model logins through MCP](docs/ansible-deployment.md#optional-aap-client-verification) during deployment.
 The play checks its Basic authentication challenge before making changes.
 It verifies tracker access on each run and records the revision after the service

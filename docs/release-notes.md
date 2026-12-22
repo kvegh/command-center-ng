@@ -3,6 +3,12 @@
 The [README](../README.md) is for installation and first use. These notes keep
 version history separate from current [usage](usage.md).
 
+## 2.5.1 — AutoDeploy publication owns no logins
+
+`ansible/publish_command_center.yml` no longer takes login inputs. It copies
+the entries of the hypervisor-wide AutoDeploy login file into the guest's
+htpasswd file and keeps lines that other owners added.
+
 ## 2.5.0 — Codex is a deployment prerequisite; AutoDeploy publication
 
 The Ansible deployment no longer installs the Codex CLI. It checks that

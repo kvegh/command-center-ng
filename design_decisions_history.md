@@ -1,5 +1,30 @@
 # Design decisions history
 
+## Publication owns no proxy logins (2.5.1) — 2026-12-22 CET
+
+User decisions 2026-12-22 (coordinator relay; exact time unavailable): the
+CCNG vhosts (`ccng-dev.vXY`, `ccng-aiops.vXY`) keep BasicAuth. AutoDeploy
+stage 52 installs the hypervisor login in one hypervisor-wide file. The CCNG
+publication owns no logins: it makes `/etc/nginx/<tra_vm>.htpasswd` contain
+that login and then publishes as before. AIOps adds its own extra users after
+the publication. The private CaC drops the credential and type
+`Command Center NG proxy logins`.
+
+What changed: `ansible/publish_command_center.yml` reads
+`/etc/nginx/autodeploy-logins.htpasswd` on the guest's hypervisor and adds
+each entry to the guest file with `lineinfile` (keyed by user name, keeps
+other lines). Removed the inputs `command_center_proxy_logins` and
+`command_center_proxy_logins_<x>` and the unused flavour variable. Docs,
+README and release notes updated. Needs AutoDeploy runtime 2.3.0.
+
+Agent choices: copy every entry of the hypervisor-wide file instead of naming
+one user, so the public play names no environment user name (the file holds
+only the AutoDeploy login by design); no separate check for a missing file:
+`slurp` fails with a clear "file not found" error.
+
+Validation: YAML parse and `ansible-playbook --syntax-check` with stub
+collections. No live run.
+
 ## Modular TRA use case — 2026-12-22 CET
 
 The user approved a modular TRA design on 2026-12-22. One TRA use case now

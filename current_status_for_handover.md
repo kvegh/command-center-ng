@@ -1,5 +1,12 @@
 # Current status for handover
 
+## 2026-12-22 CET — 2.5.1 source: publication owns no logins
+
+Source only. `ansible/publish_command_center.yml` copies the hypervisor-wide
+AutoDeploy login file entries into `/etc/nginx/<guest>.htpasswd` and takes no
+login credential. Needs AutoDeploy runtime 2.3.0 (stage 52 installs the file)
+and CCNG CaC 0.12.0. Not run in AAP yet.
+
 ## 2026-12-22 CET — 2.5.0 source: Codex prerequisite and AutoDeploy publication
 
 Source only. The Ansible deployment checks for an existing Codex CLI instead
