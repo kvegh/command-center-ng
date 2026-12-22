@@ -35,6 +35,8 @@ Verification: focused Python deployment tests passed; syntax checks passed
 failure and three Node installer test failures occur on the unchanged base
 too. No AAP job, deployment or live test ran.
 
+Implemented in `40c7b9fa7447c9b37fc82fa01c7ad149de787724` (2.5.0).
+
 ## 2026-12-18 CET — Apply native Auto at worker startup
 
 The user clarified that Auto applies to both Claude and Codex worker chats.
