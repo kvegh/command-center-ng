@@ -25,6 +25,8 @@ only the AutoDeploy login by design); no separate check for a missing file:
 Validation: YAML parse and `ansible-playbook --syntax-check` with stub
 collections. No live run.
 
+Implementation commit: `b0a8157`.
+
 ## Modular TRA use case — 2026-12-22 CET
 
 The user approved a modular TRA design on 2026-12-22. One TRA use case now
