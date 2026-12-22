@@ -3,6 +3,14 @@
 The [README](../README.md) is for installation and first use. These notes keep
 version history separate from current [usage](usage.md).
 
+## 2.5.2 — Run the hypervisor steps of the publication on the hypervisor
+
+`ansible/publish_command_center.yml` had a play-level local connection. It
+also applied to the tasks delegated to the hypervisor, so they ran inside the
+execution environment and could not find the hypervisor login file (first
+live run, 2026-12-22). The play now uses the implicit local connection only
+for localhost.
+
 ## 2.5.1 — AutoDeploy publication owns no logins
 
 `ansible/publish_command_center.yml` no longer takes login inputs. It copies

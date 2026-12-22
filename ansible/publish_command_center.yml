@@ -21,7 +21,9 @@
 # Removal: see ../docs/ansible-deployment.md#autodeploy-publication.
 - name: Deploy and publish Command Center NG on an AutoDeploy TRA
   hosts: localhost
-  connection: local
+  # No play-level "connection: local": it would also apply to the tasks
+  # delegated to the hypervisor and run them inside the execution
+  # environment. Implicit localhost already uses the local connection.
   gather_facts: false
   become: false
   vars:

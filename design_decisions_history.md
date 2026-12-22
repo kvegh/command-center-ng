@@ -1,5 +1,14 @@
 # Design decisions history
 
+## Fix the delegated hypervisor steps of the AutoDeploy publication (2.5.2) — 2026-12-22 CET
+
+First live run on a new AAP: "Deploy and publish Command Center NG" failed at
+reading the hypervisor login file ("File not found"). Confirmed cause: the
+play-level `connection: local` also applied to the tasks delegated to the
+hypervisor, so they ran in the execution environment. The line is removed;
+implicit localhost keeps the local connection. Routine fix within the agreed
+design (user: "fix stuff along the way").
+
 ## Publication owns no proxy logins (2.5.1) — 2026-12-22 CET
 
 User decisions 2026-12-22 (coordinator relay; exact time unavailable): the
