@@ -9,7 +9,7 @@ does not provide multi-tenant isolation. Agent tabs organize projects and
 conversations, not different human users. Additional reverse-proxy logins do not
 create isolated CCNG accounts or workspaces.
 
-Fresh **2.4.1** installations use `~/ccng-wd/{codex,claude,mistral,gemini}`
+Fresh **2.5.0** installations use `~/ccng-wd/{codex,claude,mistral,gemini}`
 for provider state and `~/ccng-wd/projects` for shared project directories. CCNG
 creates missing project folders safely within that root. The Linux account and
 native permission controls still govern access; these folders do not isolate
@@ -219,8 +219,12 @@ The installer can offer missing RHEL packages, per-user Codex/app-local Beads to
 Beads/Dolt setup after confirmation. Existing compatible tools and trackers are
 preserved. [Check prerequisites](docs/rhel9-prerequisites.md) for the details.
 The [Ansible deployment](docs/ansible-deployment.md) installs CCNG on RHEL 9 as a
-system service of one unprivileged account (created if missing), with Codex,
-Beads, Dolt and an optional saved Codex login. Configure the HTTPS proxy first.
+system service of one unprivileged account (created if missing), with Beads,
+Dolt and an optional saved Codex login. Install the Codex CLI for that account
+first (since 2.5.0 the play checks it but does not install it). Configure the
+HTTPS proxy first. In the AutoDeploy AAP environment,
+[`ansible/publish_command_center.yml`](docs/ansible-deployment.md#autodeploy-publication)
+publishes a TRA guest's CCNG (htpasswd, DNS, HTTPS proxy) and then installs it.
 Prepared AAP installations can [verify both model logins through MCP](docs/ansible-deployment.md#optional-aap-client-verification) during deployment.
 The play checks its Basic authentication challenge before making changes.
 It verifies tracker access on each run and records the revision after the service

@@ -26,7 +26,6 @@ command_center_proxy_address: 192.0.2.1
 # CCNG creates <home>/ccng-wd/{codex,claude,mistral,gemini,projects}.
 # The play invokes CCNG initialization; it does not create that layout itself.
 # New chat directories are named by the user under <home>/ccng-wd/projects.
-# command_center_codex_package: "@openai/codex@0.167.0"
 # command_center_codex_boot_start: false  # enable native Codex startup after reboot
 # command_center_beads_boot_start: false  # start shared Dolt now and at boot through native Beads
 # Optional existing shared rules file; absolute or relative to installed etc/config.conf.

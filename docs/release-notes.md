@@ -3,6 +3,14 @@
 The [README](../README.md) is for installation and first use. These notes keep
 version history separate from current [usage](usage.md).
 
+## 2.5.0 — Codex is a deployment prerequisite; AutoDeploy publication
+
+The Ansible deployment no longer installs the Codex CLI. It checks that
+`codex` exists for the account and stops with a clear message before any
+change. `install.sh` is unchanged. The optional saved-login restore stays for
+standalone use. The new AutoDeploy-specific `ansible/publish_command_center.yml`
+publishes a TRA guest (htpasswd, DNS, HTTPS proxy) and then installs CCNG.
+
 ## 2.4.1 — Use Auto when reopening worker chats
 
 Claude now requests Auto when a reopened chat has no saved choice. Explicit

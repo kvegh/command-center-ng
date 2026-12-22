@@ -1,0 +1,96 @@
+---
+# AutoDeploy-specific orchestrator. Not part of the generic installer.
+#
+# Deploy CCNG on an existing AutoDeploy TRA guest (tra-<x>-vXY) and publish
+# it as https://ccng-<x>.vXY.<zone>. It runs as an AAP job on the AutoDeploy
+# inventory, which holds the hypervisors and the guests (vm_hypervisor), and
+# launches these jobs of the same AAP:
+#   1. writes /etc/nginx/<guest>.htpasswd on the guest's hypervisor;
+#   2. AutoDeploy Base "Publish DNS A record" (ccng-<x>.vXY);
+#   3. AutoDeploy Base "Publish HTTPS reverse proxy" (guest port 4242);
+#   4. "Deploy Command Center NG" (ansible/deploy_command_center.yml), limit
+#      the guest. That play requires the protected HTTPS origin before it
+#      changes the guest, so the publication comes first.
+# Inputs (AAP job template): tra_vm_name (survey); command_center_proxy_logins
+# (htpasswd lines for every CCNG) and optional
+# command_center_proxy_logins_<x> (extra lines for flavour <x>), both from a
+# protected credential; an AAP credential for the job launches; the Machine
+# credential "AutoDeploy - Hypervisor SSH" for the hypervisor. Not idempotent
+# as a whole: each run launches the four steps again. Each launched job is
+# itself safe to repeat.
+# Removal: see ../docs/ansible-deployment.md#autodeploy-publication.
+- name: Deploy and publish Command Center NG on an AutoDeploy TRA
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: false
+  vars:
+    ccng_publish_vm_name: "{{ tra_vm_name | default('') | trim }}"
+    ccng_publish_parts: "{{ ccng_publish_vm_name | regex_search('^tra-([a-z0-9]+)-(v[0-9]+)$', '\\1', '\\2') or [] }}"
+    ccng_publish_flavour: "{{ ccng_publish_parts[0] }}"
+    ccng_publish_record: "ccng-{{ ccng_publish_parts[0] }}.{{ ccng_publish_parts[1] }}"
+    ccng_publish_hypervisor: "{{ hostvars[ccng_publish_vm_name].vm_hypervisor }}"
+    ccng_publish_port: 4242
+    ccng_publish_logins: >-
+      {{ (command_center_proxy_logins | default('')).splitlines()
+         + (lookup('ansible.builtin.vars', 'command_center_proxy_logins_' ~ ccng_publish_flavour, default='')).splitlines() }}
+  module_defaults:
+    # Host and token come from the job's AAP credential (environment).
+    ansible.controller.job_launch:
+      wait: true
+      interval: 5
+      timeout: 3600
+  tasks:
+    - name: Check the guest name and the protected logins
+      ansible.builtin.assert:
+        that:
+          - ccng_publish_parts | length == 2
+          - ccng_publish_vm_name in groups.get('vms', [])
+          - ccng_publish_hypervisor in groups.get('hypervisors', [])
+          - ccng_publish_logins | select | list | length > 0
+        quiet: true
+        fail_msg: >-
+          Enter an existing AutoDeploy guest named tra-<x>-vXY and attach the
+          credential with the proxy logins.
+
+    - name: Write the proxy logins of this guest on its hypervisor
+      ansible.builtin.copy:
+        content: "{{ ccng_publish_logins | select | join('\n') }}\n"
+        dest: "/etc/nginx/{{ ccng_publish_vm_name }}.htpasswd"
+        owner: root
+        group: nginx
+        mode: "0640"
+        follow: false
+      delegate_to: "{{ ccng_publish_hypervisor }}"
+      become: true
+      no_log: "{{ autodeploy_no_log | default(false) }}"
+      diff: false
+
+    - name: Publish the DNS record on the guest's hypervisor
+      ansible.controller.job_launch:
+        name: Publish DNS A record
+        limit: "{{ ccng_publish_hypervisor }}"
+        extra_vars:
+          dns_record_name: "{{ ccng_publish_record }}"
+
+    - name: Publish the authenticated HTTPS reverse proxy
+      ansible.controller.job_launch:
+        name: Publish HTTPS reverse proxy
+        limit: "{{ ccng_publish_hypervisor }}"
+        extra_vars:
+          dns_record_name: "{{ ccng_publish_record }}"
+          proxy_guest: "{{ ccng_publish_vm_name }}"
+          proxy_port: "{{ ccng_publish_port }}"
+
+    - name: Install Command Center NG on the guest
+      ansible.controller.job_launch:
+        name: Deploy Command Center NG
+        inventory: AutoDeploy
+        limit: "{{ ccng_publish_vm_name }}"
+        # Guests are reached through the hypervisor with the same account.
+        credentials:
+          - AutoDeploy - Hypervisor SSH
+        extra_vars:
+          command_center_user: ccng  # the one agent account of every TRA
+          command_center_public_origin: "https://{{ ccng_publish_record }}.{{ hostvars[ccng_publish_hypervisor].dns_zone }}"
+          command_center_port: "{{ ccng_publish_port }}"

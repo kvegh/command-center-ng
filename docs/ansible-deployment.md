@@ -29,8 +29,11 @@ remaining deployment behavior. No additional collection or deployment framework
 is introduced.
 
 The play installs `acl`, `git`, `tar`, `gzip` and the Node.js 22 module profile,
-then installs missing Codex, Beads and Dolt tools under the service account.
-The pins apply to new tools. Existing binaries are preserved. Check compatibility
+then installs missing Beads and Dolt tools under the service account.
+The Codex CLI is a prerequisite (since 2.5.0): install it for the account first,
+in `~/.local/bin` or `/usr/local/bin` (for example with `install.sh` or the
+agent setup of the VM). The play fails with a clear message before any change
+when `codex` is missing. The pins apply to new tools. Existing binaries are preserved. Check compatibility
 before reuse. The installer requires Node.js 22.12 or later, npm, Bash, core
 utilities and CA certificates. Ensure the guest can reach its RHEL repositories,
 the source repository, the npm registry and the Dolt release archive.
@@ -58,10 +61,9 @@ See [the example inputs](../ansible/examples/deployment-vars.example.yml).
 | `command_center_bind_address` | Target default IPv4 address | Internal HTTP listener address. |
 | `command_center_proxy_address` | Required unless bound to `127.0.0.1` | Proxy source address allowed through the firewall. |
 | `command_center_port` | `4242` | Internal listener port. |
-| `command_center_codex_package` | `@openai/codex@0.167.0` | Package to install if Codex is absent. |
 | `command_center_beads_boot_start` | `false` | YAML boolean to start shared Dolt during setup and enable startup at boot. |
 | `command_center_codex_boot_start` | `false` | YAML boolean selecting optional owner-level boot registration. |
-| `command_center_codex_auth_json` | Unset | Protected native Codex authentication JSON, if headless authentication is supplied. |
+| `command_center_codex_auth_json` | Unset | Optional, for standalone use: protected native Codex authentication JSON, restored only when none exists. |
 | `command_center_shared_instructions_file` | Unset | Existing shared rules file; a literal absolute path or a path relative to the installed `etc/config.conf`. |
 
 Keep real account names, addresses, origins and target settings in the private
@@ -336,6 +338,35 @@ unselected existing VM.
    replacement or native daemon restart. Check the functional workflow again.
 5. If boot startup was selected, keep next-boot acceptance separate until a reboot
    is explicitly authorized. Preserve uncertain native work and pending requests.
+
+## AutoDeploy publication
+
+`ansible/publish_command_center.yml` is specific to the AutoDeploy AAP
+environment; the generic play above does not depend on it. It runs as an AAP
+job on the AutoDeploy inventory with the survey value `tra_vm_name`, an
+existing guest named `tra-<x>-vXY`. It derives the record `ccng-<x>.vXY` and
+the guest's hypervisor, then:
+
+1. writes `/etc/nginx/<guest>.htpasswd` on that hypervisor from the protected
+   inputs `command_center_proxy_logins` (all CCNG instances) and the optional
+   `command_center_proxy_logins_<x>` (extra lines for flavour `<x>`);
+2. launches AutoDeploy Base **Publish DNS A record** and **Publish HTTPS
+   reverse proxy** (limit: the hypervisor, guest port 4242);
+3. launches **Deploy Command Center NG** (limit: the guest) with the account
+   `ccng` and the origin `https://ccng-<x>.vXY.<zone>`.
+
+The publication runs before the installation because the installer requires
+the protected HTTPS origin before it changes the guest. Each run launches all
+steps again; each launched job is safe to repeat. The job needs an AAP
+credential for the launches, the hypervisor Machine credential and the
+credential with the proxy logins. The job template and the logins belong to
+the private configuration-as-code companion. The play needs
+`ansible.controller` from `collections/requirements.yml`.
+
+Removal: there is no separate retire playbook. The AutoDeploy TRA use case
+job **Retire TRA** removes the proxy and the DNS record `ccng-<x>.vXY` and
+then retires the VM with the installation. The htpasswd file on the hypervisor
+is removed only if the generic AutoDeploy proxy retirement removes it.
 
 ## Local verification and remaining gaps
 

@@ -1,5 +1,13 @@
 # Current status for handover
 
+## 2026-12-22 CET — 2.5.0 source: Codex prerequisite and AutoDeploy publication
+
+Source only. The Ansible deployment checks for an existing Codex CLI instead
+of installing it. `ansible/publish_command_center.yml` publishes and installs
+CCNG on an AutoDeploy TRA guest. Not deployed or run in AAP yet. Deploy order:
+AutoDeploy Base, then `tra`, then `command_center_ng`, then
+`aiops_selfhealing`. See design_decisions_history.md.
+
 ## 2026-12-18 14:11 CET — Native Auto on worker startup
 
 Verified 2.4.1 on `main` at `8a4043fb53e01efa5719946b86f4cb6ce0be4b80`.

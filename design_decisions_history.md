@@ -1,5 +1,40 @@
 # Design decisions history
 
+## Modular TRA use case — 2026-12-22 CET
+
+The user approved a modular TRA design on 2026-12-22. One TRA use case now
+installs the agents on every TRA. The Setup Codex agent job of that use case
+is the only Codex installer. CCNG takes an existing VM and does not own agent
+setup.
+
+Changes in 2.5.0:
+
+- The Ansible deployment no longer installs the Codex CLI. It checks that
+  `codex` exists for the account before any change and fails with a clear,
+  constant message. `install.sh` is unchanged (user decision).
+- The optional saved Codex login restore stays for standalone users. Our TRAs
+  do not use it. Agent choice, approved as part of the design.
+- New `ansible/publish_command_center.yml`, marked AutoDeploy-specific: it
+  writes the guest's htpasswd file on the hypervisor, launches Base "Publish
+  DNS A record" and "Publish HTTPS reverse proxy" and then "Deploy Command
+  Center NG" for `tra-<x>-vXY` as `ccng-<x>.vXY` (user decision: separate
+  orchestrator job, not a workflow; the generic installer stays generic).
+- Agent choice: the publication runs before the installation. The installer
+  requires the protected HTTPS origin (Basic challenge) before it changes the
+  guest, so the reverse order would always fail.
+- Agent choice: the extra htpasswd lines per flavour use the variable
+  `command_center_proxy_logins_<x>`, so the public play names no flavour.
+- Agent choice: no separate retire playbook. Retire TRA in the TRA use case
+  removes the proxy, the DNS record and the VM. Whether the htpasswd file on
+  the hypervisor is removed depends on the generic Base proxy retirement.
+- `collections/requirements.yml` adds `ansible.controller` 4.8.11, the
+  AutoDeploy Base pin.
+
+Verification: focused Python deployment tests passed; syntax checks passed
+(controller module from a local stub). The pre-existing Codex boot fixture
+failure and three Node installer test failures occur on the unchanged base
+too. No AAP job, deployment or live test ran.
+
 ## 2026-12-18 CET — Apply native Auto at worker startup
 
 The user clarified that Auto applies to both Claude and Codex worker chats.

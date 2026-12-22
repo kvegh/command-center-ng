@@ -157,7 +157,7 @@ class ManagedDeploymentTests(unittest.TestCase):
     def test_layout_exists_before_native_profile_commands_and_authentication_restore(self):
         names = [task["name"] for task in OWNER["block"]]
         initialize = names.index("Let CCNG initialize its managed workspace")
-        for name in ("Install the Codex and Beads CLIs", "Restore the saved Codex login",
+        for name in ("Install the Beads CLI", "Restore the saved Codex login",
                      "Read the Codex daemon state", "Start the Codex daemon",
                      "Initialize the Beads tracker of the workspace", "Build and install the app with its installer"):
             self.assertLess(initialize, names.index(name))
@@ -205,6 +205,7 @@ class ManagedDeploymentTests(unittest.TestCase):
         challenge = named(tasks, "Require an HTTP Basic challenge before deployment")
         first_write = tasks.index(named(tasks, "Install the packages CCNG needs"))
         self.assertLess(tasks.index(account), first_write)
+        self.assertLess(tasks.index(named(tasks, "Require an installed Codex CLI")), first_write)
         self.assertLess(tasks.index(probe), tasks.index(challenge))
         self.assertLess(tasks.index(challenge), first_write)
         options = probe["ansible.builtin.uri"]
@@ -228,10 +229,16 @@ class ManagedDeploymentTests(unittest.TestCase):
                 reply = {"status": status, "www_authenticate": header}
                 self.assertEqual(all(check(ccng_frontend=reply) for check in guards), expected)
 
-    def test_only_a_fixed_failed_login_warning_is_public(self):
+    def test_only_fixed_codex_messages_are_public(self):
         public = [task for task in walk(PLAY["tasks"]) if task.get("no_log") is False]
-        self.assertEqual(len(public), 1)
-        warning = public[0]
+        self.assertEqual([task["name"] for task in public],
+                         ["Require an installed Codex CLI", "Warn when Codex login is unavailable"])
+        check, warning = public
+        self.assertNotIn("{{", check["ansible.builtin.assert"]["fail_msg"])
+        found = self.engine.compile_expression(check["ansible.builtin.assert"]["that"])
+        self.assertTrue(found(ccng_codex_cli={"rc": 0}))
+        self.assertFalse(found(ccng_codex_cli={"rc": 1}))
+        self.assertFalse(found(ccng_codex_cli={"skipped": True}))
         self.assertNotIn("{{", warning["ansible.builtin.debug"]["msg"])
         visible = self.engine.compile_expression(warning["when"])
         self.assertFalse(visible(ccng_codex_login={"rc": 0}))

@@ -1,7 +1,11 @@
 ---
-# Collections of ansible/deploy_command_center.yml, installed by the AAP
+# Collections of the ansible/ playbooks, installed by the AAP
 # project sync (AAP reads this path only at the repository root). Same pin as
 # the other use cases of the same AAP.
 collections:
   - name: redhat.rhel_system_roles
     version: 1.120.5
+  # ansible/publish_command_center.yml (AutoDeploy job launches); same pin as
+  # AutoDeploy Base.
+  - name: ansible.controller
+    version: 4.8.11

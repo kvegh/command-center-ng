@@ -123,8 +123,9 @@ to the owning other conversation; do not duplicate its completed setup here.
 Preserve explicit saved settings and the live listener/
 restart ownership boundary; do not update or restart installations for tests.
 
-Deployment attempts to provide the selected native Codex CLI; installer and
-deployment use native Codex feature commands to enable structured questions,
+The interactive installer attempts to provide the selected native Codex CLI;
+the Ansible deployment requires an existing one (user decision 2026-12-22).
+Installer and deployment use native Codex feature commands to enable structured questions,
 while startup only checks them. Missing, unsupported or unsuccessful Codex
 setup/checks warn and continue. Keep the development-feature caveat visible;
 do not suppress it, edit native TOML directly or restart active native processes.
