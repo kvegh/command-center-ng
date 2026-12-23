@@ -19,7 +19,7 @@ running firewalld has no host firewall to open; no new input.
 
 Verification: YAML parse. Not run: a deployment on a target with and without
 firewalld.
-Implementation commit: pending (follow-up documentation commit).
+Implementation commit: `fc25f0348c77acf3c5942ed097923842f038e917`.
 
 ## Fix the delegated hypervisor steps of the AutoDeploy publication (2.5.2) — 2026-12-22 CET
 
