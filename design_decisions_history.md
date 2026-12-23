@@ -1,5 +1,21 @@
 # Design decisions history
 
+## 2026-12-23 09:11 CET — Persist composer text before access-state changes (1.x)
+
+The user reported that CCNG could lose unsent composer text when a native
+permission card appeared or when the application session ended. This maintained
+1.x line keeps the existing browser-local draft store and now writes changed
+text immediately instead of waiting for the deferred preference save. Image
+attachments remain memory-only and still disappear on browser refresh.
+
+The correction adds no server storage, permission behavior, authentication
+behavior, or background process. The alternatives were to keep the delayed save
+or introduce a separate draft service. The former caused the reported race, and
+the latter would expand stored data and maintenance scope. Focused tests passed
+(39 tests) and the TypeScript/Vite production build passed. The implementation
+commit is `77da27b484461f95b27ccd4013a1b693d2f52372`. Publication and
+deployed-browser verification remain separate.
+
 ## 2026-12-18 CET — Apply native Auto at worker startup
 
 The user clarified that Auto applies to both Claude and Codex worker chats.
