@@ -5,11 +5,12 @@ import ts from 'typescript';
 
 const main = await readFile(new URL('../src/main.tsx', import.meta.url), 'utf8');
 const ast = ts.createSourceFile('main.tsx', main, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-const functions = new Map(), effects = []; let onLogin, sessionApplier, retrySession, logout;
+const functions = new Map(), effects = []; let onLogin, sessionApplier, retrySession, logout, updateComposerDraft;
 const visit = node => {
   if (ts.isFunctionDeclaration(node) && node.name) functions.set(node.name.text, node.getText(ast));
   if (ts.isCallExpression(node) && node.expression.getText(ast) === 'useEffect') effects.push(node.arguments[0].getText(ast));
   if (ts.isVariableDeclaration(node) && node.name.getText(ast) === 'applySession') sessionApplier = node.initializer.getText(ast);
+  if (ts.isVariableDeclaration(node) && node.name.getText(ast) === 'updateComposerDraft') updateComposerDraft = node.initializer.getText(ast);
   if (ts.isJsxElement(node) && node.openingElement.tagName.getText(ast) === 'button' && node.children.some(child => ts.isJsxText(child) && child.text.includes('Retry sign-in check'))) retrySession = node.openingElement.attributes.properties.find(attribute => ts.isJsxAttribute(attribute) && attribute.name.getText(ast) === 'onClick').initializer.expression.getText(ast);
   if (ts.isJsxElement(node) && node.openingElement.tagName.getText(ast) === 'button' && node.openingElement.attributes.properties.some(attribute => ts.isJsxAttribute(attribute) && attribute.name.getText(ast) === 'aria-label' && attribute.initializer?.text === 'Sign out')) logout = node.openingElement.attributes.properties.find(attribute => ts.isJsxAttribute(attribute) && attribute.name.getText(ast) === 'onClick').initializer.expression.getText(ast);
   if (ts.isJsxSelfClosingElement(node) && node.tagName.getText(ast) === 'Login') {
@@ -46,6 +47,21 @@ test('explicit authentication-required responses return to app sign-in without c
     assert.equal(f.state.flushed, 1);
     assert.deepEqual({ drafts: f.state.drafts, images: f.state.images, selected: f.state.selected }, before);
   } finally { f.cleanup(); }
+});
+
+test('composer edits persist before a permission or session transition can replace the workspace', () => {
+  assert.ok(updateComposerDraft, 'exercise the immediate composer-draft update path');
+  const draftsRef = { current: { worker: 'Earlier draft', other: 'Other draft' } };
+  let visibleDrafts = draftsRef.current;
+  let savedDrafts;
+  const update = evaluate(`return (${updateComposerDraft});`, {
+    draftsRef,
+    setDrafts: value => { visibleDrafts = value; },
+    browserSave: { current: () => { savedDrafts = structuredClone(draftsRef.current); return true; } }
+  });
+  update('worker', 'Text entered just before a permission card appears.');
+  assert.equal(visibleDrafts.worker, 'Text entered just before a permission card appears.');
+  assert.deepEqual(savedDrafts, { worker: 'Text entered just before a permission card appears.', other: 'Other draft' });
 });
 
 test('incorrect passwords, origin/permission denials and storage failures retain their errors without expiring the app session', async () => {

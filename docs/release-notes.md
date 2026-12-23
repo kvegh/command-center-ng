@@ -3,6 +3,12 @@
 The [README](../README.md) is for installation and first use. These notes keep
 version history separate from current [usage](usage.md).
 
+## 1.58.0 — Keep unsent text when access changes
+
+CCNG now saves an edited text draft immediately. A native permission card or an
+application-session expiry no longer has to wait for the normal delayed browser
+preference save. Image attachments keep their existing refresh-loss policy.
+
 ## 1.57.1 — Use Auto when reopening worker chats
 
 Claude now requests Auto when a reopened chat has no saved choice. Explicit

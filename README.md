@@ -373,7 +373,7 @@ with the native Claude/Google configuration; no new login is created.
 - Native Goals controls and automatic Goal creation were withdrawn; tasks remain in Beads.
 - Closing a tab does not stop its native conversation. Backend shutdown stops
   CCNG-owned Claude runs; native history remains available for later resume.
-- Unsent image drafts disappear on browser refresh; text drafts use browser storage.
+- Unsent image drafts disappear on browser refresh. Text drafts save immediately in browser storage, including before a permission card or sign-in page replaces the workspace.
 - Newly observed complete Codex assistant questions are retained as Beads-backed
   cards with explicit Send answer and Dismiss question controls. Historical-only
   questions are not automatically imported as unanswered. Live native request
