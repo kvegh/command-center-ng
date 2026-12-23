@@ -21,6 +21,24 @@ Verification: YAML parse. Not run: a deployment on a target with and without
 firewalld.
 Implementation commit: `fc25f0348c77acf3c5942ed097923842f038e917`.
 
+## 2026-12-23 09:11 CET — Persist composer text before access-state changes
+
+The user reported that CCNG could lose unsent composer text when a native
+permission card appeared or when the application session ended. The existing
+browser-local draft store remained the selected design. The implementation now
+writes changed text to that store immediately, rather than waiting for the
+normal deferred preference save. Image attachments remain memory-only and still
+disappear on browser refresh.
+
+This is a focused correction. It adds no server storage, permission behavior,
+authentication behavior, or background process. The alternatives were to keep
+the delayed save or to introduce a separate draft service. The delayed save
+caused the reported transition race. A separate service was unnecessary and
+would expand stored data and maintenance scope. Focused tests passed (39 tests)
+and the TypeScript/Vite production build passed. The implementation commit is
+`2fa3f799c340cee40bb1edc487f523a5d3ba2deb`. Publication and deployed-browser
+verification remain separate.
+
 ## Fix the delegated hypervisor steps of the AutoDeploy publication (2.5.2) — 2026-12-22 CET
 
 First live run on a new AAP: "Deploy and publish Command Center NG" failed at
