@@ -3,6 +3,13 @@
 The [README](../README.md) is for installation and first use. These notes keep
 version history separate from current [usage](usage.md).
 
+## 2.5.3 — Skip the firewall rule when firewalld does not run
+
+`ansible/deploy_command_center.yml` adds the proxy allow rule only when
+firewalld runs on the target. On a target without a host firewall by design,
+the firewall role would install, enable and start firewalld and close every
+other port.
+
 ## 2.5.2 — Run the hypervisor steps of the publication on the hypervisor
 
 `ansible/publish_command_center.yml` had a play-level local connection. It

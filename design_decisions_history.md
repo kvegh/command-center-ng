@@ -1,5 +1,26 @@
 # Design decisions history
 
+## Skip the proxy firewall rule when firewalld does not run (2.5.3) — 2026-12-23 13:05 CET
+
+Trigger: user decision for the demo environment (2026-12-23), verbatim:
+"internal networks and disconnected network VMs should have no firewall at
+all. The hypervisor firewall protects." AutoDeploy now stops and disables
+firewalld on its guests. The public installer stays generic and keeps its
+firewall handling. Cause of the change: `redhat.rhel_system_roles.firewall`
+installs, enables and starts firewalld, so the next deployment would have
+turned the guest firewall back on.
+
+Change: the play reads `service_facts` and applies the proxy allow rule only
+when `firewalld.service` runs (and, as before, only for a non-loopback
+listener). Targets with a running firewalld behave as before.
+
+Agent choice: skip instead of an installer option, because a target without a
+running firewalld has no host firewall to open; no new input.
+
+Verification: YAML parse. Not run: a deployment on a target with and without
+firewalld.
+Implementation commit: pending (follow-up documentation commit).
+
 ## Fix the delegated hypervisor steps of the AutoDeploy publication (2.5.2) — 2026-12-22 CET
 
 First live run on a new AAP: "Deploy and publish Command Center NG" failed at

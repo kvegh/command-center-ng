@@ -215,7 +215,11 @@ with TLS validation, no netrc credentials and no redirects. The origin root
 must respond with HTTP 401 and a Basic challenge before managed changes begin.
 This checks one route. Verify all routes and direct access restrictions separately.
 The firewall role adds an allow rule for the selected proxy address unless the
-listener is on loopback. Existing firewall grants and the proxy remain external.
+listener is on loopback or firewalld does not run on the target. A target
+without a running firewalld stays without a host firewall: the role would
+otherwise install and start it. Then only a network firewall or the network
+layout must keep other hosts away from the port. Existing firewall grants and
+the proxy remain external.
 
 No application password is deployed. `first_password_setup: htpasswd-proxy`
 allows the first protected browser visit to set it. A failed Codex login check

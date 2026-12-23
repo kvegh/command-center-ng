@@ -277,6 +277,13 @@
         state: started
       when: (command_center_codex_boot_start | default(false)) or (command_center_beads_boot_start | default(false))
 
+    # Some targets have no host firewall by design (a network firewall in
+    # front protects them). The firewall role would install, enable and start
+    # firewalld there, so the rule below applies only while firewalld runs.
+    - name: Read whether firewalld runs
+      ansible.builtin.service_facts:
+      when: ccng_bind_address != '127.0.0.1'
+
     # Plain HTTP on the internal network; TLS and Basic auth are on the proxy.
     # Only the proxy may reach the port (direct access would skip htpasswd).
     - name: Allow the reverse proxy to reach the CCNG port
@@ -290,7 +297,9 @@
             state: enabled
             permanent: true
             runtime: true
-      when: ccng_bind_address != '127.0.0.1'
+      when:
+        - ccng_bind_address != '127.0.0.1'
+        - ansible_facts.services['firewalld.service'].state | default('') == 'running'
 
     - name: Install and configure CCNG as the application account
       become: true
