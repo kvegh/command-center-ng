@@ -3,6 +3,12 @@
 The [README](../README.md) is for installation and first use. These notes keep
 version history separate from current [usage](usage.md).
 
+## 2.6.0 — Keep unsent text when access changes
+
+CCNG now saves an edited text draft immediately. A native permission card or an
+application-session expiry no longer has to wait for the normal delayed browser
+preference save. Image attachments keep their existing refresh-loss policy.
+
 ## 2.5.3 — Skip the firewall rule when firewalld does not run
 
 `ansible/deploy_command_center.yml` adds the proxy allow rule only when
